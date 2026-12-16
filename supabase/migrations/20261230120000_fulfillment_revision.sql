@@ -6,10 +6,14 @@
 -- did not see. Without it (the settings page, the release before this one) a save behaves as before and still advances
 -- the revision. A revision is never reused: it is the larger of the previous one plus one and the time in milliseconds,
 -- so it does not repeat after a rollback and a new apply.
--- Deploy: apply before the release whose Assistant passes p_expected_revision. The release before it calls the two
--- argument form, which resolves to this function by its argument names (p_expected_revision defaults to null).
--- Rollback: supabase/operations/rollback_fulfillment_revision.sql, after rolling back a release that passes
--- p_expected_revision (it would otherwise fail closed: its Assistant changes are refused, the settings page still saves).
+-- Deploy: application first, then this migration. The release that passes p_expected_revision runs safely before it:
+-- without fulfillment_revisions its fulfillment reader is unavailable and fulfillment.manage is refused before any
+-- preview, while the settings page and the website sync save as before. Applied under a previous release, the two
+-- argument call resolves to this function by its argument names (p_expected_revision defaults to null), so either
+-- order is safe; application first is the verified combined order. Check: schema-check shows the migration applied
+-- (it probes the table: the function exists under the same name before this migration).
+-- Rollback: supabase/operations/rollback_fulfillment_revision.sql, with or without rolling back the application: the
+-- current release then fails closed the same way (its Assistant changes are refused, the settings page still saves).
 begin;
 set local lock_timeout='5s';
 

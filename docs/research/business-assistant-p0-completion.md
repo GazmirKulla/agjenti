@@ -51,7 +51,7 @@ the fulfillment tables.
 | `src/lib/business-assistant/fulfillment-reader.ts` | Index fact first (`revision`, `managedBy`, every method and payment id and label), then one fact per method with full values, then the payments. When the revision is unreadable the reader is `unavailable` and returns no facts. |
 | `src/lib/registry/business-capabilities.ts`, `reader-contracts.ts` | The fields of `fulfillment.manage` are now `base_revision, add, update, remove`; the descriptions explain them. |
 | `src/lib/agent-report/capabilities.ts` | The Assistant's fulfillment line now says what is proven and what is not (manual saves still overwrite). |
-| `supabase/schema-requirements.json` | New entry, and what the app does without the migration. |
+| `supabase/schema-requirements.json` | New entry: it probes the table `fulfillment_revisions` only (§10, P2-1), and says what the app does without the migration. |
 
 Existing mechanisms are reused, not duplicated. The pieces reused:
 - the operation registry and `parseOperation` field check;
@@ -101,8 +101,10 @@ Existing mechanisms are reused, not duplicated. The pieces reused:
 | Tenant isolation, grants | Revisions are per business; anon/authenticated get `permission denied` on execute and select | concurrency test 7 |
 | Rollback | `supabase/operations/rollback_fulfillment_revision.sql` restores the 2-arg functions and drops the table; re-applying is safe | concurrency test 8 |
 
-Deploy order (the repo's standard): **deploy the app first** (it degrades to "unavailable" without the table), then
-apply the migration, then check `schema-requirements`. The rollback is the opposite order and needs no app change.
+Deploy order (the repo's standard, and the verified combined order): **deploy the application first** (it degrades
+to "unavailable" without the table), then apply the migration, then run `schema-check` and expect `applied`. Either
+order is safe: the old two-argument call keeps working against the new function. The migration header states the same
+(§10, P2-2). The rollback needs no application change: the current release then fails closed the same way.
 
 ## 3. Concurrency evidence (real PostgreSQL, not mocks)
 
@@ -225,23 +227,26 @@ at most 366 days. The search summary spans whatever the search matched (`firstAt
 ## 7. Known limitations (not fixed, by decision or scope)
 
 1. **A manual save still overwrites** a concurrent Assistant change (last writer wins). The settings page does not send a
-   revision. Fix: have the editor carry the revision it loaded. That is a UI change, recommended as the next step.
+   revision. Accepted for production by the combined review (P2-9); future task T1 (§11).
 2. **A stale refusal after the claim marks the receipt "uncertain"** (the shared policy: any error after
-   `claim_business_operation`). The Assistant reports the refusal text, but the receipt state is conservative. Changing
-   it touches the shared operation executor, which is out of scope.
+   `claim_business_operation`). Nothing is written and there is no double write. Accepted by the combined review
+   (P2-3); future task T2 (§11).
 3. **The limited-products preview reads at most 500 products**, enough for the preview's purpose. It does not block the
    save, matching the manual editor.
-4. **The search summary is complete only up to 5,000 matching orders**; above that it says it is partial (§5.2 option 2
-   removes this).
-5. **Keyset filter syntax not yet exercised against a live PostgREST** (§5.2).
+4. **The search summary is complete only up to 5,000 matching orders**; above that it says it is partial. It is also not
+   a snapshot: a row whose status changes during the ~100 ms of paging is counted in its new state (combined review
+   P2-4). Future task T3 (§11).
+5. **Keyset filter syntax:** exercised against a real PostgREST by the combined integration review (its P2-4 evidence,
+   test 7). That review is the source of that evidence; this branch's own tests use a faithful fake.
 
 ## 8. Conditions before production
 
 1. Review of `1ae55ed0`, with the migration reviewed against the extracted original bodies.
 2. One local e2e run, including a search over more than 1,000 orders (PostgREST keyset syntax) and one Assistant
    fulfillment change end to end.
-3. Apply in order: deploy the app → apply `20261230120000` → `schema-requirements` check. Rollback script ready.
-4. Decide on §7.1 (editor revision) and on §5.2 option 2.
+3. Apply in order: deploy the application everywhere → apply `20261230120000` → `schema-check` shows it `applied`.
+   Before applying, and after a rollback, it shows `pending` (§10). Rollback script ready.
+4. Schedule T1–T3 (§11); none blocks the release.
 
 ## 9. Overlap with the parallel sessions
 
@@ -249,3 +254,42 @@ at most 366 days. The search summary spans whatever the search matched (`firstAt
   `git merge-tree` of `1ae55ed0` with `f728e912`: **no conflicts**.
 - **Streaming branch** (`feat/assistant-streaming-m0` @ `67a42aab`): no shared files; merge-tree **no conflicts**.
 - Neither worktree was modified.
+
+## 10. Release corrections after the combined integration review
+
+- **P2-1 (registry entry).** `schema-check` matches a function by name only (`scripts/db/schema-check.mjs:36`). The
+  previous entry also listed `save_fulfillment_config`, which exists before this migration, so the state before
+  applying and after a rollback was `PARTIAL` (exit 1) instead of `pending`.
+  - **Fix:** the entry probes the table `fulfillment_revisions` only. It is created in the same transaction that
+    replaces the function, so it marks the migration exactly.
+  - The existing contract is kept: no new probe kind.
+  - `schema-requirements.test.ts` still finds the table in the named migration.
+- **P2-2 (deploy order).** The migration header now states the verified combined order: application first, then the
+  migration, with either order safe. It also states the rollback's behaviour and the `schema-check` expectation.
+
+**Local verification of the three states.** Everything ran locally:
+- The real `scripts/db/schema-check.mjs`, unchanged, ran from a copy with no `.env.local`.
+- Its `/pg/query` call went to a localhost proxy that ran the query with `psql` on the isolated PostgreSQL 17 cluster.
+- The databases were built from the repository's migrations with the e2e replay.
+- No production URL or key was used.
+
+| Database state | `fulfillment_revisions` | `save_fulfillment_config` | Previous entry | Corrected entry |
+|---|---|---|---|---|
+| Pending (252 migrations) | absent | `(uuid,jsonb)` | `PARTIAL`, exit 1 | `pending`, exit 0, with the "without it" text |
+| Applied (253) | present | `(uuid,jsonb,bigint)` | `applied` | `applied` |
+| Rolled back (253 + `supabase/operations/rollback_fulfillment_revision.sql`) | absent | `(uuid,jsonb)` | `PARTIAL`, exit 1 | `pending`, exit 0 |
+
+- `src/lib/supabase/schema-requirements.test.ts` passes.
+- **Full suite after the corrections:** 600 files; 4,747 passed, 165 skipped, 0 failed.
+
+The combined review's P1-3 (Assistant capabilities keyed on visible sections) concerns the research recommendation,
+not this release. On this code `access.modules` is already the package entitlement. See
+`business-assistant-intelligence-reuse-and-context-architecture.md` §8a.
+
+## 11. Separate future tasks (not in this release)
+
+| # | Task | Why separate | Smallest next step |
+|---|---|---|---|
+| T1 | **Manual-editor revision handling** | Needs a settings UI change; the manual save still wins over a concurrent Assistant change (P2-9) | The editor loads `readFulfillmentRevision` with the configuration and sends it as `p_expected_revision`. The database refusal already exists (`fulfillment_revision_changed`), as does its message. |
+| T2 | **Stale confirmation receipt classification** | Shared execution policy: any error after `claim_business_operation` stores `uncertain` (P2-3) | Classify a refusal raised before any write (`fulfillment_revision_changed`, and other pre-write refusals by code) as `failed` in the shared executor, with its own review of every operation that raises after the claim. |
+| T3 | **Complete analytics aggregation for order totals** | Changes the order search's contract (period windows, timezone) | The search summary reuses `assistant_analytics` (`orders.count` / `orders.value`) in 366-day windows, as Home already does. That is one snapshot-consistent SQL statement per window with the official coverage, replacing client-side paging for totals (P2-4, §5.2 option 2). No new RPC. |
