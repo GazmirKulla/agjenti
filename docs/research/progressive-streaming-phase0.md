@@ -4,8 +4,8 @@ Date: 2026-12-16 · Branch `fix/assistant-phase0-billing-latency` from `origin/m
 Second pass (same day, owner approval to prepare and test a billing migration locally): §2.4–2.9, §3A, §3B, §9, §10 are new; §1, §7, §8 are updated.
 No production access, no deployment, no production migration, no switch, no paid model call (every test, the AIB smoke and the bisect ran with `OPENAI_API_KEY` unset; the worktree has no `.env.local`). The migration was applied only to disposable local PostgreSQL 17.11 containers.
 
-> **Authoritative state (closed 2026-12-16).** §0 is the decision record and integration handoff. §12–§20 are the review
-> that produced it. §1–§11 are the history of the first two passes and are kept for evidence only: where they differ
+> **Authoritative state (closed 2026-12-16, corrected the same day).** §0 is the decision record and integration handoff.
+> §12–§21 are the review that produced it (§21: the approved P1-1/P1-2 corrections from the combined review). §1–§11 are the history of the first two passes and are kept for evidence only: where they differ
 > from §0 or §12–§20, they are superseded (for example: the first-pass ledger table, the "bounded by the rollout window"
 > claim, "rollback in either order", the old timing fields `modelCalls`/`plannerTokens`, the migration name
 > `20261230120000`).
@@ -22,7 +22,7 @@ No production access, no deployment, no production migration, no switch, no paid
 - Tests: `supabase/tests/assistant_reply_billing.sql`, `assistant_reply_billing_concurrency.py`, `assistant_reply_billing_lifecycle.py`, `src/lib/billing/assistant-reply.test.ts`, `src/lib/business-assistant/request-billing.test.ts`, `turn-timing.test.ts`, `src/app/api/business-assistant/route.test.ts`, `route.steps.test.ts` (billing mocks + timing expectations).
 - Docs: this report, `progressive-streaming-architecture-verification.md`.
 
-**Migration:** `20261231120000_assistant_reply_billing` (one column `assistant_messages.billing`, one function `consume_assistant_reply`, grants, PostgREST reload). Depends on `write_assistant_conversation`, `consume_assistant_message`, `business_allowance`/`account_allowance`, `count_allowance_use` as on `main`. Must sort after the P0 branch's `20261230120000_fulfillment_revision` (independent objects).
+**Migration:** `20261231120000_assistant_reply_billing` (one column `assistant_messages.billing`, one check, one function `consume_assistant_reply`, grants, PostgREST reload), in **two transactions it owns**: step 1 (column, NOT VALID check, function, grants, reload; `lock_timeout` 5 s) and step 2 (VALIDATE, which does not block reads or writes). Every statement can be re-run (§21). Depends on `write_assistant_conversation`, `consume_assistant_message`, `business_allowance`/`account_allowance`, `count_allowance_use` as on `main`. Must sort after the P0 branch's `20261230120000_fulfillment_revision` (independent objects).
 
 **Verified guarantees** (local PostgreSQL 17.11, fresh replay of all migrations; PostgREST 16.5 for activation):
 - A stored reply is counted at most once per request across resends, concurrent calls, billing periods and recoveries; the count and its mark commit together.
@@ -32,16 +32,16 @@ No production access, no deployment, no production migration, no switch, no paid
 - Before the migration (or while PostgREST has not reloaded) the application counts exactly as before.
 - Timing records codes and numbers only, never changes the work, and `otherMs` cannot double-count overlapping phases.
 
-**Accepted limitations:** (1) a null mark does not prove a missing charge (§12.4); (2) a reply stored but never counted and never resent stays uncounted, as before; (3) replies whose count fell into the PostgREST reload gap (measured ~60–75 ms locally) or into an application-rollback window stay unmarked until sealed, and the seal has the limits in §19.2; (4) a request in flight while the migration commits may stay uncounted; (5) recovery still makes the pre-`begin` `briefing_intent` call (§20); (6) confirmation execution is in `otherMs` (§20).
+**Accepted limitations:** (1) a null mark does not prove a missing charge (§12.4); (2) a reply stored but never counted and never resent stays uncounted, as before; (3) replies whose count fell into the PostgREST reload gap (measured ~60–75 ms locally), replies written by a transaction that began before the migration and committed after it (their `created_at` can precede `T0`), and replies of an application-rollback window stay unmarked until sealed; the seal has the limits in §19.2; (4) a request in flight while the migration commits may stay uncounted, and the activation seal keeps it so; (5) recovery still makes the pre-`begin` `briefing_intent` call (§20); (6) confirmation execution is in `otherMs` (§20).
 
 **Required combined regression checks** (on the merged tree, before any release): full `vitest run` with no API key; `tsc --noEmit`; `next build`; the SQL tests and Python scripts of **both** branches on a fresh replay of all migrations (`assistant_reply_billing*.sql/py`, `business_billing.sql`, `assistant_identity.sql`, `fulfillment_revision_concurrency.py`); `schema-requirements.test.ts`; the planner characterization snapshot as the P0 branch defines it; `deps:check` and `aib:smoke` with the known `main` failures (§16) unchanged and no new ones.
 
 **Production rollout (owner-approved steps only; none executed):**
 1. Merge P0 correctness first, then this branch (resolve `schema-requirements.json`: keep both entries, `20261230…` before `20261231…`). Run the combined checks.
 2. Deploy the application to **every** instance and wait until no previous-version instance serves.
-3. Apply the P0 branch's migration per its own instructions, then `20261231120000_assistant_reply_billing.sql` as one `begin; … commit;` request through `/pg/query`, at a quiet time. Note the commit time `T0`.
+3. Apply the P0 branch's migration per its own instructions, then send `20261231120000_assistant_reply_billing.sql` **whole and unwrapped** as one `/pg/query` request at a quiet time (exact command and failure handling: §21.3). Note the time `T0`. Confirm the check is validated (§21.3); if only step 2 failed, re-run step 2.
 4. Verify read-only as in §19.1, and note the time `T1` when PostgREST serves the RPC.
-5. After `T1` + 5 minutes, count unmarked replies created in `[T0, T1]` (§19.1). If any, seal that window (§19.2) with owner approval.
+5. After `T1` + 5 minutes, count unmarked assistant replies created **before `T1`, with no lower bound** (§19.1). If any, seal them (§19.2, activation use) only with owner approval.
 
 **Rollback:** roll back the **application** only; never drop the column unless the migration itself is faulty. Rolling forward again follows §19.3.
 
@@ -453,12 +453,14 @@ Known and accepted if approved: one in-flight reply can stay uncounted at the in
 2. Catalog, through `/pg/query` (read-only): `select to_regprocedure('public.consume_assistant_reply(uuid,uuid,uuid)') is not null, has_function_privilege('service_role','public.consume_assistant_reply(uuid,uuid,uuid)','execute'), not has_function_privilege('anon','public.consume_assistant_reply(uuid,uuid,uuid)','execute'), not has_function_privilege('authenticated','public.consume_assistant_reply(uuid,uuid,uuid)','execute'), (select count(*) from information_schema.columns where table_name='assistant_messages' and column_name='billing') = 1;` → all true.
 3. PostgREST, read-only: `GET $NEXT_PUBLIC_SUPABASE_URL/rest/v1/` with the service key and `Accept: application/openapi+json`; the `paths` must contain `/rpc/consume_assistant_reply` (verified locally: present after reload). Record this moment as `T1`.
 4. Optional end-to-end probe that cannot count anything: `POST /rest/v1/rpc/consume_assistant_reply` with three **random** UUIDs must return `"missing"` (locally: `"missing"`, usage unchanged). The function returns before any count when no reply of that business matches; it locks no payer row.
-5. After `T1` + 5 minutes (any reply counted by the fallback has been stored and counted long before), count the exposure read-only: `select count(*) from assistant_messages where role='assistant' and kind <> 'interrupted' and billing is null and created_at >= :T0 and created_at < :T1;`. Zero: done. Non-zero: these are fallback-counted replies, or non-billable/crashed ones; seal only with owner approval (§19.2).
+5. After `T1` + 5 minutes (any reply counted by the fallback has been stored and counted long before), count the exposure read-only: `select count(*) from assistant_messages where role='assistant' and kind <> 'interrupted' and billing is null and created_at < :T1;` (**no lower bound**: the migration stamped every existing row `legacy`, so every null row before `T1` is an in-flight or reload-gap reply; a lower bound `T0` misses in-flight replies, whose `created_at` is their transaction's start, §21.1). Zero: done. Non-zero: these are fallback-counted replies, or non-billable/crashed ones; seal only with owner approval (§19.2).
 
 **Draining Assistant requests during the migration:** no pause or maintenance switch exists for the Assistant, so draining means new infrastructure or stopping the application. Against an exposure of tens of milliseconds, applying at a quiet time plus steps 4–5 is simpler and sufficient. Draining is worth it only if production shows a long reload gap.
 
 ### 19.2 What the seal does and does not do
-`assistant_reply_billing_seal.sql` sets `billing = 'legacy'` on assistant replies (not interrupted) with a null mark created in a given window.
+`assistant_reply_billing_seal.sql` sets `billing = 'legacy'` on assistant replies (not interrupted) with a null mark created in a given window. Two uses, two windows:
+- **Initial activation (once):** `since = '-infinity'`, `until = T1` (§19.1 step 5).
+- **After an application rollback:** `[moment the previous version first served, moment the current version serves everywhere)`, per §19.3. Never with a lower bound earlier than that rollback: it would seal replies the current version left null on purpose (non-billable turns).
 - It **prevents future** duplicate counting of the selected replies.
 - It **does not prove** they were counted before: a null mark is also a confirmation reply, an onboarding answer, a crash before counting or a failed counting call (§12.4).
 - It **does not reverse** duplicates already incurred (counts on resends before the seal stay counted).
@@ -478,3 +480,94 @@ Nothing can count between 2 and 3 because nothing serves.
 1. **Billing reconciliation (separate billing task):** record billing intent when a turn begins so a null mark can be classified (§12.4); only then measure unsettled replies or consider a sweep. Requires a change to `write_assistant_conversation` and a migration: explicitly out of scope now.
 2. **Recovery with zero model calls (optimisation candidate):** a resend that recovers a completed reply still runs the pre-`begin` `briefing_intent` utility call when composed answers are off. Goal: recovering a completed reply makes no model call while keeping authorization, ownership, fingerprint validation, billing settlement and request idempotency.
 3. **Status coverage:** confirmation execution (`executeReviewed`) is not a timed phase; its time is inside `otherMs`. Phase 1 must decide whether it becomes a phase before showing statuses for confirmations. No hook was added.
+
+## 21. Approved corrections from the combined review (P1-1, P1-2)
+
+Both were found by the independent combined review (`business-assistant-combined-integration-review.md` on
+`review/combined-integration`) and approved by the owner on 2026-12-16. Verified on disposable local PostgreSQL 17.11
+(Supabase image) with 2,000,000 seeded `assistant_messages` rows (520 MB), and through postgres-meta v0.100.0, the
+service behind `/pg/query`. Nothing touched production.
+
+### 21.1 P1-1: activation window has no lower bound
+- **Cause.** `created_at` defaults to `now()`, the start of the writing transaction. A reply whose transaction began
+  before the migration and wrote while step 1 held the table commits after `T0` with a null mark, and with a
+  `created_at` before `T0`.
+- **Reproduced (M).** The real migration, the real seal script and a real in-flight transaction (begun 2.05 s before
+  `T0`):
+  - the old window `[T0, T1)` selected **nothing**;
+  - `created_at < T1` selected exactly the in-flight assistant reply;
+  - the seal (`since=-infinity`) marked only that reply `legacy`;
+  - the in-flight user row, an in-flight interrupted turn and a reply after `T1` stayed null;
+  - the 2,000,000 earlier rows stayed `legacy`.
+- **Changed:** §0 steps 3 and 5, §19.1 step 5, §19.2, and the seal script's header (the two uses and their limits).
+  The predicates are unchanged: `role='assistant'`, `kind <> 'interrupted'`, `billing is null`.
+- **Limits, unchanged (§19.2).** Sealing does not prove a reply was counted. It does not reverse a duplicate already
+  incurred. A genuinely uncounted reply it marks is never counted.
+
+### 21.2 P1-2: two transactions, bounded lock wait
+**Before.** One transaction. Every runner made it one:
+- the e2e harness wraps a file that does not start with `begin`;
+- postgres-meta runs a multi-statement request as one implicit transaction.
+
+So `VALIDATE` scanned the table while `ADD COLUMN`'s `ACCESS EXCLUSIVE` was held, and the lock wait had no limit.
+
+**Now.**
+- **Step 1:** `begin; set local lock_timeout='5s'; …; notify; commit;`. The `add constraint … not valid` sits in a
+  `do` block, so re-running the whole file is harmless.
+- **Step 2:** `begin; set local lock_timeout='5s'; alter table … validate constraint …; commit;`.
+
+**Measured (M):**
+
+| Check | Old file | New file |
+|---|---|---|
+| Transaction ids (function created / constraint validated), e2e harness | same xid: one transaction | different xids |
+| The same, through postgres-meta `/query` | same xid | different xids |
+| A transaction holds the table for 10 s when the migration starts | migration waits 9.8 s; an Assistant read queued behind it waits 9.3 s | migration fails after 5.0 s (`55P03`, nothing applied: no column); the queued read waits 4.6 s |
+| Validation held 3 s while an Assistant write arrives | the write waits 2.48 s | the write waits 0.08 s |
+| Step 1 committed, step 2 not run | n/a | check present, NOT VALID, and still refuses `charged` on a user row (insert and update) and an unknown mark |
+| Step 2 fails on its lock timeout (a concurrent SHARE UPDATE EXCLUSIVE holder) | n/a | `400 55P03` after 5.1 s; column, function and NOT VALID check kept; new writes still guarded; step 2 alone then validates |
+| Validation cancelled mid-scan | n/a | check stays NOT VALID; the whole file sent again succeeds, and a third time too; one check; every earlier row still `legacy` |
+
+The whole migration (both steps, 2,000,000 rows) took 0.13–0.22 s here. The real production scan time is unmeasured; read the row count first.
+
+**Runner boundary.** Verified for both runners the repository uses: the e2e harness (`migrationSql` passes a file that
+starts with `begin;` unchanged, and psql runs it statement by statement) and postgres-meta. Production's
+postgres-meta version was not read. The read-only checks below establish the outcome whatever the runner did. A runner
+that wraps the whole file in one transaction (for example `psql --single-transaction`) must not be used for this file.
+
+### 21.3 Exact commands (owner-run; each a production step needing approval)
+The key is read from `.env.local` into the environment and never printed.
+```bash
+set -a; . ./.env.local; set +a
+q() { jq -Rs '{query: .}' | curl -sS -X POST "$NEXT_PUBLIC_SUPABASE_URL/pg/query" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H 'Content-Type: application/json' --data-binary @-; echo; }
+# 0. Read-only, before: size of the validation scan
+echo "select count(*) from public.assistant_messages;" | q
+# 1. Apply: the whole file, unwrapped, one request. Note T0 when it returns.
+q < supabase/migrations/20261231120000_assistant_reply_billing.sql
+# 2. Read-only: which steps are in (function and column = step 1; convalidated = step 2)
+echo "select to_regprocedure('public.consume_assistant_reply(uuid,uuid,uuid)') is not null as step1, (select convalidated from pg_constraint where conname='assistant_messages_billing_check' and conrelid='public.assistant_messages'::regclass) as step2;" | q
+```
+- **Outcomes of step 1:**
+  - `55P03` (lock timeout) with `step1` false: nothing was applied. Retry later, at a quieter moment.
+  - `step1` true and `step2` false: step 2 failed or was interrupted. New writes are guarded, and the application
+    works. Run step 2 alone, or send the whole file again:
+    ```bash
+    echo "begin; set local lock_timeout='5s'; alter table public.assistant_messages validate constraint assistant_messages_billing_check; commit;" | q
+    ```
+- **Then:** §19.1 steps 1–4 (schema-check, catalog, PostgREST `T1`, random-id probe).
+- **Activation exposure, read-only:**
+  ```bash
+  echo "select count(*) from public.assistant_messages where role='assistant' and kind<>'interrupted' and billing is null and created_at < '<T1>';" | q
+  ```
+- **Activation seal, if approved.** The same statement as the script with `since=-infinity`; `/pg/query` has no psql
+  variables:
+  ```bash
+  echo "begin; update public.assistant_messages set billing='legacy' where role='assistant' and kind<>'interrupted' and billing is null and created_at < '<T1>'; commit;" | q
+  ```
+
+### 21.4 Checks after the corrections
+- Fresh replay of all 253 migrations ends with the check validated.
+- `assistant_reply_billing.sql`, `business_billing.sql` and `assistant_identity.sql` pass.
+- `assistant_reply_billing_concurrency.py --migration` and `assistant_reply_billing_lifecycle.py` pass (all
+  scenarios).
+- `vitest run`: 4,723 passed, 0 failed. `tsc --noEmit` is clean.
