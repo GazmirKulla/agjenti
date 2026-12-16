@@ -1,9 +1,10 @@
 # Progressive streaming: Phase 1 checkpoint
 
-Updated 2026-12-16 (night). `main` = `origin/main` = **54758296** (Phase 0, M0 and the response contract are in
-production). M1 is local on `feat/assistant-streaming-m1` (worktree `.claude/worktrees/stream-m0`): `ff71077f`
-implementation, `acee9782` runtime verification, `159c13ff` docs, plus this checkpoint. It is not merged, pushed or
-deployed. Sources of truth:
+Updated 2026-12-16 (late night). `origin/main` = **54758296** (Phase 0, M0 and the response contract are in production).
+Local `main` = **`efda4c50`**: M1 fast-forwarded (`b594fefd`), then `fix/assistant-narrative-persistence` merged with
+`--no-ff` (`business-assistant-response-contract-integration.md` §6). The backup of the old main is
+`backup/main-pre-integration-2026-12-16`. M2 is local on `feat/assistant-streaming-m2` (worktree
+`.claude/worktrees/stream-m2`). Nothing is pushed or deployed. Sources of truth:
 - `progressive-streaming-m0-contract.md`: the frozen protocol v1 and its §13 amendments (decorator, D1);
 - `progressive-streaming-m0-rebase-verification.md`: status mapping §5, M1 scope §8, assumptions §11, label rules §12;
 - `progressive-streaming-m1-implementation.md`: what M1 is, its evidence, lifecycle §4, tracking §5, verdict §6.
@@ -14,8 +15,8 @@ deployed. Sources of truth:
 |---|---|
 | Phase 0 (billing, timing) | in production since 2026-12-16 10:48 UTC |
 | M0 (protocol, policy, baselines) | in `main`, deployed; adds no runtime path |
-| M1 (server status stream) | **local, CONDITIONAL GO** for local integration with streaming off (§2) |
-| M2 (client) | planned (§5), awaiting approval; no code |
+| M1 (server status stream) | **in local `main`** (`efda4c50`), streaming off; condition kept: Gate 2 (§4) |
+| M2 (client) | **implemented locally** on `feat/assistant-streaming-m2` (§5), awaiting its separate review; not merged |
 | Stop, text streaming, progressive Generative UI | not approved |
 | Local E2E stack | **deferred** as its own task: `e2e-local-stack-docker29.md` |
 
@@ -65,9 +66,9 @@ touches `panel.tsx`, which that branch does not touch.
 
 | Gate | What | Where |
 |---|---|---|
-| 1 | Merge M1 into local `main` (streaming off), full suite + build | local |
+| 1 | Merge M1 into local `main` (streaming off), full suite + build | **done locally** (`efda4c50`, with the narrative branch) |
 | 2 | **Admin-only production verification** (below); closes the end-to-end condition and B1b | production, owner-approved |
-| 3 | M2 implemented and reviewed; `admins` again with the real panel | after M2 approval |
+| 3 | M2 reviewed and merged; `admins` again with the real panel | M2 implemented, awaiting review |
 | 4 | Owners (`on`) | after Gate 3 and a week of `assistant.stream` data |
 | — | Local E2E stack | deferred task, not a gate |
 
@@ -99,7 +100,48 @@ business (Zana Store), about 6 paid turns, a 15-minute window, and rollback by u
 What Gate 2 needs from the owner: approval to deploy, to change the env twice, about 6 paid turns, and production writes
 limited to the new test conversation and its charges. Nothing in Gate 2 is automated.
 
-## 5. M2: client-side integration (plan, awaiting approval)
+## 5. M2: client-side integration
+
+### Result (2026-12-16, `feat/assistant-streaming-m2`, based on local `main` `efda4c50`)
+
+**What changed (as planned, no server, protocol, tracking or migration change):**
+- `stream-reader.ts` is new and pure:
+  - `postAnswer` makes the one POST and adds `Accept: text/event-stream, application/json` only when asked;
+  - `readAnswer` reads with `createStreamDecoder` and hands only step codes to the indicator;
+  - `settle` turns `done`/`error` into today's `{ok, body}`, and an `interrupted`/`incompatible` stream into an
+    Error with the history-recovery text;
+  - `canStream` is a feature check;
+  - `progressLabel` maps codes to labels.
+- `panel.tsx`:
+  - `request()` asks for a stream only for `mode: "plan"` with a JSON body in a browser that can read one. Confirm,
+    forms, audio and every other caller send no stream `Accept`.
+  - After `settle`, the code is today's, line for line: `archive.accept`, publication and outcome errors, live actions,
+    `setResult`, blocks and Generative UI.
+  - An interruption takes today's error branch: its text, a re-read of the thread, and `sendAttempt` kept, so a
+    manual resend reuses the request id and is recovered.
+  - The existing `.chat-typing` element (`role="status"`) shows the latest step's label next to the dots. The label
+    is reset on a new request, on finish and on `stopWaiting`, and a stopped request can no longer update it.
+- `globals.css`: one rule, `.chat-typing-step`, using `--ui-text-sm` and `--ink-muted`.
+- `messages.ts`: the six English labels.
+
+**Briefing:** the `briefing` stage, also emitted, shares the "reading" label.
+
+**Acceptance:**
+
+| Criterion | Result |
+|---|---|
+| C-1…C-10 | real tests in `stream-client.test.ts`, 11 passed. They use the real wire encoder; only fetch is a stand-in, so every test counts the POSTs: always one. They cover JSON parity (200/409/403); `done` with the full body, including split chunks and multi-byte characters; `error` with publication and outcome; labels from codes only; the `Accept` header only for plan with a JSON body; feature off without `ReadableStream`; cut after and before `begun`; protocol v2; fetch failure; abort. C-11…C-15 (Stop) stay todo. |
+| Streaming off | The route never streams without the switch, and every JSON answer goes through `readAnswer`'s JSON branch, which is `response.json()` as before. |
+| Existing panel tests | `send-attempt`, `resume`, `presentation`, `history-drawer`, `request-context` pass unchanged |
+| Full suite | 618 files, **4,917 passed** (+11), 165 skipped, 16 todo |
+| `tsc`, eslint, depcruise, build | clean; 0 errors, the same 17 warnings; no new violation; passes |
+| Visual | The indicator was rendered alone, with the real CSS rules and tokens, at desktop and 375 px. The label is readable and nothing overflows: the longest, English one is 325 px at 375 px. The bubble grows once, by 11 px (26 → 37 px), when the first step arrives at the start of the response. After that the height is constant. **The whole panel was not run locally** (needs the database; the local E2E stack is deferred). |
+| Gate 3 | not run (production, separate approval) |
+
+**Not done (out of scope):** Stop, streamed answer text, progressive Generative UI, protocol v2. The capability report
+line stays "jo" until Gate 3.
+
+### Plan (as approved)
 
 **Goal.** The panel's plan turns use the stream: they show the turn's real steps in the existing waiting indicator,
 then handle the answer exactly as today. There is no new chat architecture, no fake progress and no delays.
