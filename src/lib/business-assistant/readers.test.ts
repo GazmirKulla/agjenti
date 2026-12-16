@@ -134,13 +134,14 @@ it("keeps what a finding is: a hypothesis or a pattern from AI, with its support
   expect(result.facts![1].values).toMatchObject({ support: { customers: 4, ofCustomers: 30, contradicting: 1 } });
 });
 
-describe("customers across findings (P1.3: three findings of 3, 4 and 3 customers were described as ten; seven were distinct)", () => {
+describe("customers across findings (three findings of 3, 4 and 3 customers were described as ten customers)", () => {
   const A = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const findings = [finding({ id: "f1", support: { customers: 3, of: 46, contradicting: 0, unrelated: 0, allRuns: 3, timesObserved: 1 } }),
-    finding({ id: "f2", support: { customers: 4, of: 46, contradicting: 0, unrelated: 0, allRuns: 4, timesObserved: 1 } }),
-    finding({ id: "f3", status: "not_observed", support: { customers: 3, of: 23, contradicting: 0, unrelated: 0, allRuns: 3, timesObserved: 1 } })];
-  const load = (lists: Record<string, string[] | null>) => m.loadFindings.mockImplementation(async (_s: string, _r: unknown, _n: unknown, out?: Map<string, string[] | null>) => {
-    for (const [id, list] of Object.entries(lists)) out?.set(id, list);
+  const support = (customers: number, of: number, exact = true) => ({ customers, exact, of, contradicting: 0, unrelated: 0, allRuns: customers, allRunsExact: exact, timesObserved: 1 });
+  const findings = [finding({ id: "f1", support: support(3, 46) }), finding({ id: "f2", support: support(4, 46) }),
+    finding({ id: "f3", status: "not_observed", support: support(3, 23) })];
+  type Ids = (string | null)[];
+  const load = (lists: Record<string, Ids>, partial: string[] = []) => m.loadFindings.mockImplementation(async (_s: string, _r: unknown, _n: unknown, out?: Map<string, { ids: Ids; partial: boolean }>) => {
+    for (const [id, ids] of Object.entries(lists)) out?.set(id, { ids, partial: partial.includes(id) });
     return { enabled: true, canRate: true, latestRun: null, findings };
   });
   const across = (facts: { values?: Record<string, unknown> }[]) => facts.find(f => f.values && "customersAcrossFindings" in f.values)?.values?.customersAcrossFindings;
@@ -148,11 +149,18 @@ describe("customers across findings (P1.3: three findings of 3, 4 and 3 customer
   it("counts overlapping supporters once, and sends only the number", async () => {
     load({ f1: [A(1), A(2), A(3)], f2: [A(2), A(3), A(4), A(5)], f3: [A(5), A(6), A(7)] });
     const result = await runReader(access(), "discovery", {}, newReaderTurn());
-    expect(across(result.facts!)).toMatchObject({ distinct: 7, findings: 3, sumOfSupport: 10 });
+    expect(across(result.facts!)).toMatchObject({ distinct: 7, exact: true, findings: 3, sumOfSupport: 10 });
     // f3 was not seen by the latest run: the aggregate is historical, never a current-period statistic.
     expect(result.facts!.find(f => f.values && "customersAcrossFindings" in f.values)).toMatchObject({ class: "ai_interpretation", standing: "stale" });
     expect(across(result.facts!)).toMatchObject({ notSeenAgain: 1, readingsSpan: { from: expect.any(String), to: expect.any(String) } });
     expect(JSON.stringify(result.facts)).not.toContain(A(1).slice(0, 23));
+  });
+
+  it("gives a lower bound, never an extra customer, when quotes have no identified customer (the stored shape at Zana Store)", async () => {
+    load({ f1: [A(1), A(2), null], f2: [A(3), A(4), A(5), null], f3: [A(6), A(7), null] });
+    expect(across((await runReader(access(), "discovery", {}, newReaderTurn())).facts!)).toMatchObject({ distinct: 7, exact: false, sumOfSupport: 10 });
+    load({ f1: [A(1), A(2)], f2: [A(2)], f3: [A(3)] }, ["f2"]);
+    expect(across((await runReader(access(), "discovery", {}, newReaderTurn())).facts!)).toMatchObject({ distinct: 3, exact: false });
   });
 
   it("is current only when every finding it counts was seen by the latest run", async () => {
@@ -162,9 +170,7 @@ describe("customers across findings (P1.3: three findings of 3, 4 and 3 customer
     expect(result.facts!.find(f => f.values && "customersAcrossFindings" in f.values)).toMatchObject({ standing: "current" });
   });
 
-  it("gives no distinct count when any finding's supporters are not all known, nor for one finding", async () => {
-    load({ f1: [A(1)], f2: null, f3: [A(3)] });
-    expect(across((await runReader(access(), "discovery", {}, newReaderTurn())).facts!)).toBeUndefined();
+  it("gives no count when a finding's supporters were not reported, nor for one finding", async () => {
     load({ f1: [A(1)], f2: [A(2)] }); // f3 never reported: unknown, not empty
     expect(across((await runReader(access(), "discovery", {}, newReaderTurn())).facts!)).toBeUndefined();
     load({ f1: [A(1), A(2)], f2: [A(2)], f3: [A(9)] });

@@ -48,6 +48,27 @@ export function retainedPlanForReply(prior: RecoverablePlan | undefined, reply: 
   return !reply.replacePlan && !reply.saved && !reply.token && !reply.actionPlan && !reply.preview && hasRecoverableWork(prior) ? prior : undefined;
 }
 
+/**
+ * The plan stored after a reply. A plan kept from an earlier turn (retainedPlanForReply) keeps its own request and its
+ * own message: an answer given since is in the history, never written into the plan, so a later reference to "the plan"
+ * reads what the plan said, not the newest answer. Production, 16 December: a seven-day request was stored with the
+ * next turns' one-hour advice as its message, and "two actions from the plan" quoted that advice as the plan's.
+ * A reply that makes new plan content of its own (a configuration, a proposed draft) stores its own message.
+ */
+export function nextPlanSnapshot(retained: RecoverablePlan | undefined, reply: { message?: string; actionPlan?: ActionPlan; preview?: Preview;
+  configuration?: RecoverablePlan["configuration"]; visualDraft?: RecoverablePlan["visualDraft"] }, request: string,
+  context: AssistantUIContext | undefined, target?: RecoverablePlan["target"]): RecoverablePlan {
+  const ownContent = !retained || reply.actionPlan || reply.preview || reply.configuration || reply.visualDraft;
+  return safePlanSnapshot({
+    ...retained, version: 1, request: retained?.request ?? request, context, message: ownContent ? reply.message : retained.message,
+    ...(reply.actionPlan ? { actionPlan: reply.actionPlan } : {}),
+    ...(reply.preview ? { preview: reply.preview } : {}),
+    ...(target ? { target } : {}),
+    ...(reply.configuration ? { configuration: reply.configuration } : {}),
+    ...(reply.visualDraft ? { visualDraft: reply.visualDraft } : {}),
+  });
+}
+
 /** A whitelist at the envelope boundary plus recursive secret-key rejection.
  * Display text is untrusted user/model content, never evidence of execution. */
 export function safePlanSnapshot(input: RecoverablePlan): RecoverablePlan {

@@ -1,3 +1,5 @@
+import { Temporal } from "temporal-polyfill";
+import { businessClock } from "./analytics/periods";
 import { containsAuthoredContent } from "./context-content";
 import { withOutcome } from "@/lib/actions/operations/outcome";
 import { prompt } from "@/lib/ai/prompts/files";
@@ -462,6 +464,19 @@ async function readPlanning(access: Access, ui: AssistantUIContext | undefined, 
   return { context, selected, selectedForModel, selectedProducts, productSetup, timezone, pendingWorkflow, ...(activeView ? { activeView } : {}) };
 }
 
+/**
+ * The planner's clock in the business's zone: businesses.timezone (not null, default Europe/Tirane), read with the
+ * turn's display row, else the turn's planning zone. A zone that cannot be resolved falls back to the next, never to a
+ * silent UTC date: UTC is the last resort, and then the clock says so.
+ */
+function plannerClock(planning: Pick<Planning, "readers" | "timezone">, now = Temporal.Now.instant()) {
+  for (const zone of [planning.readers.timezone, planning.timezone]) {
+    if (!zone) continue;
+    try { return businessClock(zone, now); } catch { /* next zone */ }
+  }
+  return businessClock("UTC", now);
+}
+
 /** A workflow draft that failed its checks goes back to the model with the diagnostic, at most twice. */
 function repairWorkflow(planning: Planning, diagnostic: string, rejected: unknown) {
   if (planning.repairs.workflow >= 2) {
@@ -536,7 +551,8 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
       instructions: OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external"),
       input: JSON.stringify({
         assistant: { name: readPersonalAssistantName(planning.assistantName) ?? defaultPersonalAssistantName },
-        now: new Date().toISOString(),
+        // The business's own clock (businesses.timezone, as analytics reads it); timezone stays the zone of bookings.
+        now: plannerClock(planning),
         timezone: planning.timezone,
         data: context,
         // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.

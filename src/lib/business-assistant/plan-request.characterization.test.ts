@@ -67,7 +67,7 @@ beforeEach(() => {
   m.operationPlan.mockImplementation(async (_b: string, _u: string, raw: unknown) => ({ id: "plan-2", steps: raw, preview: { title: "Plani", subject: "Studio", fields: [] } }));
 });
 
-type Call = { data: Row; attemptsRemaining: number; uiContext?: Row; history: unknown[]; request: string; materials: unknown[]; now?: string };
+type Call = { data: Row; attemptsRemaining: number; uiContext?: Row; history: unknown[]; request: string; materials: unknown[]; now?: unknown };
 function sent() {
   return m.model.mock.calls.filter(([request]) => request.text?.format?.name === "business_action").map(([request]) => {
     const input = JSON.parse(request.input) as Call;

@@ -38,6 +38,18 @@ export type ResolvedPeriod = {
 };
 export type PeriodError = "invalid_timezone" | "days_required" | "days_not_used" | "range_required" | "range_not_used" | "invalid_date" | "range_order" | "range_too_long" | "period_in_future";
 
+/**
+ * The business's own clock, for the planner: its date, time and ISO weekday (1 Monday … 7 Sunday) in its zone, with
+ * the same instant in UTC kept for technical use. Dates the owner is told come from the local side, as the periods
+ * above do. Production, 16 December: at 00:26 in Tirana the model was given only the UTC instant (23:26 on the 16th)
+ * and wrote "until 16 December" over an analytics period that ran to the 17th. Throws for a zone it cannot resolve.
+ */
+export function businessClock(timezone: string, now: Temporal.Instant) {
+  const local = now.toZonedDateTimeISO(timezone);
+  return { local: local.toPlainDateTime().toString({ smallestUnit: "minute" }), date: local.toPlainDate().toString(), weekday: local.dayOfWeek,
+    timezone, offset: local.offset, utc: now.toString() };
+}
+
 const plainDate = (value: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   try { return Temporal.PlainDate.from(value, { overflow: "reject" }); } catch { return null; }

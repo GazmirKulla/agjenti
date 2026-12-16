@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
-import { hasRecoverableWork, retainedPlanForReply, modelHistory, modelPlanContext, planningPreferences, safePlanSnapshot, type RecoverablePlan, type StoredMessage } from "./persistence-model";
+import { describe, expect, it } from "vitest";
+import { hasRecoverableWork, nextPlanSnapshot, retainedPlanForReply, modelHistory, modelPlanContext, planningPreferences, safePlanSnapshot, type RecoverablePlan, type StoredMessage } from "./persistence-model";
+import type { ActionPlan } from "./action-plan";
 
 it("persists only the recovery envelope, never nested tickets or authorization", () => {
   const raw = { version: 1, request: "Plan", token: "live-ticket", pendingToken: "secret", saved: true,
@@ -42,4 +43,45 @@ it("replaces an unrelated objective while preserving drafts for actual continuat
   expect(retainedPlanForReply(prior, { replacePlan: true })).toBeUndefined();
   expect(retainedPlanForReply(prior, { token: "new-review" })).toBeUndefined();
   expect(retainedPlanForReply(prior, { saved: true })).toBeUndefined();
+});
+
+describe("a plan referred to later is the plan as it was given (production, 16 December, Zana Store)", () => {
+  // The exact sequence: a seven-day request answered with an action plan, then operational advice in later turns with
+  // no plan of their own, then a question that refers back to the seven-day plan.
+  const sevenDays = "Më përgatit një plan konkret për shtatë ditët e ardhshme për të rritur shitjet. Për çdo veprim më trego evidencën, prioritetin dhe si do ta matim rezultatin.";
+  const planMessage = "Ja plani për shqyrtim. Kontrollo gatishmërinë e secilit hap më poshtë. Asgjë nuk është ruajtur, aktivizuar ose publikuar.";
+  const actionPlan = { id: "d452d436-dc90-4108-823e-9195165ba936", request: sevenDays, assessedAt: "2026-12-16T23:27:30Z", questions: [], assumptions: [], steps: [] } as unknown as ActionPlan;
+  const oneHour = "Nëse ke vetëm një orë, do t’i jepja përparësi këtyre tri veprimeve: 1. Përgjigju pesë klientëve që presin…";
+
+  function conversation() {
+    const first = nextPlanSnapshot(undefined, { message: planMessage, actionPlan }, sevenDays, undefined);
+    let plan = first;
+    for (const [request, message] of [["A ka lidhje ndërmjet pyetjeve…", "Nuk mund të vërtetojmë një lidhje…"],
+      ["Çfarë kemi mësuar deri tani…", "Deri tani kemi mësuar dy modele…"], ["Nëse kam vetëm një orë kohë sot…", oneHour]]) {
+      const reply = { message };
+      plan = nextPlanSnapshot(retainedPlanForReply(plan, {}), reply, request, undefined);
+    }
+    return plan;
+  }
+
+  it("keeps the plan's own request and message through later unrelated answers", () => {
+    const later = conversation();
+    expect(later.request).toBe(sevenDays);
+    expect(later.actionPlan?.id).toBe(actionPlan.id);
+    expect(later.message).toBe(planMessage);
+    // What the model reads as recoveredPlan for "Nga plani shtatëditor…, cilat dy veprime…?": the plan, not the advice.
+    const context = modelPlanContext(later);
+    expect(JSON.stringify(context)).not.toContain("një orë");
+    expect(context.message).toBe(planMessage);
+  });
+
+  it("stores a reply's own message once it makes plan content of its own, or when nothing is kept", () => {
+    const later = conversation();
+    const preview = { title: "Ndrysho çmimin", fields: [] } as unknown as RecoverablePlan["preview"];
+    expect(nextPlanSnapshot(retainedPlanForReply(later, { preview }), { message: "Rishiko ndryshimin.", preview }, "Ndrysho çmimin", undefined))
+      .toMatchObject({ request: "Ndrysho çmimin", message: "Rishiko ndryshimin.", preview });
+    const newObjective = { message: "Një objektiv tjetër.", replacePlan: true };
+    expect(nextPlanSnapshot(retainedPlanForReply(later, newObjective), newObjective, "Diçka tjetër", undefined))
+      .toEqual({ version: 1, request: "Diçka tjetër", message: "Një objektiv tjetër." });
+  });
 });

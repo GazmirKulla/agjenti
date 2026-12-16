@@ -338,3 +338,83 @@ describe("F-D: concrete explanations of two discoveries (the case that worked)",
     expect(m.writes).toEqual([]);
   });
 });
+
+/**
+ * Advice versus agent configuration (production, 16 December, request 606458fd): the exact seven-day request was
+ * answered with an agent-capability plan, its three reads discarded. The choice of action is the model's; what these
+ * fixtures prove is the server side of each choice, and that the planner is told the boundary. Whether the real model
+ * now chooses the answer for this request needs a real-model evaluation (not run: paid).
+ */
+describe("advice, configuration and ambiguity stay apart", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-16T23:26:12Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+  const PRODUCTION = "Më përgatit një plan konkret për shtatë ditët e ardhshme për të rritur shitjet. Për çdo veprim më trego evidencën, prioritetin dhe si do ta matim rezultatin.";
+  const ENGLISH = "Prepare a concrete plan for the next seven days to grow sales. For each action show me the evidence, the priority and how we will measure the result.";
+  const reads = () => m.model.mockResolvedValueOnce(search("discovery")).mockResolvedValueOnce(search("follow_up"));
+  const advice = (facts: NonNullable<Result["facts"]>) => {
+    const cited = facts.filter(f => f.cite);
+    return Array.from({ length: 7 }, (_, d) => `Dita ${d + 1} — prioritet ${d < 3 ? "i lartë" : "mesatar"}: veprim mbi "${cited[d % cited.length].text?.slice(0, 40) ?? "leximin"}" [${cited[d % cited.length].cite}]. Matja: porositë e 7 ditëve.`).join("\n");
+  };
+  const agentPlan = (keys: string[]) => proposal({ action: "automation_plan", message: "Gjithçka u aktivizua.",
+    automation: { requestedBehaviors: keys.map(key => ({ description: `Sjellje e agjentit: ${key}`, capabilityKeys: [key] })), assumptions: [], clarificationQuestions: [] } });
+
+  it.each([["the exact production request", PRODUCTION], ["the same request in English", ENGLISH]])("%s, answered as advice, keeps its evidence and its plan", async (_name, text) => {
+    reads().mockImplementationOnce(answer(facts => ({ message: advice(facts) })));
+    const result = await planRequest(access(), text, []);
+    expect(result.actionPlan).toBeUndefined();
+    expect(result.token).toBeUndefined();
+    expect(result.message).toContain("Dita 7 — prioritet mesatar");
+    // Each day's cited reading resolved to a numbered source, none left as a raw marker.
+    expect(markersIn(result.message)).toEqual([]);
+    expect(result.message).toMatch(/\[\d+\]/);
+    expect(m.writes).toEqual([]);
+  });
+
+  it("the production misroute: the same request planned as agent behaviour is read-only and never claims activation", async () => {
+    reads().mockResolvedValueOnce(agentPlan(["knowledge.answer", "staff.handoff", "order.create"]));
+    const result = await planRequest(access(), PRODUCTION, []);
+    expect(result.actionPlan?.steps.map(s => s.requiredCapability)).toEqual(["knowledge.answer", "staff.handoff", "order.create"]);
+    expect(result.message).not.toContain("aktivizua.");
+    expect(result.token).toBeUndefined();
+    expect(m.writes).toEqual([]);
+  });
+
+  it.each([
+    ["Albanian", "Planifiko si duhet të sillet agjenti me klientët: t'u përgjigjet pyetjeve për produktet dhe t'ia kalojë bisedën stafit kur kërkojnë njeri."],
+    ["English", "Plan how the customer agent should behave: answer product questions from the catalog and hand the conversation to staff when a customer asks for a person."],
+  ])("an explicit request to plan the customer agent (%s) still gets the agent plan, nothing saved", async (_language, text) => {
+    m.model.mockResolvedValueOnce(agentPlan(["product.search", "staff.handoff"]));
+    const result = await planRequest(access(), text, []);
+    expect(result.actionPlan?.steps.map(s => s.requiredCapability)).toEqual(["product.search", "staff.handoff"]);
+    expect(result.actionPlan?.request).toBe(text);
+    expect(m.writes).toEqual([]);
+  });
+
+  it("an ambiguous request is asked about, with nothing planned or saved", async () => {
+    m.model.mockResolvedValueOnce(proposal({ action: "clarify", message: "Do ta përgatis si këshillë për ty, apo si sjellje që agjenti ta ndjekë me klientët?",
+      choices: ["Këshillë për mua", "Sjellje e agjentit"] }));
+    const result = await planRequest(access(), "Bëj një plan për klientët që pyesin për dërgesën.", []);
+    expect(result.choices).toEqual(["Këshillë për mua", "Sjellje e agjentit"]);
+    expect(result.actionPlan).toBeUndefined();
+    expect(m.writes).toEqual([]);
+  });
+
+  it("the planner is told the boundary, the business's own clock and how to ground a reference to an earlier plan", async () => {
+    m.model.mockResolvedValueOnce(proposal({ action: "clarify", message: "Në rregull." }));
+    await planRequest(access(), PRODUCTION, []);
+    const call = m.model.mock.calls[0][0];
+    const instructions = String(call.instructions);
+    expect(instructions).toContain("never by the words plan, prepare, improve or sales");
+    expect(instructions).toContain("is an answer, action clarify, resting on the evidence read");
+    expect(instructions).toContain("never attribute other recommendations to it");
+    // 23:26 UTC on the 16th is 00:26 on the 17th in the business's zone: the day the analytics count to.
+    expect(JSON.parse(call.input).now).toEqual({ local: "2026-12-17T00:26", date: "2026-12-17", weekday: 4, timezone: "Europe/Tirane", offset: "+01:00", utc: "2026-12-16T23:26:12Z" });
+  });
+
+  it("a business in another zone gets its own date, whatever zone the bookings use", async () => {
+    m.tables.businesses = { ...(m.tables.businesses as object), timezone: "America/New_York" };
+    m.model.mockResolvedValueOnce(proposal({ action: "clarify", message: "Në rregull." }));
+    await planRequest(access(), ENGLISH, []);
+    expect(JSON.parse(m.model.mock.calls[0][0].input).now).toMatchObject({ date: "2026-12-16", local: "2026-12-16T18:26", timezone: "America/New_York", offset: "-05:00" });
+  });
+});
