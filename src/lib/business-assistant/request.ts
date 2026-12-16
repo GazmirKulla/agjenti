@@ -8,6 +8,7 @@ import { executeTicket, openTicket, prepareBookingSelection, planRequest, type A
 import { persistedTurn, PersistenceError, reassessPlan } from "./persistence";
 import { AssistantError } from "./model";
 import { atStage } from "./failure-stage";
+import { timed } from "./turn-timing";
 import { readPersonalAssistantName } from "./identity";
 import { loadBriefing } from "./briefing";
 import { briefingQuestion } from "./briefing-intent";
@@ -112,7 +113,7 @@ async function assertAllowance(access: Access) {
 }
 async function counted<T>(access: Access, work: Promise<T>) {
   const value = await work;
-  await consumeAssistantMessage(access.businessId);
+  await timed(access, "billing", () => consumeAssistantMessage(access.businessId));
   return value;
 }
 
@@ -125,12 +126,12 @@ async function answerMessage(req: AssistantRequest, body: Body) {
   const context = parsed && withoutView(parsed);
   const answered = await answerOnboarding(req, body);
   if (answered) return answered;
-  await assertAllowance(req.access);
+  await timed(req.access, "allowance", () => assertAllowance(req.access));
   if (body.bookingSelection !== undefined) return counted(req.access, reviewBookingSelection(req, body, context));
   // With composed answers on (surfaces and analytics), number questions go to the planner and its readers: the fixed
   // shortcuts below would bypass the owner's presentation wishes, the coverage rules and the controls. Off, as before.
-  const composed = await composedAnswersOn(req.access.businessId);
-  const briefingPeriod = composed ? null : await briefingQuestion(body.text);
+  const composed = await timed(req.access, "switches", () => composedAnswersOn(req.access.businessId));
+  const briefingPeriod = composed ? null : await timed(req.access, "briefing_intent", () => briefingQuestion(body.text));
   if (briefingPeriod && !body.attachments?.length && !body.links?.length) return counted(req.access, answerBriefing(req, body, context, briefingPeriod));
   return planMessage(req, body, history, context, composed, activeView);
 }
@@ -189,7 +190,7 @@ async function planMessage(req: AssistantRequest, body: Body, history: History, 
   if (body.pendingToken !== undefined && (typeof body.pendingToken !== "string" || body.pendingToken.length > 300000)) throw new AssistantError("Propozim i pavlefshëm.");
   if (body.links !== undefined && !Array.isArray(body.links)) throw new AssistantError("Linke të pavlefshme.");
   const links = [...new Set([...(body.links ?? []), ...linksInText(body.text)])];
-  const materials = await resolveMaterials(body.attachments ?? [], links, req.access.userId, req.access.businessId);
+  const materials = await timed(req.access, "materials", () => resolveMaterials(body.attachments ?? [], links, req.access.userId, req.access.businessId));
   if (body.conversationId) return counted(req.access, planInConversation(req, body, context, links, materials, assistantName, composed, view));
   return planWithoutConversation(req, body, history, context, materials, assistantName, composed, view);
 }
@@ -203,13 +204,13 @@ async function planInConversation({ slug, request, access }: AssistantRequest, b
     fingerprintData: [body.attachments ?? [], links],
   }, async (history, prior, preferences) => {
     if (!materials.length && !body.pendingToken && !composed) {
-      const chart = await atStage("chart", () => reportChartQuestion(body.text.trim(), history));
-      if (chart) return { ...await atStage("chart", () => orderChartReply(slug, chart, request)), recoveryContext: prior?.context ?? context };
+      const chart = await atStage("chart", () => timed(access, "chart_intent", () => reportChartQuestion(body.text.trim(), history)));
+      if (chart) return { ...await atStage("chart", () => timed(access, "chart", () => orderChartReply(slug, chart, request))), recoveryContext: prior?.context ?? context };
     }
     // A complete current command starts its own review; an unrelated stale draft
     // must not prevent preparing it or silently substitute its old selection.
-    if (prior && !materials.length && await atStage("relation", () => isIndependentRequest(body.text.trim(), prior!.request, context))) { prior = undefined; preferences = {}; }
-    const continued = prior ? await atStage("prior_plan", () => continuePriorPlan(access, prior!, context)) : { prior, context };
+    if (prior && !materials.length && await atStage("relation", () => timed(access, "relation", () => isIndependentRequest(body.text.trim(), prior!.request, context)))) { prior = undefined; preferences = {}; }
+    const continued = prior ? await atStage("prior_plan", () => timed(access, "prior_plan", () => continuePriorPlan(access, prior!, context))) : { prior, context };
     const result = await atStage("planner", () => planRequest(access, body.text.trim(), history, withView(continued.context, view), body.pendingToken, materials, assistantName, continued.prior, preferences as Preferences));
     // The acknowledged write remains successful if refresh fails.
     if (result.saved) refreshDashboard(slug);
@@ -242,8 +243,8 @@ async function planWithoutConversation({ slug, request, access }: AssistantReque
   const text = body.text.trim();
   const context = withView(plain, view);
   if (!materials.length && !body.pendingToken && !composed) {
-    const chart = await reportChartQuestion(text, history);
-    if (chart) return counted(access, orderChartReply(slug, chart, request));
+    const chart = await timed(access, "chart_intent", () => reportChartQuestion(text, history));
+    if (chart) return counted(access, timed(access, "chart", () => orderChartReply(slug, chart, request)));
   }
   if (assistantName !== undefined) return counted(access, planRequest(access, text, history, context, body.pendingToken, materials, assistantName));
   if (materials.length) return counted(access, planRequest(access, text, history, context, body.pendingToken, materials));

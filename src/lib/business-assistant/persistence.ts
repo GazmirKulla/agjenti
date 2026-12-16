@@ -17,6 +17,7 @@ import { refreshPlanCapability } from "./action-plan";
 import { loadSelectedContext, openTicket, type Access, type PlanResult } from "./service";
 import { parseUIContext, type AssistantUIContext } from "./context";
 import { PersistenceError } from "./persistence-error";
+import { timed } from "./turn-timing";
 import { OperationError } from "@/lib/actions/operations/error";
 import { AssistantError } from "./model";
 
@@ -141,8 +142,10 @@ export async function persistedTurn(
   const id = body.conversationId, requestId = body.requestId;
   const context = parseUIContext(input.context);
   const fingerprint = createHash("sha256").update(JSON.stringify([input.mode, input.content, context, input.fingerprintData])).digest("hex");
-  const started = await writeConversation(access, id, "begin", Number(body.revision), requestId, { content: input.content, context, fingerprint });
-  const view = await readConversation(access, id);
+  const { started, view } = await timed(access, "begin", async () => {
+    const started = await writeConversation(access, id, "begin", Number(body.revision), requestId, { content: input.content, context, fingerprint });
+    return { started, view: await readConversation(access, id) };
+  });
   if (started.duplicate) {
     const db = (access.accessToken ? bearerClient(access.accessToken) : await createServerSupabase());
     const previous = await db.from("assistant_messages").select("kind").eq("conversation_id", id).eq("request_id", requestId).eq("role", "assistant").maybeSingle();
@@ -176,7 +179,7 @@ export async function persistedTurn(
     });
     const blocks = data.saved || data.onboarding?.question ? [] : storableBlocks(data.blocks, access.businessId);
     const title = view.conversation.title_generated === false
-      ? await semanticConversationTitle(access.businessId, [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }]) : null;
+      ? await timed(access, "title", () => semanticConversationTitle(access.businessId, [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }])) : null;
     const write = writeConversation(access, id, "finish", null, requestId, {
       ...(title ? { title } : {}),
       content: (data.message || "Kontrollo propozimin.").slice(0, 12000),
@@ -189,9 +192,11 @@ export async function persistedTurn(
       if (title) await recordSystem("assistant.conversation_title", "failed", { businessId: access.businessId, reason: "storage:failed", ref: id });
       throw error;
     });
-    const finished = blocks.length ? await trackBlockStorage(access.businessId, requestId, trackedWrite, Boolean(data.reportChart) || blocks.some(b => b.type === "chart")) : await trackedWrite;
-    if (title) await recordSystem("assistant.conversation_title", finished.title === title ? "stored" : "deferred", { businessId: access.businessId, ref: id, ...(finished.title !== title ? { reason: "storage:existing_title_preserved" } : {}) });
-    const persistence = await readConversation(access, id);
+    const { finished, persistence } = await timed(access, "persist", async () => {
+      const finished = blocks.length ? await trackBlockStorage(access.businessId, requestId, trackedWrite, Boolean(data.reportChart) || blocks.some(b => b.type === "chart")) : await trackedWrite;
+      if (title) await recordSystem("assistant.conversation_title", finished.title === title ? "stored" : "deferred", { businessId: access.businessId, ref: id, ...(finished.title !== title ? { reason: "storage:existing_title_preserved" } : {}) });
+      return { finished, persistence: await readConversation(access, id) };
+    });
     if (persistence.conversation.revision !== finished.revision)
       return { message: "Biseda ndryshoi në një dritare tjetër. U rikthye gjendja më e re; rishqyrto çdo propozim.", recovered: true, persistence };
     // Never persist or return an internal outcome envelope as client-supplied input.
@@ -211,11 +216,13 @@ export async function persistedTurn(
         ? { content: known === "expired" ? "Konfirmimi skadoi: asgjë nuk ndryshoi. Përgatite ndryshimin përsëri."
           : `Ndryshimi nuk u zbatua: asgjë nuk ndryshoi.${refusal(error)}`, outcome: { status: known } }
         : { content: "Kërkesa u ndërpre ose rezultati nuk u konfirmua. Kontrollo gjendjen përpara riprovimit." };
-    try { await writeConversation(access, id, "fail", null, requestId, failed); }
-    catch {
-      // The stored conversation may not yet take an outcome on an interrupted message: keep the turn closed with its text.
-      if (failed.outcome) try { await writeConversation(access, id, "fail", null, requestId, { content: failed.content }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
-    }
+    await timed(access, "fail", async () => {
+      try { await writeConversation(access, id, "fail", null, requestId, failed); }
+      catch {
+        // The stored conversation may not yet take an outcome on an interrupted message: keep the turn closed with its text.
+        if (failed.outcome) try { await writeConversation(access, id, "fail", null, requestId, { content: failed.content }); } catch { /* Remains visibly pending/interrupted; no success is fabricated. */ }
+      }
+    });
     // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
     logUnexpected("assistant_turn", "assistant.turn", requestId, error);
     // A failure the code did not expect also names its step (search, planner, storage…), since its cause is otherwise only in the server log.

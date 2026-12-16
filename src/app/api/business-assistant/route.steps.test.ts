@@ -38,7 +38,7 @@ vi.mock("@/lib/business-assistant/briefing", async importOriginal => ({
 }));
 import { POST } from "./route";
 
-const access = { accessToken: undefined, userId: "user", businessId: "business", modules: ["products"], catalogSource: "internal", session: { slug: "demo", request: expect.any(Request) } };
+const access = { accessToken: undefined, userId: "user", businessId: "business", modules: ["products"], catalogSource: "internal", session: { slug: "demo", request: expect.any(Request), timing: expect.any(Object) } };
 const product = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
 const req = (body: unknown) => new Request("https://example.com/api/business-assistant?slug=demo", {
