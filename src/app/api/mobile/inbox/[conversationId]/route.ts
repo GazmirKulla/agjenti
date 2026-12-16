@@ -1,5 +1,6 @@
 import { isTransportId } from "@/lib/conversations/transport-access";
 import { InboxReadError, loadCustomerOrders, loadThreadConversation, loadThreadPage, parseCursor } from "@/lib/conversations/inbox-read";
+import { loadPauseReason } from "@/lib/conversations/pause-reason";
 import { mobileInboxAccess, mobileInboxError, mobileInboxHeaders, mobileThread } from "@/lib/mobile/inbox";
 
 export const runtime = "nodejs";
@@ -16,15 +17,19 @@ export async function GET(request: Request, context: Context) {
   try {
     const conversation = await loadThreadConversation(access.db, access.businessId, conversationId);
     if (!conversation) return mobileInboxError(404);
-    const [page, orders] = await Promise.all([
+    const [page, orders, pauseReason] = await Promise.all([
       loadThreadPage(access.db, access.businessId, conversationId, {
         before: parseCursor(url.searchParams.get("before")),
         limit: Number(url.searchParams.get("limit")) || undefined,
+        // The business's own posts customers shared, as the web Inbox shows them (cached reads of Instagram).
+        sharedPosts: true,
       }),
       loadCustomerOrders(access.db, access.businessId, conversation.customer_id),
+      // Why the Agent is silent here; read only for a paused conversation.
+      conversation.status === "paused" ? loadPauseReason(access.db, access.businessId, conversationId).catch(() => null) : null,
     ]);
     return Response.json(
-      { businessId: access.businessId, ...mobileThread(conversation, page.messages, orders), older: page.older },
+      { businessId: access.businessId, ...mobileThread(conversation, page.messages, orders, pauseReason), older: page.older },
       { headers: mobileInboxHeaders },
     );
   } catch (error) {

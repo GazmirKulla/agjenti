@@ -64,7 +64,7 @@ describe("native inbox access", () => {
     await list(req(`/api/mobile/inbox?slug=shop&before=${encodeURIComponent(cursor)}`));
     expect(m.rows).toHaveBeenCalledWith({ service: true, rpc: m.used }, business, { before: { at: "2026-11-13T10:00:00.000Z", id: conversationId }, limit: undefined, query: null });
     await thread(req(`/api/mobile/inbox/${conversationId}?slug=shop&before=${encodeURIComponent(cursor)}&limit=20`), ctx());
-    expect(m.messages).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, conversationId, { before: { at: "2026-11-13T10:00:00.000Z", id: conversationId }, limit: 20 });
+    expect(m.messages).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, conversationId, { before: { at: "2026-11-13T10:00:00.000Z", id: conversationId }, limit: 20, sharedPosts: true });
     // A malformed cursor reads the first page instead of reaching the query.
     await list(req("/api/mobile/inbox?slug=shop&before=x),or(id.neq.0"));
     expect(m.rows).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null });
@@ -96,11 +96,11 @@ describe("native inbox access", () => {
     const body = await (await thread(req(), ctx())).json();
     expect(body.conversation.replyWindow).toBe("human_agent");
     expect(body.messages[0].attachments).toEqual([
-      { kind: "image", url: "https://cdn.test/a.jpg", filename: null, caption: null, type: null },
+      { kind: "image", url: "https://cdn.test/a.jpg", filename: null, caption: null, type: null, post: null },
       // The app labels shared items by the channel's own type.
-      { kind: "share", url: "https://cdn.test/reel.mp4", filename: null, caption: null, type: "ig_reel" },
+      { kind: "share", url: "https://cdn.test/reel.mp4", filename: null, caption: null, type: "ig_reel", post: null },
     ]);
-    expect(m.messages).toHaveBeenCalledWith({ service: true, rpc: m.used }, business, conversationId, { before: null, limit: undefined });
+    expect(m.messages).toHaveBeenCalledWith({ service: true, rpc: m.used }, business, conversationId, { before: null, limit: undefined, sharedPosts: true });
   });
   it("shares customer details and orders only for a customer of this business", async () => {
     m.conversation.mockResolvedValueOnce({ id: conversationId, name: "Ana", handle: "@ana", status: "active", channel: "whatsapp", last_inbound_at: null, customer_id: "c1", participant_display_name: "Ana P",
