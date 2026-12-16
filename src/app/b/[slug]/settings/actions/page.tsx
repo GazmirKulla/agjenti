@@ -38,7 +38,6 @@ export default async function BusinessActionsPage({
     <>
       <PageHeading
         title="Krijimi i bizneseve për klientë"
-        hideTitle
       />
       <div className="grid gap-6">
         {Object.entries(actionCatalog).filter(([key]) => key === "business.provision").map(([key, a]) => {

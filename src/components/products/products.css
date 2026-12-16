@@ -26,8 +26,15 @@
 /* The list: the title and "Shto" on one line at every width; the products follow right after. */
 .product-page-heading.is-list {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 10px 12px;
   margin: 0.5rem 0 0.75rem;
+}
+/* What does not fit beside the title wraps below it, never off the screen. */
+.product-page-heading.is-list .product-heading-actions {
+  flex-shrink: 1;
+  min-width: 0;
 }
 .product-page-heading.is-list h1 {
   margin: 0;

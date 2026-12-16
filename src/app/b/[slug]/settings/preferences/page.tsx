@@ -11,7 +11,7 @@ export default async function PreferencesPage({ params }: { params: Promise<{ sl
   const actor = await manualCommandActor(slug);
   const { enabled, member, members, following } = await loadAttentionPreference(actor.business.id, actor.userId);
   return <>
-    <PageHeading title="Preferencat" hideTitle />
+    <PageHeading title="Preferencat" />
     <div className="grid gap-6">
       <SettingsCard id="language" icon="display" title="Pamja dhe gjuha">
         <SettingsRow label="Tema" hint="Çelët, e errët ose si sistemi."><ThemeSwitch/></SettingsRow>

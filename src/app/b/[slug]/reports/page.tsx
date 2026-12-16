@@ -22,7 +22,7 @@ export default async function ReportsPage({ params, searchParams }: {
   const current = report.days.slice(-range);
 
   return <>
-    <PageHeading title="Raportet" hideTitle>
+    <PageHeading title="Raportet">
       <nav className="report-ranges" aria-label="Periudha">
         {REPORT_RANGES.map((r) => (
           <Link key={r} href={`/b/${slug}/reports?range=${r}`} className={r === range ? "is-active" : undefined}

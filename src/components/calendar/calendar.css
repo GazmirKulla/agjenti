@@ -131,9 +131,6 @@
   .calendar-hours-interval .field {
     width: 100%;
   }
-  .calendar-workspace .page-heading > .btn {
-    width: 100%;
-  }
 }
 
 .booking-time-mode { margin: 6px 0; }

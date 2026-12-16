@@ -43,7 +43,7 @@
 }
 @media (max-width: 760px) {
   .dashboard-shell {
-    --ui-title: 24px;
+    --ui-title: 20px;         /* small screens: the title leaves room for its actions on the same line */
     --ui-control-h: 44px;
     --ui-control-h-sm: 40px;
     --ui-card-pad: 16px;

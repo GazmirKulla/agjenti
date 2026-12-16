@@ -28,7 +28,6 @@ export default async function Page({
     <>
       <PageHeading
         title="Katalogët"
-        hideTitle
       >
         <a className="btn btn-primary" href="#catalog-create">
           Shto katalog

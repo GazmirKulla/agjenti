@@ -43,7 +43,7 @@ export function Campaigns({ businessId, businessName, slug, owner, initialData }
   const bytes = new TextEncoder().encode(preview).length;
   const label = (key: string | null) => key ? reasonLabels[key] ?? key : "";
   return <main className="campaigns">
-    <header className="campaign-heading is-title-hidden"><h1 className="sr-only">Fushatat</h1><span className="campaign-pill">Brenda 23 orëve</span></header>
+    <header className="campaign-heading"><h1>Fushatat</h1><span className="campaign-pill">Brenda 23 orëve</span></header>
     {!data.globalEnabled && <div className="campaign-notice">Dërgimi është i çaktivizuar nga platforma. Mund të përgatitësh draftet; asnjë mesazh nuk dërgohet.</div>}
     {error && <div role="alert" className="campaign-error">{error}</div>}
     {notice && <div role="status" className="campaign-notice">{notice}</div>}

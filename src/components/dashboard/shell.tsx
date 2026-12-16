@@ -283,6 +283,11 @@ export function AppShell({
           }) : <WorkspaceNavigation navigation={workspace} section={section} base={base} pathname={pathname} channelsAttention={channelsAttention} iconsOnly={iconRail} onNavigate={() => { setOpen(false); if (mobile) assistant?.setOpen(false); }} />}
         </nav>
         <footer className="dashboard-sidebar-footer sidebar-account">
+          {/* Phones: the notices open from the drawer (Aktiviteti lists the same ones), not from the header. */}
+          {!admin && notifications !== undefined && <Link href={`${base}/activity`} className={`dashboard-nav sidebar-notifications ${pathname === `${base}/activity` ? "active" : ""}`}
+            onClick={() => { setOpen(false); assistant?.setOpen(false); }}>
+            <Icon name="bell" /><span className="nav-label">{t("Njoftimet")}</span>
+          </Link>}
           <ProfilePopover key={pathname} base={base} name={userName || email || name} email={email} compact={iconRail}
             links={admin ? [{ href: `${base}/account`, label: "Llogaria", icon: "customers" }] : undefined}
             onNavigate={() => { setOpen(false); assistant?.setOpen(false); }} />

@@ -74,7 +74,7 @@ export default async function CustomersPage({
   for (const row of orderRows.data ?? []) ordersByCustomer.set(row.customer_id, (ordersByCustomer.get(row.customer_id) ?? 0) + 1);
   return (
     <>
-      <PageHeading title="Klientët" hideTitle />
+      <PageHeading title="Klientët" />
       {archiveReady && <nav className="customer-views" aria-label="Pamjet e klientëve">
         <Link href={`/b/${slug}/customers`} aria-current={archivedView ? undefined : "page"}>Aktivë</Link>
         <Link href={`/b/${slug}/customers?view=archived`} aria-current={archivedView ? "page" : undefined}>

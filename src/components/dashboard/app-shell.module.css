@@ -206,8 +206,8 @@
 .shell :global(.topbar-account) .profileTrigger { width: 40px; min-height: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
 .shell :global(.topbar-account) .profileTrigger :global(.profile-avatar) { width: 36px; height: 36px; }
 @media (max-width: 760px) {
-  /* Phones keep the account in the drawer; the bell stays in the header. */
-  .shell :global(.topbar-account) .profile { display: none; }
+  /* Phones keep the account and the notices in the drawer: the header has room for the page's own controls. */
+  .shell :global(.topbar-account) { display: none; }
 }
 @media (min-width: 761px) {
   .shell :global(.sidebar-account) { display: none; }
