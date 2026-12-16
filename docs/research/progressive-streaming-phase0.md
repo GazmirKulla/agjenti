@@ -13,8 +13,8 @@ No production access, no deployment, no production migration, no switch, no paid
 | New ledger table | **Not needed.** The conversation store's `unique(conversation_id, request_id, role)` row is the key; an additive column + one function, no new table (§2.4). |
 | Database proof | Real PostgreSQL: all 253 migrations replayed fresh; SQL test (single session) and a competing-transactions script, historical rows, rollback and re-apply (§2.8). |
 | Latency instrumentation | **Implemented** (first pass); reassessed as the single source of future status points (§3A). |
-| Baseline failures | Both `aib:smoke` and the module-pair check fail on `main` since **f4e20eba** (2026-12-14), found by bisect (§8). Not this branch. |
-| Phase 0 complete? | **Locally, yes, except owner-run items**: the migration must be applied to production (needs approval), the proxy/replica checks (§4), and a week of timing data after a deployment. |
+| Baseline failures | `aib:smoke` fails on `main` since **f4e20eba** (stale replays after an intended extra model call); the module-pair check fails on a folder-level pair older than that (§16). Neither is from this branch. |
+| Phase 0 complete? | Code and local proof: yes. Release: **CONDITIONAL GO** (§17), owner actions pending. |
 | Phase 1 ready? | **No** (§7). |
 
 ## 2. Billing idempotency
@@ -42,7 +42,7 @@ No production access, no deployment, no production migration, no switch, no paid
 | Same `requestId` at once | second gets 409 while pending; if both reached counting: twice | the reply row lock serialises them: `charged` + `settled` | concurrency script (held lock 1.5 s) |
 | Different requests, one message left (two businesses, one payer) | serialised by the payer lock; one counted | unchanged: one `charged`, one `unavailable`, `available` = 0 | concurrency script |
 | Allowance exhausted when counting | not counted (contract) | not counted, left unsettled; counted once if the payer gets messages and the request is resent (same rule as a first count) | SQL test (extra message used once) |
-| Allowance exhausted at a resend | `assertAllowance` refuses before recovery (pre-existing UX gap) | unchanged | — |
+| Allowance exhausted at a resend | `assertAllowance` refused before recovery | **fixed**: a resend of a request with a completed reply is let through to recovery (no new work); new work is still refused (§12.3) | `request-billing.test.ts` |
 | New billing period | a resend counted in the current period | an **unsettled** older reply is counted in the current period (same rule as before); a counted one is never counted again | SQL test |
 | Replies stored before the migration | — | read `legacy`: never counted again, including a crash-orphaned one | concurrency script (`--migration`) |
 | Another business / conversation | — | `missing`: the function requires the conversation to belong to `p_business`; the key includes the conversation | SQL test |
@@ -50,7 +50,7 @@ No production access, no deployment, no production migration, no switch, no paid
 | Conversation deleted | — | replies and marks deleted with it (existing `delete` path); counted usage stays; a later call → `missing` | SQL test |
 | Onboarding question inside a planner turn (`kind = onboarding`) | counted | still counted (found while testing: an early draft that keyed on `kind in (assistant, backend_outcome)` would have stopped counting it) | SQL test |
 | Requests outside a conversation | no key | unchanged: `consume_assistant_message` | `request-billing.test.ts` |
-| Rolling deployment (old and new app at once) | — | old instances keep calling the old function (works); a reply stored *and* counted by an old instance after the migration is unsettled, so a resend that reaches a new instance counts it again: the old behaviour, only for that window | concurrency script |
+| Mixed versions | — | **not bounded by the rollout window** when the migration runs while a previous-version instance serves: its replies stay unmarked and are counted again by any later resend. Prevented by the release order, repaired by the seal procedure (§12.1) | `assistant_reply_billing_lifecycle.py` |
 
 ### 2.4 Options compared (second pass, against existing mechanisms)
 
@@ -79,9 +79,9 @@ No production access, no deployment, no production migration, no switch, no paid
 - Concurrency is serialised by the row lock (same request) and by the payer lock (shared allowance), both proven with competing sessions.
 
 ### 2.7 Migration and rollback
-- `supabase/migrations/20261230120000_assistant_reply_billing.sql` (named after the newest migration on `main`, 20261229120000). Additive: `add column if not exists … default 'legacy'` (catalog-only default, no table rewrite), `drop default`, check constraint `not valid` then `validate` (reads the table under a lighter lock), one function, grants (`revoke` from public/anon/authenticated, `execute` to `service_role`).
-- **Application order:** any. Before the migration the new code counts as before (fallback). The old code works after the migration (proven).
-- **Rollback:** `drop function public.consume_assistant_reply(uuid, uuid, uuid); alter table public.assistant_messages drop column billing;`, in either order with the application. Tested: rollback, `business_billing.sql` still passes, re-apply, all tests pass again.
+- `supabase/migrations/20261231120000_assistant_reply_billing.sql` (named after the newest migration on `main`, 20261229120000). Additive: `add column if not exists … default 'legacy'` (catalog-only default, no table rewrite), `drop default`, check constraint `not valid` then `validate` (reads the table under a lighter lock), one function, grants (`revoke` from public/anon/authenticated, `execute` to `service_role`).
+- **Application order:** current code first, migration second (§12.1). The reverse order, or an application rollback while the migration stays, needs the seal procedure.
+- **Rollback:** application-only rollback + seal (§12.2). Dropping the column is a last resort: it is duplicate-safe on re-apply but loses every `charged`/`unavailable` mark and leaves crash-orphaned replies uncounted.
 - **Production:** not applied. Needs the owner's approval, then `jq -Rs '{query: .}'` through the documented `/pg/query` route, then `scripts/db/schema-check.mjs`.
 
 ### 2.8 How it was tested
@@ -92,9 +92,9 @@ No production access, no deployment, no production migration, no switch, no paid
 - **Application:** `request-billing.test.ts` (real `request.ts` + `persistence.ts` with the in-memory conversation store; the RPC replaced by its contract, which the SQL tests prove). Run against the previous `counted()` it fails 4 of 6 tests. `assistant-reply.test.ts` covers the result mapping, the pre-migration fallback and the error path.
 
 ### 2.9 Remaining billing risks
-- **A reply stored, then the process dies before counting, and the owner never resends:** stays uncounted, as before. Now findable (`billing is null` on an assistant reply older than the turn limit). Recommended follow-up: measure, then decide on the §2.4-6 sweep.
-- **Rolling window:** a reply stored *and* counted by an old instance after the migration can be counted once more if resent to a new instance. Bounded by the deployment window and by resends.
-- **Exhausted allowance blocks the recovery resend** (pre-existing UX).
+- **A reply stored, then the process dies before counting, and the owner never resends:** stays uncounted, as before. A null mark alone does not identify it (§12.4).
+- **Mixed versions:** see §12.1; not bounded by the window without the release order or the seal.
+- **Exhausted allowance blocked the recovery resend:** fixed (§12.3).
 
 ## 3. Latency instrumentation (implemented)
 
@@ -104,9 +104,9 @@ No production access, no deployment, no production migration, no switch, no paid
 
 **Phases** (`src/lib/business-assistant/turn-timing.ts`): `auth` (2 calls), `profile`, `body`, `allowance`, `switches`, `briefing_intent`*, `materials`, `begin`, `chart_intent`*, `chart`, `relation`*, `prior_plan`, `context`, `planner_model`* (per call), `reader` (per read), `configuration_review`*, `configuration_execute`, `title`*, `persist`, `fail`, `billing`. `*` = a model call. `otherMs` = total minus named phases (validation, composition, signing, routing inside the handler).
 
-**Counts:** `modelCalls` (calls started in model phases), `plannerRepairs` (attempts sent back for repair), `plannerTokens {input, output, cached, reasoning}` from `response.usage` (`output_tokens_details.reasoning_tokens`). SDK-level retries are not visible without touching the shared client: the planner uses `maxRetries: 0`; `workflow-request.ts` uses `maxRetries: 1` (a hidden second attempt is possible there).
+**Counts (revised in §13):** `modelPhases {started, failed}`, `planner {started, completed, usageUnknown, repairs, tokens}`; tokens come from the planner's own `planning.usage` sum (also in `[assistant.planning]`).
 
-**Line** (`route.ts`): `[assistant.timing] {"business","request","mode","status","totalMs","otherMs","phases":{…:{ms,n}},"modelCalls","plannerRepairs","plannerTokens"}`. `request` is the panel's random `requestId` (only if it is a UUID). No text, prompt, answer, argument or customer data. Not written for requests refused before the body is read.
+**Line** (`route.ts`): `[assistant.timing] {"business","request","mode","status","totalMs","otherMs","phases":{…:{ms,n,failed?}},"modelPhases","planner"}`. No text, prompt, answer, argument or customer data. Not written for requests refused before the body is read.
 
 **Server vs client-perceived:** `totalMs` runs from the handler's start to the `Response`. The owner additionally waits for TLS, proxy, Next routing, upload of the body, download and React render. To measure the gap at no cost: in the browser's Network panel, note a request's duration and its `requestId` (request payload), and compare with the `[assistant.timing]` line carrying the same `request`. Time before the handler (Next routing, body upload) is not measurable from inside the route.
 
@@ -140,7 +140,7 @@ No production access, no deployment, no production migration, no switch, no paid
 | Comparing reporting periods | `reader` kind `analytics` with a structured comparison argument (validated schema, not the owner's words) | yes, needs the `detail` code |
 | Preparing a configuration change | `configuration_review` then `configuration_execute` (+ operation key → catalog `title`) | yes |
 | Preparing the final response | `persist` started | yes |
-| Retrying | `plannerRepairs` incremented | yes (counter exists) |
+| Retrying | `planner.repairs` incremented | yes (counter exists) |
 
 - **Do not reuse** `src/lib/tracking/labels.ts` for owner text: it is labelled "Display names for Platform Admin". Owner status text is UI text (allowed by AGENTS.md) and belongs next to the panel, keyed by phase code and module code.
 - **Never** show planner `search` queries, reader arguments, reader results or model output in a status (private context; chain-of-thought rule).
@@ -225,7 +225,7 @@ watch -n1 "docker ps --format '{{.Names}}\t{{.Status}}' | grep -i agjenti"
 | Characterization snapshot | unchanged (no `.snap` in the diff) |
 | `tsc --noEmit`, `eslint` (changed files), `next build` | clean / clean / compiled |
 | `yarn aib:smoke` | 3 `cust.*` replay mismatches ("expected process_reply, got process_observation"). **Bisect (60369aaa good → def24a36 bad): first bad commit f4e20eba** (2026-12-14, article quantities): customer-agent replay data not re-recorded. Not this branch; customer-agent group work |
-| `yarn deps:check` | On untouched `main`: depcruise clean, module pairs fail `lib/integrations ↔ lib/products` (also from f4e20eba). In this worktree depcruise also reports `transcription.ts → openai`: the known-violation baseline stores the `node_modules` path, which differs through this worktree's symlinked `node_modules` (1 "stale" + 1 "new" = the same entry). No new violation from this branch |
+| `yarn deps:check` | On untouched `main`: depcruise clean, module pairs fail `lib/integrations ↔ lib/products` (§16: folder-level, predates f4e20eba). In this worktree depcruise also reports `transcription.ts → openai`: the known-violation baseline stores the `node_modules` path, which differs through this worktree's symlinked `node_modules`. No new violation from this branch |
 
 ## 9. Existing mechanisms: reuse matrix
 
@@ -257,7 +257,7 @@ No component was classified CREATE NEW except the column and function in §2.5, 
 
 ## 10. Parallel workstream (information-coverage audit)
 
-The other session's report (`docs/research/business-assistant-information-coverage-audit.md`, untracked in the main checkout) is research only; its branch `fix/assistant-p0-correctness` has no commits beyond `main`. This branch did not touch its files or worktree.
+Superseded by §15 (refreshed inventory: the parallel branch now has a commit).
 
 | Its proposal | Files | Overlap with this branch | Coordination |
 |---|---|---|---|
@@ -265,11 +265,133 @@ The other session's report (`docs/research/business-assistant-information-covera
 | P0-1 order summary scope, P0-3 leads text, P0-4 fulfillment config | readers, prompts, `reader-contracts.ts` | none in code; `reader` phase wraps `runReader` generically | none |
 | P1-7 usage/allowance reader | `billing/service.ts` | same file: this branch adds `consumeAssistantReply` | A reader must use `loadBillingUsage` (unchanged); "messages left" stays consistent because counting is still single-sourced |
 | "Reader registry as single capability source" | `reader-contracts.ts`, catalog | aligned | §3B depends on it; do not create a separate status registry |
-| Prompt and context-diet changes | `prompts/asistenti/*`, `service.ts` `askModel` | `askModel` create call is wrapped by `timed("planner_model")` + `plannerTokens` | Keep the wrapper; the token fields will show any prompt-size gain |
+| Prompt and context-diet changes | `prompts/asistenti/*`, `service.ts` `askModel` | `askModel` create call is wrapped by `timed("planner_model")`; tokens come from `planning.usage` | Keep the wrapper; the token fields will show any prompt-size gain |
 
 Merge order: either first; the conflicts are a few wrapper lines.
 
 ## 11. Shared intelligence opportunities (future phases, not done)
 - Status points from `measure` + registry codes (§3A/§3B) instead of planner-written progress text.
 - The `[assistant.timing]` planner tokens give the parallel audit's context-diet work a measured before/after.
-- An unsettled-reply count (`billing is null` on assistant rows older than the turn limit) as a daily health check, next to the existing privilege-drift check.
+- An unsettled-reply measure, only once billing intent is recorded (§12.4): a null mark alone is not a missing charge.
+
+---
+
+# Final adversarial review (2026-12-16, third pass)
+
+Continues from 1f45a3e8. Changes made in this pass are listed in §18. Everything ran locally; zero paid model calls.
+
+## 12. Billing lifecycle findings
+
+### 12.1 Mixed application versions (`assistant_reply_billing_lifecycle.py`, real PostgreSQL)
+| Sequence | Outcome | Bounded by the rollout window? |
+|---|---|---|
+| Migration applied while a previous-version instance serves; it stores and counts a reply (mark stays null); the same request is resent days later to a current instance | **counted again** (test step 1: `charged`, usage +1, 3 days later) | **No.** The unmarked reply stays exposed for as long as it can be resent |
+| Current instance stored and counted (`charged`); a resend reaches a previous-version instance | counted again by `consume_assistant_message`; the mark is kept, so later resends to current instances add nothing (step 2) | Yes: only while a previous-version instance serves |
+| Current code everywhere first (it falls back to the old function: no column yet), migration second | every earlier reply reads `legacy`, no duplicate (step 4) | — |
+| …and a request in flight while the migration commits (stored before, counted after) | reads `legacy` → `settled`: **that one reply is never counted** (step 4) | one request per in-flight turn at the commit instant |
+| PostgREST has not yet reloaded its schema after the migration | the current code falls back to the old function and leaves the mark null: same exposure as row 1 for those seconds | the migration now ends with `notify pgrst, 'reload schema'` (55 migrations already do) |
+
+**Correction to the earlier report:** the risk is not bounded by the deployment window. It is avoided by the order *code first, migration second*, which the existing expand → deploy → apply → check registry (`schema-requirements.json`) already prescribes, and repaired by sealing (`supabase/operations/assistant_reply_billing_seal.sql`, step 1b: marks unmarked replies stored in a given time window as `legacy`; replies outside the window are untouched).
+
+### 12.2 Rollback semantics
+| Situation | Schema | Application | Billing state | Financial effect |
+|---|---|---|---|---|
+| Application rolled back, migration kept | compatible (old code ignores the column) | works | `charged`/`unavailable` marks kept; replies written meanwhile stay null | resends to old instances count again (as before the fix); after rolling forward, the null window must be **sealed**, else its replies are counted again on resend |
+| Migration rolled back (column + function dropped) | compatible | current code falls back (tested) | **all marks lost** | as before the fix (resends count again) |
+| Migration re-applied | — | — | every existing reply becomes `legacy`, including the dropped window and crash-orphaned replies (step 3) | no duplicates; those orphans are never counted |
+
+**Recommended recovery procedure:** roll back the application only; keep the column. When the current version serves everywhere again, run the seal over `[previous version started, current version everywhere)`. Never drop the column in production unless the migration itself is faulty. Each step needs the owner's approval; none was executed.
+
+### 12.3 Exhausted allowance and recovery
+Traced: `answerMessage` → `assertAllowance` (refuses when `available ≤ 0`) runs **before** `persistedTurn`, so an owner whose messages ran out could not get back an answer already given and paid for. Fixed in this pass with the smallest change: when the allowance is exhausted, `recoversStoredReply` reads the request's stored reply **as the owner** (row-level security, the same read `persistedTurn` uses for recovery, now one helper). If it is completed, the request proceeds to `persistedTurn`, whose `begin` returns the stored reply (or 409 on a fingerprint mismatch). Nothing executes and nothing is counted. New work and requests without a completed reply are still refused (tests; the recovery test fails against the previous check).
+Implications: one extra owner-scoped read, only when the allowance is exhausted. A resend still passes the pre-existing `briefing_intent` utility model call (composed answers off) before `begin`; that is the case for every resend today and is noted for Phase 2.
+
+### 12.4 What a null mark means (observability)
+| Case | Mark | Distinguishable from existing metadata? |
+|---|---|---|
+| Interrupted turn | null | yes (`kind = interrupted`) |
+| Onboarding question the Assistant asks on its own (`ask`) | null | yes: no user row with the same `request_id` |
+| Confirmation reply (`mode: confirm`) | null | **no**: same row shapes; the mode only exists inside the fingerprint hash, which includes a secret token |
+| Onboarding answer (`answerOnboarding`, mode `plan`) | null | **no** |
+| Exhausted allowance when counting | `unavailable` (**new in this pass**) | yes |
+| Process died before counting, or the counting call failed | null | **no** (same as a confirmation reply) |
+| Previous-version reply during an out-of-order rollout | null | only by time window |
+| Stored before the migration | `legacy` | yes |
+**Conclusion:** a null mark is not proof of a missing charge. Classifying the remainder needs the billing intent recorded when the turn begins (for example a `billable` flag in the begin payload, written by `write_assistant_conversation`). That changes the shared conversation RPC, so **it needs a separate approval**. No measurement or cron was built.
+
+### 12.5 Billing periods
+The previous "new period" test moved `created_at` and a counter. It is replaced by a test that drives `account_allowance`'s own period selection: a paid plan's period depends only on `now()` and `billing_anchor`, so moving the anchor back is the clock moving forward. `account_allowance` then selects the next period and opens its usage row itself. Verified: a period-1 reply counted once is never counted again in period 2; a period-1 reply whose count never ran is counted once, in period 2 (the period of its recovery, the same rule as before the fix); period-1 account and business usage are unchanged; monthly allowance exhausted → the extra message is used; then `unavailable`; no duplicate after exhaustion. The free plan's calendar month cannot be moved without clock control and was not tested.
+
+## 13. Timing accuracy
+| Question | Finding | Change |
+|---|---|---|
+| Nested phases | none today (checked every call site: `prior_plan` has no model call, readers call no model, configuration review/execution are siblings of `planner_model`) | — |
+| Concurrent phases | none today | — |
+| Could `otherMs` double-count? | **yes, if phases ever nest or overlap**: it subtracted the sum of phase times | `otherMs` is now total minus the **union** of phase intervals; per-phase `ms` stay inclusive (tests: nested, concurrent, open-at-summary) |
+| Multiple reads, planner retries | counted per call (`n`); repairs counted | unchanged |
+| Errors, early returns | `measure` records in `finally` | failures are counted per phase (`failed`) |
+| SDK retries | invisible without touching the shared client; the planner uses `maxRetries: 0` | documented, unchanged |
+| Recovered requests | only auth, profile, body, allowance, (briefing_intent), begin, billing | — |
+| Requests without timing | `timed()` returns the original promise | unchanged |
+| Token aggregation | **duplicated** the planner's existing `planning.usage` sum | removed; timing now receives `planning.usage` (plus `reasoning`, added there and to `[assistant.planning]`) |
+| Confirmation execution | `executeReviewed` is not wrapped: its time is in `otherMs` | noted for M1 |
+
+Counts are now explicit: `modelPhases.started` (an upper bound on model calls: `briefingQuestion` returns early without an API key, for example), `modelPhases.failed`, `planner.started` (timed calls), `planner.completed` (responses received, `planning.usage.calls`), `planner.usageUnknown` (started minus completed: thrown or aborted, possibly billed by the provider), `planner.tokens` (reported by completed responses). Utility-model tokens are not in the timing line; they are in `ai_usage` (metering unchanged).
+
+## 14. Status-point contract (design approved; not implemented)
+Rule 1: **no status before the durable turn has begun as new work** (`begin` returned a new turn). Recovered resends and refused requests show no progress, only their result. This makes every status accurate on recovery.
+Rule 2: statuses are emitted when a phase **starts**, from `measure`, never on a timer. Delivery runs in `try/catch`, is not awaited, and never affects the turn.
+Rule 3: a status carries a phase code and, where listed, one validated registry code; never text from the model, queries, arguments, results or business data. Owner text is UI copy keyed by these codes (no new registry, no model call).
+
+| Phase code | Execution boundary | Registry code | Owner meaning | Side effects | Repeats | Interruptible (Phase 2) |
+|---|---|---|---|---|---|---|
+| `auth` `profile` `body` `allowance` `switches` `briefing_intent` `materials` `begin` | before the turn begins | — | **no status** (Rule 1) | `begin` stores the message | — | — |
+| `chart_intent` | order-chart question check (model) | — | Understanding the request | none | once | yes (abort) |
+| `chart` | order chart built | — | Building the order chart | none (read) | once | yes |
+| `relation` | is the new message a new objective (model) | — | Checking the open plan | none | once | yes |
+| `prior_plan` | stored plan rechecked | — | Checking the open plan | none (read) | once | yes |
+| `context` | planner context and display settings | — | Reading your business setup | none (read) | ≤ 2 | yes |
+| `planner_model` | one planner call | attempt number (1–4) | 1: Working out the answer · >1: Checking the answer again | none | ≤ 4 | yes, but usage unknown (§13) |
+| `reader` | one read | reader kind → `READER_CONTRACTS[kind].module` (e.g. `orders`, `analytics`); catalog search: none | Reading orders / products / … · comparison readers: Comparing periods (from the validated arguments' shape, never wording) · search: Looking through your catalog | none (read) | ≤ 3 | yes |
+| `configuration_review` | review of a requested change (model) | operation keys of the steps | Reviewing the change | none | ≤ 1 per plan | yes |
+| `configuration_execute` | plan prepared **and executed** | operation keys (catalog titles) | **Applying the change** (never "preparing") | **yes: writes** | once | **no**: Stop must detach, never abort (`turn.effect`) |
+| `title` | conversation title (model) | — | no status | none | once | — |
+| `persist` | reply stored, conversation re-read | — | **Saving the answer** (the answer already exists; not "writing the answer") | yes: stored reply | once | no |
+| `fail` `billing` | failure stored / message counted | — | no status | yes | once | no |
+
+Not available from timing, so not promised: progress inside a phase, percentages, "almost done".
+
+## 15. Cross-branch integration (refreshed)
+- `origin/main` = `main` = def24a36. Active Assistant branches: this one, and **`fix/assistant-p0-correctness` (ff61d36e, committed 09:58)** plus **uncommitted** work in its worktree (`fulfillment-reader.ts`, `fulfillment/config.ts`, `settings/operations.ts`, `settings/store.ts`, new `settings/fulfillment-change.ts`, **`supabase/migrations/20261230120000_fulfillment_revision.sql`**, its rollback and a concurrency test). It was read, not modified.
+- **Migration version collision found and fixed:** this branch's migration was also `20261230120000`. Renamed to **`20261231120000_assistant_reply_billing.sql`** (references, registry and tests updated).
+
+| Area | This branch | p0-correctness (committed + pending) | Conflict | Order |
+|---|---|---|---|---|
+| `service.ts` | `timed()` wrappers; `planning.usage.reasoning`; timing gets `planning.usage` | reader switches into `readerCatalog`, `planning.switches` | `git merge-tree`: clean; the merged file keeps `timed(…"context", assistantDisplay…)` | either |
+| `request.ts` | `counted` key; allowance recovery | none | none | either |
+| `billing/service.ts` | `consumeAssistantReply` | none | none | — |
+| `persistence.ts` | `storedReply` helper | none | none | — |
+| `reader-contracts.ts`, reader catalog | — | switches, `off` reasons | none | statuses (§14) must read `module` from the merged registry |
+| Operation registry (`actions/operations/search.ts`), capability registry (`registry/business-capabilities.ts` + snapshot) | — | changed | none | — |
+| Planner input / characterization snapshot | input unchanged, snapshot unchanged | snapshot changed (prompt and catalog) | none; after both merge the snapshot is theirs | theirs defines the snapshot |
+| Migrations / `schema-requirements.json` | 20261231120000 + registry entry | 20261230120000 (pending, no registry entry yet) | none after the rename; both append to the registry → a trivial textual merge | theirs first (lower version) |
+| Instrumentation | — | future context/prompt changes | — | keep `timed("planner_model")` around `responses.create` and the `planning.usage` sums; the `planner.tokens` line is the before/after measure for their context work |
+
+## 16. Baseline failures on `main` (not fixed here)
+- **`aib:smoke`:** bisected to **f4e20eba** (2026-12-14). That commit deliberately re-reads an order item that has nothing to ask, to read how many articles the customer said (`productQuestionsOpened`: `ready && f.id === orderQuantityField`). The replays expect the reply call and get a second interpretation call. The fixtures are **stale against an intended behaviour change**, but the change also adds **one more model call** to such turns (latency and cost) that no gate has measured. Re-recording costs paid calls and belongs to the customer-agent groups (AGENTS.md).
+- **Module pairs `lib/integrations ↔ lib/products`:** `products/linked-sync.ts` → `integrations/zana`, `integrations/linked-catalog`; `integrations/linked-catalog.ts` → `products/catalog` (`PRODUCT_DESCRIPTION_MAX`, added 400cab0a, 2026-12-13). It is a folder-level pair, **not a file-level cycle**: `products/catalog.ts` imports nothing from integrations, and the constant is used inside a function. So there is **no initialisation-order risk**; it is a layering violation. (Correction: earlier passes attributed it to f4e20eba.)
+- **Before a combined release:** full vitest; `tsc`; `next build`; the SQL tests of every included migration on a fresh replay; `deps:check` (with the pair either fixed or accepted by the owner); `aib:smoke` re-recorded by its owners, or accepted as failing with the reason above.
+
+## 17. Release verdict: **CONDITIONAL GO**
+Code and database behaviour are proven locally. Production use is GO only with all of the following:
+1. Owner approval to merge, deploy and apply the migration.
+2. **Order:** deploy the application everywhere first; only then apply `20261231120000_assistant_reply_billing.sql` (through `/pg/query`, wrapped in `begin; … commit;` so it applies whole; its last statement reloads PostgREST), then `scripts/db/schema-check.mjs`. Never apply it while a previous-version instance can serve.
+3. Do not apply it during a deployment or an application rollback. If the application is ever rolled back afterwards, run the seal procedure for that window before rolling forward.
+4. Merge `fix/assistant-p0-correctness` first if both are released together (lower migration version), then this branch; re-run the checks in §16.
+5. Owner-run infrastructure checks (§4) before Phase 1, and a week of `[assistant.timing]` lines.
+Known and accepted if approved: one in-flight reply can stay uncounted at the instant of migration; crash-orphaned replies stay uncounted unless resent; null marks cannot yet be classified (§12.4).
+
+## 18. Changes in this pass, and evidence
+- Billing: `unavailable` mark; `notify pgrst`; migration renamed to `20261231120000`; seal procedure `supabase/operations/assistant_reply_billing_seal.sql`; recovery with an exhausted allowance (`persistence.ts` `storedReply`/`recoversStoredReply`, `request.ts`).
+- Timing: union-based `otherMs`, per-phase failures, `modelPhases`, `planner` (started/completed/usageUnknown/repairs/tokens) from `planning.usage`; `[assistant.planning]` gains `reasoning`.
+- Tests: `assistant_reply_billing_lifecycle.py` (new: mixed versions, seal, rollback, re-apply, release order, in-flight request); a real period-rollover test in `assistant_reply_billing.sql`; exhausted-allowance recovery tests (the recovery test fails against the previous check); timing tests for nesting, concurrency, open phases and the new counts.

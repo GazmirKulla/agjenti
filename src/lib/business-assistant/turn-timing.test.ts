@@ -14,21 +14,58 @@ it("adds each phase's duration and count, also when the work throws, and rethrow
   c.move(50);
   const summary = timing.summary({ mode: "plan", status: 200 });
   expect(summary).toMatchObject({ mode: "plan", status: 200, totalMs: 5200, otherMs: 50,
-    phases: { planner_model: { ms: 5000, n: 2 }, reader: { ms: 150, n: 1 } }, modelCalls: 2 });
+    phases: { planner_model: { ms: 5000, n: 2 }, reader: { ms: 150, n: 1, failed: 1 } }, modelPhases: { started: 2, failed: 0 } });
 });
 
-it("counts model calls from every model phase, and planner tokens with the reasoning part", async () => {
+it("never counts overlapping time twice: nested and concurrent phases leave otherMs as the uncovered time", async () => {
+  const c = clock();
+  const timing = turnTiming(c.now);
+  // Nested: a reader inside a configuration execution.
+  await timing.measure("configuration_execute", async () => {
+    c.move(100);
+    await timing.measure("reader", async () => { c.move(300); });
+    c.move(100);
+  });
+  c.move(40);
+  // Concurrent: two reads that overlap for 200 of their 300 ms each.
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const first = timing.measure("reader", async () => { await gate; });
+  c.move(100);
+  const second = timing.measure("reader", async () => { c.move(200); release(); await first; });
+  await first;
+  c.move(100);
+  await second;
+  c.move(60);
+  const summary = timing.summary({ mode: "plan", status: 200 });
+  expect(summary).toMatchObject({ totalMs: 1000, phases: { configuration_execute: { ms: 500, n: 1 }, reader: { n: 3 } } });
+  // Covered: 500 (nested) + 400 (the concurrent pair from its first start to its last end). Uncovered: 40 + 60.
+  expect(summary.otherMs).toBe(100);
+});
+
+it("counts the uncovered time while a phase is still open (a summary written early)", async () => {
+  const c = clock();
+  const timing = turnTiming(c.now);
+  c.move(10);
+  void timing.measure("persist", () => new Promise(() => { c.move(30); }));
+  expect(timing.summary({ mode: "plan", status: 200 })).toMatchObject({ totalMs: 40, otherMs: 10 });
+});
+
+it("separates model phases started and failed, planner calls started, completed and with unknown usage", async () => {
   const timing = turnTiming(clock().now);
   for (const phase of ["briefing_intent", "chart_intent", "relation", "planner_model", "configuration_review", "title"] as const)
     await timing.measure(phase, async () => undefined);
   await timing.measure("reader", async () => undefined);
-  timing.plannerTokens({ input_tokens: 1200, output_tokens: 300, input_tokens_details: { cached_tokens: 1000 }, output_tokens_details: { reasoning_tokens: 220 } });
-  timing.plannerTokens({ input_tokens: 800, output_tokens: 100 });
-  timing.plannerTokens(null);
-  timing.plannerTokens({ input_tokens: "many", output_tokens: -4 });
+  // A planner call aborted or timed out: started, never completed, so its usage is unknown.
+  await expect(timing.measure("planner_model", async () => { throw new Error("aborted"); })).rejects.toThrow();
+  // Two planRequest runs in one request (the planner's own sums are added).
+  timing.planner({ calls: 1, input: 1200, output: 300, cached: 1000, reasoning: 220 });
+  timing.planner({ calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 });
+  timing.planner({ calls: -1, input: Number.NaN, output: 0, cached: 0, reasoning: 0 });
   timing.repair();
   expect(timing.summary({ mode: "plan", status: 200 })).toMatchObject({
-    modelCalls: 6, plannerRepairs: 1, plannerTokens: { input: 2000, output: 400, cached: 1000, reasoning: 220 },
+    modelPhases: { started: 7, failed: 1 },
+    planner: { started: 2, completed: 1, usageUnknown: 1, repairs: 1, tokens: { input: 1200, output: 300, cached: 1000, reasoning: 220 } },
   });
 });
 
@@ -53,5 +90,5 @@ it("summarises codes and numbers only", async () => {
   await timing.measure("auth", async () => "secret value");
   const line = JSON.stringify(timing.summary({ mode: "plan", status: 200 }));
   expect(line).not.toContain("secret value");
-  expect(Object.keys(JSON.parse(line)).sort()).toEqual(["mode", "modelCalls", "otherMs", "phases", "plannerRepairs", "plannerTokens", "status", "totalMs"]);
+  expect(Object.keys(JSON.parse(line)).sort()).toEqual(["mode", "modelPhases", "otherMs", "phases", "planner", "status", "totalMs"]);
 });

@@ -130,6 +130,24 @@ export async function reassessPlan(access: Access, plan: StoredPlan | null) {
 }
 
 export type DurableRequest = { conversationId?: unknown; requestId?: unknown; revision?: unknown };
+
+/** The stored reply of a request, read as the owner (row-level security keeps it to their own conversations). */
+async function storedReply(access: Access, id: string, requestId: string) {
+  const db = (access.accessToken ? bearerClient(access.accessToken) : await createServerSupabase());
+  const previous = await db.from("assistant_messages").select("kind").eq("conversation_id", id).eq("request_id", requestId).eq("role", "assistant").maybeSingle();
+  if (previous.error) storageError(previous.error);
+  return previous.data as { kind: string } | null;
+}
+
+/**
+ * Whether this request already has a completed reply, so a resend can only recover it (persistedTurn never runs a
+ * request twice). Used to let an owner whose plan messages ran out still get back an answer already given.
+ */
+export async function recoversStoredReply(access: Access, body: DurableRequest) {
+  if (!isUuid(body.conversationId) || !isUuid(body.requestId)) return false;
+  const reply = await storedReply(access, body.conversationId, body.requestId);
+  return !!reply && reply.kind !== "interrupted";
+}
 export async function persistedTurn(
   access: Access, body: DurableRequest,
   /** readsUntilMarked: the turn only reads unless a step marks a possible change (markPossibleEffect). Without it,
@@ -147,13 +165,11 @@ export async function persistedTurn(
     return { started, view: await readConversation(access, id) };
   });
   if (started.duplicate) {
-    const db = (access.accessToken ? bearerClient(access.accessToken) : await createServerSupabase());
-    const previous = await db.from("assistant_messages").select("kind").eq("conversation_id", id).eq("request_id", requestId).eq("role", "assistant").maybeSingle();
-    if (previous.error) storageError(previous.error);
-    if (!previous.data || previous.data.kind === "interrupted")
+    const previous = await storedReply(access, id, requestId);
+    if (!previous || previous.kind === "interrupted")
       throw new PersistenceError("Kërkesa është ruajtur, por përgjigjja ende nuk është konfirmuar. Mos e dërgo sërish si veprim të ri.", 409);
     return { message: "Kjo kërkesë është trajtuar. U rikthye historia, pa përsëritur veprimin.",
-      saved: previous.data.kind === "backend_outcome", recovered: true, persistence: view };
+      saved: previous.kind === "backend_outcome", recovered: true, persistence: view };
   }
   // Past the request's own work, what remains is storing its reply.
   let stored = false;

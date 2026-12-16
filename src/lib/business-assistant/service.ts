@@ -255,7 +255,7 @@ type Planning = {
   /** Every search this request ran, by its normalized changes: none runs twice, and their number is bounded. */
   searchKeys: string[]; resultBlocks: DataBlock[];
   /** Step 1a: the evidence this turn's readers returned and what the turn cost (codes and numbers only, for tracking). */
-  readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number };
+  readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number; reasoning: number };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
   /** The verified view of an earlier answer the owner changed (Phase 3): its checked analytics arguments, no values. */
@@ -531,11 +531,11 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         },
       },
     }));
-    timingOf(access)?.plannerTokens(response.usage);
     planning.usage.calls++;
     planning.usage.input += response.usage?.input_tokens ?? 0;
     planning.usage.output += response.usage?.output_tokens ?? 0;
     planning.usage.cached += response.usage?.input_tokens_details?.cached_tokens ?? 0;
+    planning.usage.reasoning += response.usage?.output_tokens_details?.reasoning_tokens ?? 0;
     if (response.status !== "completed") throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
     rawProposal = JSON.parse(response.output_text);
     const proposal = readProposal(rawProposal);
@@ -955,7 +955,7 @@ export async function planRequest(
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
   const read = await atStage("context", () => timed(access, "context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences)));
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
-    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0 }, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
     // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
     surfaces: false };
   const display = await timed(access, "context", () => assistantDisplay(createServiceSupabase(), access.businessId));
@@ -980,6 +980,7 @@ export async function planRequest(
     };
   } finally {
     trackPlanning(planning, answered, Date.now() - started);
+    timingOf(planning.access)?.planner(planning.usage);
   }
 }
 
@@ -989,7 +990,7 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
   if (answered !== null) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: answered ? "answered" : "gave_up", mode: "live",
     durationMs: ms, ref: `reads:${readers.reads.length}` }]);
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered, modelCalls: usage.calls,
-    tokens: { input: usage.input, output: usage.output, cached: usage.cached }, searches: planning.readers.kinds,
+    tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning }, searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
     cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
     // Analytics and other datasets on the turn: shapes and sizes only, never values.

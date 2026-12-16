@@ -5,7 +5,7 @@ import { isIndependentRequest } from "./request-relation";
 import { resolveMaterials, linksInText, type AssistantMaterial } from "./materials";
 import { parseUIContext, type AssistantUIContext } from "./context";
 import { executeTicket, openTicket, prepareBookingSelection, planRequest, type Access } from "./service";
-import { persistedTurn, PersistenceError, reassessPlan } from "./persistence";
+import { persistedTurn, PersistenceError, reassessPlan, recoversStoredReply } from "./persistence";
 import { AssistantError } from "./model";
 import { atStage } from "./failure-stage";
 import { timed } from "./turn-timing";
@@ -105,10 +105,13 @@ function readHistory(body: Body): History {
   return history as History;
 }
 
-/** Every assistant reply is one message of the payer's plan, like a reply to a customer. */
-async function assertAllowance(access: Access) {
+/**
+ * Every assistant reply is one message of the payer's plan, like a reply to a customer. A resend of a request whose reply
+ * is already stored only recovers it (no new work), so it is not refused when the messages have run out.
+ */
+async function assertAllowance(access: Access, body: Body) {
   const allowance = await loadBillingUsage(access.businessId).catch(() => null);
-  if (allowance && allowance.available <= 0)
+  if (allowance && allowance.available <= 0 && !await recoversStoredReply(access, body))
     throw new AssistantError("Mesazhet e paketës për këtë muaj mbaruan. Asistenti rifillon me rinovimin e paketës ose me një paketë më të madhe.");
 }
 /**
@@ -133,7 +136,7 @@ async function answerMessage(req: AssistantRequest, body: Body) {
   const context = parsed && withoutView(parsed);
   const answered = await answerOnboarding(req, body);
   if (answered) return answered;
-  await timed(req.access, "allowance", () => assertAllowance(req.access));
+  await timed(req.access, "allowance", () => assertAllowance(req.access, body));
   if (body.bookingSelection !== undefined) return counted(req.access, body, reviewBookingSelection(req, body, context));
   // With composed answers on (surfaces and analytics), number questions go to the planner and its readers: the fixed
   // shortcuts below would bypass the owner's presentation wishes, the coverage rules and the controls. Off, as before.

@@ -20,11 +20,13 @@ const m = vi.hoisted(() => ({
   legacy: vi.fn(async () => true),
   /** Replies counted, by conversation and request: what the payer's usage would show. */
   counted: new Set<string>(),
+  /** Plan messages left for the payer. */
+  available: 100,
 }));
 vi.mock("@/lib/business-assistant/service", () => ({
   planRequest: m.plan, executeTicket: vi.fn(), openTicket: vi.fn(), prepareBookingSelection: vi.fn(), loadSelectedContext: vi.fn(),
 }));
-vi.mock("@/lib/billing/service", () => ({ loadBillingUsage: async () => ({ available: 100 }), consumeAssistantMessage: m.legacy, consumeAssistantReply: m.charge }));
+vi.mock("@/lib/billing/service", () => ({ loadBillingUsage: async () => ({ available: m.available }), consumeAssistantMessage: m.legacy, consumeAssistantReply: m.charge }));
 vi.mock("@/lib/onboarding/assistant-chat", () => ({ onboardingTurn: async () => null, remindOnboarding: async (_a: unknown, _c: unknown, result: unknown) => result }));
 vi.mock("@/lib/business-assistant/report-surface", () => ({ composedAnswersOn: async () => true }));
 vi.mock("@/lib/business-assistant/materials", async importOriginal => ({
@@ -98,6 +100,7 @@ beforeEach(() => {
   store.messages = [];
   m.plan.mockResolvedValue({ message: "Sot ke 3 porosi." });
   m.counted.clear();
+  m.available = 100;
   m.charge.mockImplementation(async (_business, conversation, request) => {
     const stored = store.messages.some(row => row.request_id === request && row.role === "assistant" && row.kind !== "interrupted");
     if (stored) m.counted.add(`${conversation}:${request}`);
@@ -165,4 +168,27 @@ it("keeps counting requests outside a conversation without a key", async () => {
   await answerAssistantRequest({ slug: "demo", request: new Request("https://example.com"), access }, { mode: "plan", text: "Sa porosi kam sot?" });
   expect(m.legacy).toHaveBeenCalledWith("business");
   expect(m.charge).not.toHaveBeenCalled();
+});
+
+// A reply already given (and counted) must stay recoverable after the payer's messages run out: the resend does no new
+// work. Before, the allowance check refused it before persistence could recover the stored reply.
+it("recovers a stored reply after the plan messages ran out, without planning or counting it again", async () => {
+  await ask();
+  m.available = 0;
+  expect(await ask()).toMatchObject({ recovered: true });
+  expect(m.plan).toHaveBeenCalledTimes(1);
+  expect(m.counted.size).toBe(1);
+});
+
+it("still refuses new work, and a request with no completed reply, when the plan messages ran out", async () => {
+  m.available = 0;
+  await expect(ask()).rejects.toThrow("Mesazhet e paketës");
+  expect(store.messages).toEqual([]);
+  m.available = 100;
+  m.plan.mockRejectedValueOnce(new Error("model down"));
+  await expect(ask()).rejects.toThrow();
+  m.available = 0;
+  await expect(ask()).rejects.toThrow("Mesazhet e paketës");
+  expect(m.plan).toHaveBeenCalledTimes(1);
+  expect(m.counted.size).toBe(0);
 });

@@ -13,11 +13,13 @@
 alter table public.assistant_messages add column if not exists billing text default 'legacy';
 alter table public.assistant_messages alter column billing drop default;
 alter table public.assistant_messages add constraint assistant_messages_billing_check
-  check (billing is null or billing = 'legacy' or (billing = 'charged' and role = 'assistant')) not valid;
+  check (billing is null or billing = 'legacy' or (billing in ('charged', 'unavailable') and role = 'assistant')) not valid;
 alter table public.assistant_messages validate constraint assistant_messages_billing_check;
 
 -- Returns: 'charged' (counted now), 'settled' (counted before, or a legacy reply), 'unavailable' (nothing left to
--- count; stays unsettled, as consume_assistant_message leaves it), 'missing' (no stored reply of this business).
+-- count: marked so, and still counted by a later resend once messages are available, as before), 'missing' (no stored
+-- reply of this business). A reply left null was never offered for counting (non-billable turns, a crash before
+-- counting, a failed call) or was counted by an application version without this function.
 create or replace function public.consume_assistant_reply(p_business uuid, p_conversation uuid, p_request uuid)
 returns text language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_billing text;
@@ -28,8 +30,12 @@ begin
     and m.kind <> 'interrupted' and c.business_id = p_business
   for update of m;
  if not found then return 'missing'; end if;
- if v_billing is not null then return 'settled'; end if;
- if not consume_assistant_message(p_business) then return 'unavailable'; end if;
+ if v_billing in ('charged', 'legacy') then return 'settled'; end if;
+ if not consume_assistant_message(p_business) then
+  update assistant_messages set billing = 'unavailable'
+   where conversation_id = p_conversation and request_id = p_request and role = 'assistant';
+  return 'unavailable';
+ end if;
  update assistant_messages set billing = 'charged'
   where conversation_id = p_conversation and request_id = p_request and role = 'assistant';
  return 'charged';
@@ -37,3 +43,7 @@ end $$;
 
 revoke all on function public.consume_assistant_reply(uuid, uuid, uuid) from public, anon, authenticated;
 grant execute on function public.consume_assistant_reply(uuid, uuid, uuid) to service_role;
+
+-- PostgREST must see the new function at once: until it does, the application counts with the old function (fallback)
+-- and leaves the mark empty.
+notify pgrst, 'reload schema';

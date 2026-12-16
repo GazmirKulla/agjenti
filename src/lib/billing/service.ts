@@ -90,7 +90,7 @@ export async function consumeAssistantMessage(businessId: string): Promise<boole
 export async function consumeAssistantReply(businessId: string, conversationId: string, requestId: string): Promise<boolean> {
   const { data, error } = await createServiceSupabase().rpc("consume_assistant_reply",
     { p_business: businessId, p_conversation: conversationId, p_request: requestId });
-  // Before 20261230120000_assistant_reply_billing is applied, count as before (a resend counts again).
+  // Before 20261231120000_assistant_reply_billing is applied, count as before (a resend counts again).
   if (error && ["PGRST202", "42883"].includes(error.code)) return consumeAssistantMessage(businessId);
   if (error) {
     console.error("[billing] assistant reply", error.message);

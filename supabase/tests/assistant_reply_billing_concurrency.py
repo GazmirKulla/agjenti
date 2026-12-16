@@ -1,6 +1,6 @@
 """Real competing PostgreSQL transactions for consume_assistant_reply, on a disposable local database only.
 Usage: python3 supabase/tests/assistant_reply_billing_concurrency.py --host 127.0.0.1 --port 55440 [--user postgres]
-       [--migration supabase/migrations/20261230120000_assistant_reply_billing.sql]
+       [--migration supabase/migrations/20261231120000_assistant_reply_billing.sql]
 With --migration on a database that does not have it yet, replies are first stored by the previous version, then the
 migration is applied: those replies must never be counted again. No provider calls. Only UUID-scoped rows are removed.
 """
@@ -89,7 +89,7 @@ try:
         assert sql(f"select consume_assistant_message('{ids['b']}');") == 't'
         assert used(ids['b']) == before + 1
         assert sql(f"select billing is null from assistant_messages where conversation_id='{ids['conv']}' and request_id='{rolling}' and role='assistant';") == 't'
-        print('Historical replies: not counted again after the migration; the previous version still counts during a rollout')
+        print('Historical replies: not counted again after the migration; the previous version still works after it (its replies stay unmarked: assistant_reply_billing_lifecycle.py)')
     assert column_exists(), 'Apply the migration first, or pass --migration on a database without it'
 
     # The same request counted by two calls at once (a resend racing the original): counted once, the other waits.
