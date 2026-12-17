@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findingSupporters } from "./attention-findings-service";
 import { countCustomers } from "./customer-count";
 import { summarizeExperience } from "./experience";
-import { collectDatasets } from "./reader-datasets";
+import { collectDatasets, findingSupportId } from "./reader-datasets";
 import type { Fact, ReaderOutput } from "./readers";
 import { Surface, SURFACE_VERSION, type Dataset } from "@/lib/presentation/protocol";
 import { surfaceText } from "@/lib/presentation/text";
@@ -75,9 +75,9 @@ describe("a finding's support card", () => {
   function card(evidence: { customer_id: string | null }[], o?: Parameters<typeof output>[1]) {
     const offer: Record<string, Dataset> = {};
     collectDatasets("discovery", output(evidence, o), BUSINESS, offer);
-    const data = offer.finding1_support as Extract<Dataset, { shape: "scalar" }>;
-    const surface = Surface.parse({ type: "surface", version: SURFACE_VERSION, root: "m", components: [{ id: "m", type: "metric", data: "finding1_support", delta: false }],
-      data: { finding1_support: data } });
+    const data = offer[findingSupportId("f1")] as Extract<Dataset, { shape: "scalar" }>;
+    const surface = Surface.parse({ type: "surface", version: SURFACE_VERSION, root: "m", components: [{ id: "m", type: "metric", data: findingSupportId("f1"), delta: false }],
+      data: { [findingSupportId("f1")]: data } });
     return { data, text: surfaceText(surface) };
   }
 

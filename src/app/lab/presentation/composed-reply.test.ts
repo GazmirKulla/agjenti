@@ -9,7 +9,7 @@ import { answerContract, composedSurface } from "@/lib/presentation/composition"
 import { LAB_BUSINESS, OTHER_BUSINESS } from "@/lib/presentation/lab";
 import { LAB_OFFER, LAB_REPLIES } from "./lab-compositions";
 import type { Dataset, Surface } from "@/lib/presentation/protocol";
-import { collectDatasets, describeOffer } from "@/lib/business-assistant/reader-datasets";
+import { collectDatasets, describeOffer, findingSupportId } from "@/lib/business-assistant/reader-datasets";
 import { matching, otherCurrencies } from "@/components/business-assistant/presentation-surface";
 
 const reply = (key: string) => LAB_REPLIES.find(r => r.key === key)!;
@@ -131,9 +131,9 @@ describe("Step 1a reader datasets", () => {
       { class: "recurring_observation", at: null, cite: { type: "finding", id: "f", label: "Zbulim nga bisedat · 5 dhjetor 2026" }, values: { support: { customers: 3, ofCustomers: 23, contradictingQuotes: 9 } } }] }, LAB_BUSINESS, offer);
     // One count of supporters, never a split of the customers read: quotes against are not customers, and a count not
     // marked exact is a lower bound, said in the label.
-    expect(offer.finding1_support).toMatchObject({ shape: "scalar", label: "Zbulim nga bisedat · 5 dhjetor 2026 · klientë që e mbështesin, të paktën", value: 3,
+    expect(offer[findingSupportId("f")]).toMatchObject({ shape: "scalar", label: "Zbulim nga bisedat · 5 dhjetor 2026 · klientë që e mbështesin, të paktën", value: 3,
       provenance: { partial: true, evidence: "ai_interpretation" } });
-    expect((offer.finding1_support as { note?: string }).note).toContain("Klientë që shkruan në atë lexim: 23. Citime kundër: 9.");
+    expect((offer[findingSupportId("f")] as { note?: string }).note).toContain("Klientë që shkruan në atë lexim: 23. Citime kundër: 9.");
   });
 });
 

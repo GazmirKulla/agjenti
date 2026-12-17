@@ -393,3 +393,63 @@ describe("Sources of a follow-up answer (A5: a link the stored blocks refuse mus
     }
   });
 });
+
+describe("S2 · dataset identity on the real service path (logical identity from the entity, a changed re-read a new reading)", () => {
+  const RUN = { status: "findings", finishedAt: "2026-12-15T00:00:00Z", window: { from: "a", to: "b" }, customers: 30, knowledgeNote: null };
+  const findingOf = (id: string, statement: string) => ({ id, level: "pattern", statement, safety: false, hypothesis: null, recommendation: null, records: null,
+    evidence: [{ conversationId: CONV, at: "2026-12-14T10:00:00Z", quote: "Kur vjen?" }],
+    support: { customers: 3, exact: true, of: 30, contradicting: 0, unrelated: 0, allRuns: 3, timesObserved: 1 },
+    window: { from: "2026-12-01", to: "2026-12-14" }, newestSupportAt: "2026-12-14T10:00:00Z", firstSeenAt: "2026-12-02T10:00:00Z", status: "observed", feedback: null });
+  /** The answer binds the offered dataset whose label names the given statement, as a metric. */
+  const bindLabelled = (statement: string) => async (req: { input: string }) => {
+    const input = JSON.parse(req.input) as { presentation?: { datasets: { id: string; label: string }[] } };
+    const target = input.presentation?.datasets.find(d => d.label.includes(statement));
+    if (!target) return proposal({ action: "clarify", message: "Nuk u gjet." });
+    return proposal({ action: "clarify", message: statement, presentation: { root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["c"] },
+      { id: "c", type: "metric", data: target.id, delta: false }] } });
+  };
+  const offerOf = (input: Record<string, unknown>) => ((input.presentation as { datasets: { id: string; label: string }[] } | undefined)?.datasets ?? []);
+
+  it("two discovery reads with different filters: each finding is offered under its own id, and the answer binds the second read's finding", async () => {
+    (m.tables.businesses as Record<string, unknown>).attention_findings = true;
+    m.loadFindings.mockResolvedValueOnce({ enabled: true, canRate: true, latestRun: RUN, findings: [findingOf("aaaaaaaa-0000-4000-8000-000000000001", "Gjetja A")] })
+      .mockResolvedValueOnce({ enabled: true, canRate: true, latestRun: RUN, findings: [findingOf("bbbbbbbb-0000-4000-8000-000000000002", "Gjetja B")] });
+    const script = () => m.model.mockResolvedValueOnce(search("discovery")).mockResolvedValueOnce(search("discovery", { status: "observed" }))
+      .mockImplementationOnce(bindLabelled("Gjetja B"));
+    const { result, error, inputs } = await turn(script, "off");
+    expect(error).toBeUndefined();
+    const offer = offerOf(inputs.at(-1)!);
+    expect(offer.filter(d => d.label.includes("Gjetja"))).toHaveLength(2);
+    expect(new Set(offer.map(d => d.id)).size).toBe(offer.length);
+    const surface = (result!.blocks ?? []).find(b => b.type === "surface") as Surface | undefined;
+    expect(surface && Object.values(surface.data).map(d => d.label).join(" ")).toContain("Gjetja B");
+    expect(JSON.stringify(surface)).not.toContain("Gjetja A");
+  });
+
+  it("the same finding read again unchanged keeps one id (deterministic); the ids carry no customer text", async () => {
+    (m.tables.businesses as Record<string, unknown>).attention_findings = true;
+    const same = findingOf("aaaaaaaa-0000-4000-8000-000000000001", "Gjetja A");
+    m.loadFindings.mockResolvedValue({ enabled: true, canRate: true, latestRun: RUN, findings: [same] });
+    const script = () => m.model.mockResolvedValueOnce(search("discovery")).mockResolvedValueOnce(search("discovery", { status: "observed" }))
+      .mockImplementationOnce(bindLabelled("Gjetja A"));
+    const first = await turn(script, "off"), second = await turn(script, "off");
+    const ids = (input: Record<string, unknown>) => offerOf(input).map(d => d.id);
+    expect(ids(first.inputs.at(-1)!).filter(id => id.startsWith("finding"))).toHaveLength(1);
+    expect(ids(first.inputs.at(-1)!)).toEqual(ids(second.inputs.at(-1)!));
+    for (const id of ids(first.inputs.at(-1)!)) expect(id).toMatch(/^[a-z][a-z0-9_]{0,47}$/);
+  });
+
+  it("an order that changed between two reads: the later reading is offered under a new reading id, never as the first one", async () => {
+    const script = () => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" }))
+      .mockImplementationOnce(async () => { (m.tables.orders as Record<string, unknown>[])[0].total_amount = 5200; return search("order_detail", { order_id: ORDER }); })
+      .mockImplementationOnce(async () => proposal({ action: "clarify", message: "Totali u ndryshua." }));
+    const { error, inputs, units } = await turn(script, STAGE2A);
+    expect(error).toBeUndefined();
+    const ids = offerOf(inputs.at(-1)!).map(d => d.id);
+    expect(ids).toContain("order123_total");
+    expect(ids).toContain("order123_total_r2");
+    expect(units.map(u => u.unit)).toEqual(["order123_total", "order123_total_r2"]);
+    const values = units.map(u => Object.values(u.surface.data)[0] as { value: number });
+    expect(values.map(v => v.value)).toEqual([4500, 5200]);
+  });
+});

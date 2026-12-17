@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectDatasets, describeOffer } from "./reader-datasets";
+import { collectDatasets, describeOffer, findingSupportId } from "./reader-datasets";
 import { METRICS } from "./analytics/catalog";
 import { MAX_SEARCHES } from "./service";
 import type { Fact, ReaderOutput } from "./readers";
@@ -47,7 +47,7 @@ describe("Case A/D: discoveries — the evidence the model reads, and the cards 
   it("S1: offers a card per finding (up to four) titled with what was found, its kind, and AI evidence", () => {
     const offer: Record<string, Dataset> = {};
     collectDatasets("discovery", out, BUSINESS, offer);
-    expect(Object.keys(offer)).toEqual(["finding1_support", "finding2_support", "finding3_support"]);
+    expect(Object.keys(offer)).toEqual([findingSupportId("f1"), findingSupportId("f2"), findingSupportId("f3")]);
     const described = describeOffer(offer);
     expect(described.map(d => d.label)).toEqual([
       `Zbulim nga bisedat · 14 dhjetor 2026: ${findings[0].statement} · klientë që e mbështesin`,
@@ -58,7 +58,7 @@ describe("Case A/D: discoveries — the evidence the model reads, and the cards 
     for (const d of Object.values(offer)) expect(d).toMatchObject({ shape: "scalar", unit: "count", provenance: { businessId: BUSINESS, partial: false } });
     // One count of supporting customers; the customers read and the contradicting quotes are stated in their own units,
     // never subtracted into an "others" share.
-    expect(offer.finding2_support).toMatchObject({ value: 6, note: "Klientë që shkruan në atë lexim: 40. Citime kundër: 2." });
+    expect(offer[findingSupportId("f2")]).toMatchObject({ value: 6, note: "Klientë që shkruan në atë lexim: 40. Citime kundër: 2." });
   });
 
   it("S1: more findings than cards, a long statement, a stale finding, an incomplete run, and a nearly full offer", () => {
@@ -70,23 +70,23 @@ describe("Case A/D: discoveries — the evidence the model reads, and the cards 
     collectDatasets("discovery", read, BUSINESS, offer);
     expect(Object.keys(offer)).toHaveLength(4); // the fifth is not offered; its evidence still reaches the model
     expect(read.facts.filter(f => f.cite?.type === "finding")).toHaveLength(5);
-    const long = offer.finding4_support as Extract<Dataset, { shape: "scalar" }>;
+    const long = offer[findingSupportId("f4")] as Extract<Dataset, { shape: "scalar" }>;
     expect(long.label.length).toBeLessThanOrEqual(200);
     expect(long.label).toContain("… · klientë që e mbështesin"); // shortened, visibly so, and what it counts is kept
-    expect(offer.finding2_support).toMatchObject({ note: "Klientë që shkruan në atë lexim: 40. Citime kundër: 2. Nuk u pa në leximin e fundit." });
+    expect(offer[findingSupportId("f2")]).toMatchObject({ note: "Klientë që shkruan në atë lexim: 40. Citime kundër: 2. Nuk u pa në leximin e fundit." });
     expect(Object.values(offer).every(d => d.provenance.partial)).toBe(true);
     // Within the turn's shared limit (8 datasets): an offer with 6 already takes two findings.
-    const full: Record<string, Dataset> = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`other${i}`, { ...offer.finding1_support }]));
+    const full: Record<string, Dataset> = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`other${i}`, { ...offer[findingSupportId("f1")] }]));
     collectDatasets("discovery", discoveryOutput(many), BUSINESS, full);
-    expect(Object.keys(full).filter(k => k.startsWith("finding"))).toEqual(["finding1_support", "finding2_support"]);
+    expect(Object.keys(full).filter(k => k.startsWith("finding_"))).toEqual([findingSupportId("f1"), findingSupportId("f2")]);
   });
 
   it("S1: a run with fewer findings than asked offers what exists, nothing invented", () => {
     const offer: Record<string, Dataset> = {};
     collectDatasets("discovery", discoveryOutput(findings.slice(0, 1)), BUSINESS, offer);
-    expect(Object.keys(offer)).toEqual(["finding1_support"]);
+    expect(Object.keys(offer)).toEqual([findingSupportId("f1")]);
     collectDatasets("discovery", { status: "switched_off", complete: false, facts: [] }, BUSINESS, offer);
-    expect(Object.keys(offer)).toEqual(["finding1_support"]);
+    expect(Object.keys(offer)).toEqual([findingSupportId("f1")]);
   });
 });
 

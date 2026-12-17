@@ -67,6 +67,7 @@ vi.mock("./learning-service", () => ({ loadLearning: m.loadLearning }));
 vi.mock("@/lib/couriers/shipments", () => ({ readShipment: async () => null }));
 
 import { planRequest, MAX_SEARCHES } from "./service";
+import { findingSupportId } from "./reader-datasets";
 import { blockCaption } from "./blocks";
 import { markersIn, planGaps, rawMetricKeys, ungroundedNumbers } from "./analytical-acceptance.fixture";
 import { METRICS } from "./analytics/catalog";
@@ -136,7 +137,7 @@ describe("F-A: main obstacles, facts separated from hypotheses", () => {
       return { id: `p${i}`, type: "prose", text: `${i + 1}. ${f.text} An AI observation, not a verified fact: ${s.customers} of ${s.ofCustomers} customers read [${f.cite}]${words ? ` [${words}]` : ""}.` };
     });
     const missing = { id: "pm", type: "prose", text: "No verified record shows why customers did not order: no hypotheses are stored, and these observations are not causes." };
-    const cards = (input.presentation?.datasets ?? []).filter(d => d.id.startsWith("finding")).map(d => d.id);
+    const cards = (input.presentation?.datasets ?? []).filter(d => d.id.startsWith("finding_")).map(d => d.id);
     return { message: prose.map(p => p.text).join("\n") + `\n${missing.text}`, presentation: { root: "root", components: [
       { id: "root", type: "stack", direction: "vertical", children: [...prose.flatMap((p, i) => [p.id, ...(cards[i] ? [`s${i}`] : [])]), "pm"] },
       ...prose, ...cards.map((id, i) => ({ id: `s${i}`, type: "metric", data: id, delta: false, adjust: null })), missing] } };
@@ -146,7 +147,7 @@ describe("F-A: main obstacles, facts separated from hypotheses", () => {
     m.model.mockResolvedValueOnce(search("discovery")).mockImplementationOnce(complete);
     const result = await planRequest(access(), ask(3), []);
     // Deterministic: three findings offered as cards, titled by their statements, marked as AI interpretation.
-    const offered = inputOf(1).presentation!.datasets.filter(d => d.id.startsWith("finding"));
+    const offered = inputOf(1).presentation!.datasets.filter(d => d.id.startsWith("finding_"));
     expect(offered.map(d => d.label)).toEqual(OBSERVED.map(f => `Zbulim nga bisedat · 12 dhjetor 2026: ${f.statement} · klientë që e mbështesin`));
     expect(offered.every(d => d.evidence === "ai_interpretation")).toBe(true);
     // The answer: narrative kept (its prose carries all the message's evidence), every finding cited, numbers grounded.
@@ -162,7 +163,7 @@ describe("F-A: main obstacles, facts separated from hypotheses", () => {
   it("asks for more findings than exist: offers what exists, never more", async () => {
     m.model.mockResolvedValueOnce(search("discovery")).mockImplementationOnce(complete);
     const result = await planRequest(access(), ask(5), []);
-    expect(inputOf(1).presentation!.datasets.filter(d => d.id.startsWith("finding"))).toHaveLength(3);
+    expect(inputOf(1).presentation!.datasets.filter(d => d.id.startsWith("finding_"))).toHaveLength(3);
     expect(result.blocks!.filter(b => b.type === "surface")).toHaveLength(1);
   });
 
@@ -171,7 +172,7 @@ describe("F-A: main obstacles, facts separated from hypotheses", () => {
       const found = facts.filter(f => f.class === "recurring_observation");
       return { message: found.map(f => `${f.text} [${f.cite}]`).join("\n"), presentation: { root: "root", components: [
         { id: "root", type: "stack", direction: "vertical", children: ["p", "s"] },
-        { id: "p", type: "prose", text: `Two recurring observations [${found[0].cite}].` }, { id: "s", type: "metric", data: "finding1_support", delta: false, adjust: null }] } };
+        { id: "p", type: "prose", text: `Two recurring observations [${found[0].cite}].` }, { id: "s", type: "metric", data: findingSupportId("f1"), delta: false, adjust: null }] } };
     }));
     const result = await planRequest(access(), ask(3), []);
     expect((result.blocks!.find(b => b.type === "surface") as { narrative?: boolean }).narrative).toBeUndefined();
@@ -321,7 +322,7 @@ describe("F-D: concrete explanations of two discoveries (the case that worked)",
     const found = facts.filter(f => f.class === "recurring_observation").slice(0, 2);
     const quotes = facts.filter(f => f.quoteMarker);
     const prose = found.map((f, i) => ({ id: `p${i}`, type: "prose", text: `${lead} ${f.text} [${f.cite}] ${quotes.filter((_, j) => j % 2 === i).map(q => `[${q.quoteMarker}]`).join(" ")}` }));
-    const cards = (input.presentation?.datasets ?? []).filter(d => d.id.startsWith("finding")).slice(0, 2).map(d => d.id);
+    const cards = (input.presentation?.datasets ?? []).filter(d => d.id.startsWith("finding_")).slice(0, 2).map(d => d.id);
     return { message: prose.map(p => p.text).join("\n"), presentation: { root: "root", components: [
       { id: "root", type: "stack", direction: "vertical", children: prose.flatMap((p, i) => [p.id, `s${i}`]) },
       ...prose, ...cards.map((id, i) => ({ id: `s${i}`, type: "metric", data: id, delta: false, adjust: null }))] } };
