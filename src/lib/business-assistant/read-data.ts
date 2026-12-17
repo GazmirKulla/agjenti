@@ -27,7 +27,10 @@ import { MAX_BLOCKS, MAX_BLOCKS_BYTES, storableBlocks, type MessageBlock } from 
 export const READ_DATA_SHAPES = {
   analytics: ["scalar", "series", "distribution", "records"],
   follow_up: ["distribution"],
-  order_detail: ["records", "scalar", "steps"],
+  // Only the order's total (§15.8, owner decision R1): its items can carry the business website's product names and its
+  // timeline the website's and the courier's own labels, text no platform mapping controls. Both stay bindable by the
+  // answer and in its supplementary section, exactly as before; they are never sent before it.
+  order_detail: ["scalar"],
 } as const satisfies Record<string, readonly Dataset["shape"][]>;
 export type ReadDataReader = keyof typeof READ_DATA_SHAPES;
 export const READ_DATA_READERS = Object.keys(READ_DATA_SHAPES) as readonly ReadDataReader[];
@@ -127,7 +130,7 @@ export const unitKey = (ids: readonly string[]) => [...ids].sort().join(",");
 
 /** A dataset in a shape its reader may send; for a Stage 2 reader, also one that reader built (its own provenance). The
  * analytics rule is Stage 1's, unchanged. */
-const allowed = (kind: ReadDataReader, dataset: Dataset | undefined): dataset is Dataset => !!dataset
+export const allowed = (kind: ReadDataReader, dataset: Dataset | undefined): dataset is Dataset => !!dataset
   && (READ_DATA_SHAPES[kind] as readonly string[]).includes(dataset.shape)
   && (kind === "analytics" || dataset.provenance.reader === `assistant.reader.${kind}`);
 

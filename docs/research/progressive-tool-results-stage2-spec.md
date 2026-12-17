@@ -598,6 +598,11 @@ modified.
 
 ## B.14 Stage 2a as implemented (local; not deployed; not enabled)
 
+> **Superseded in part by owner decision R1 (2026-12-17, M0 §15.8).** `order_detail` now sends **only the order's
+> total** (`READ_DATA_SHAPES.order_detail = ["scalar"]`). Its items and timeline are never sent before the answer. They
+> remain in the planner's offer and the final answer, unchanged. The tables below describe the datasets as built; the
+> "on the wire" statements now hold only for `order<N>_total` and `follow_ups`. The order UUID is no longer on the wire.
+
 **Code.**
 - `read-data.ts`:
   - `READ_DATA_SHAPES` is a per-reader map (analytics as in Stage 1, `follow_up` distribution, `order_detail` records,
@@ -664,15 +669,12 @@ those in the stored section and the composed answer for the same turn.
   stored then).
 - What can be shown is never more than the stored section would hold, to the same authorized viewer.
 - What changes is timing, and that a turn ending in error has briefly shown the data it read.
-- Text from external systems (website status, courier label, website product name) is forwarded **as text**, cut by
-  the builder, rendered escaped and never interpreted.
-  - **VERIFIED adversarially:** a label holding markup, a phone, an e-mail and a URL is sent as that text (cut to
-    40/50) and drawn without markup.
-  - So contact details a business system writes into a label **are** sent early.
-  - This is stated in M0 §15.8 for the owner's confirmation, with options (a) confirm, (b) hold the timeline unit
-    until the terminal event, (c) fixed status codes (Desktop, changes the offer).
-- **Order UUID:** the items table carries it only because the records schema requires a row UUID. A table does not use
-  it for display (M0 §15.8).
+- **External text (owner decision R1).** Website product names and statuses and courier event labels can hold anything
+  a business system wrote (verified adversarially: markup, phone, e-mail, URL). Escaping prevents execution, not
+  disclosure. The units that carry this text (items, timeline) are therefore **never sent before the answer**. This is
+  enforced by shape, with no text classification. The final answer is unchanged and draws the text escaped (tested).
+- **Order UUID:** carried before only by the items table (required by the records schema, unused by the table
+  renderer). It is no longer sent. R2 is an accepted limitation (M0 §15.8).
 
 **S2 for Stage 2a (VERIFIED, `read-data.stage2.integration.test.ts` "dataset identity").**
 - **Follow-ups:** they take no arguments, so a second follow-up read is a repeated search: repaired, never read twice.

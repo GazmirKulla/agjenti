@@ -74,7 +74,8 @@ try {
     for (const unit of ["syn_top_products", "syn_follow_ups", "syn_finding_support"]) assert.equal(final.dispositions[unit], "sectioned", unit);
     await page.close();
   }
-  // Stage 2a scenarios (scenarios.ts, made by the server's own builders): every shape, partial, refused, several units,
+  // Stage 2a scenarios (scenarios.ts, made by the server's own builders): order totals and follow-ups (items and timeline
+  // only in the answer, §15.8), partial, refused, several units,
   // the stored reply; a terminal error and an interrupted stream must leave no provisional card behind.
   const watch = () => {
     window.__lab = { surfaceInStatus: 0, maxStatusChars: 0, maxProvisional: 0 };
@@ -93,7 +94,7 @@ try {
     page.on("request", r => { const u = new URL(r.url()); if (u.origin !== new URL(base).origin || u.pathname.startsWith("/api/")) foreign.push(r.url()); });
     await page.addInitScript(watch);
     await page.goto(`${base}/lab/progressive?scenario=${scenario}&pace=500`);
-    await page.locator(".chat-provisional .presentation-surface").nth(5).waitFor({ timeout: 30000 });
+    await page.locator(".chat-provisional .presentation-surface").nth(2).waitFor({ timeout: 30000 });
     const waiting = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       labels: [...document.querySelectorAll(".chat-provisional .presentation-surface")].map(e => e.textContent.slice(0, 60)) }));
     if (scenario === "stage2") await page.screenshot({ path: path.join(out, `stage2-waiting-${width}.png`), fullPage: true });
@@ -101,6 +102,7 @@ try {
     const ended = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       provisionalLeft: document.querySelectorAll(".chat-provisional").length,
       replySurfaces: document.querySelectorAll(".assistant-message-assistant .presentation-surface").length,
+      replyText: document.querySelector(".assistant-message-assistant")?.textContent ?? "",
       section: [...document.querySelectorAll(".assistant-message-assistant *")].some(e => e.textContent?.trim() === "Të dhëna shtesë të lexuara"),
       dispositions: JSON.parse(document.querySelector('[data-testid="dispositions"]')?.textContent || "{}"),
       skipped: JSON.parse(document.querySelector('[data-testid="skipped"]')?.textContent || "[]"),
@@ -112,17 +114,19 @@ try {
     assert.deepEqual(foreign, [], `${scenario}: no request leaves the lab`);
     assert.equal(ended.lab.surfaceInStatus, 0, `${scenario}: no surface inside a status region`);
     assert.ok(ended.lab.maxStatusChars <= 80, `${scenario}: short status`);
-    assert.equal(ended.lab.maxProvisional, 6, `${scenario}: six provisional cards (the pending order refused)`);
+    assert.equal(ended.lab.maxProvisional, 3, `${scenario}: three provisional cards (two totals, follow-ups; the pending order refused)`);
+    assert.ok(!waiting.labels.some(l => l.includes("Fustan") || l.includes("Korrieri")), `${scenario}: no items or timeline before the answer (§15.8)`);
     assert.ok(!waiting.labels.some(l => l.includes("#125")), `${scenario}: the pending order never shown`);
     assert.ok(waiting.overflow <= 0 && ended.overflow <= 0, `${scenario}: no horizontal overflow at ${width}px`);
     assert.equal(ended.provisionalLeft, 0, `${scenario}: provisional cards cleared at the end`);
     assert.deepEqual(ended.skipped, scenario === "stage2" ? ["order_detail#3:standing"] : ended.skipped);
     if (scenario === "stage2") {
       assert.ok(ended.section, "stage2: supplementary section present");
-      assert.equal(ended.dispositions.order123_items, "bound");
-      assert.equal(Object.values(ended.dispositions).filter(d => d === "sectioned").length, 5);
+      assert.equal(ended.dispositions.order123_total, "bound");
+      assert.equal(Object.values(ended.dispositions).filter(d => d === "sectioned").length, 2);
+      assert.ok(ended.replyText.includes("Fustan liri"), "stage2: the answer still shows the order's items");
     } else assert.equal(ended.replySurfaces, 0, `${scenario}: no reply shown`);
-    assert.equal(ended.timing.length, 6, `${scenario}: six data events`);
+    assert.equal(ended.timing.length, 3, `${scenario}: three data events`);
     assert.ok(ended.timing.every(t => t.paintedMs !== undefined), `${scenario}: every card painted`);
     await page.close();
   }

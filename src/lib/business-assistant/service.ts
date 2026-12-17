@@ -47,7 +47,7 @@ import { parseProductQuery, queryFields, runProductQuery } from "./product-query
 import { searchBlocks } from "./search-blocks";
 import { MAX_BLOCKS, narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
-import { dispositionCounts, eligibility, emitUnit, isReadDataReader, unitsOf, withReadData, type ReadResult, type ReadUnit } from "./read-data";
+import { allowed, dispositionCounts, eligibility, emitUnit, isReadDataReader, unitsOf, withReadData, type ReadResult, type ReadUnit } from "./read-data";
 import OpenAI from "@/lib/ai/openai";
 import type { ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
 import { randomUUID } from "node:crypto";
@@ -769,7 +769,9 @@ function signedCalculations(planning: Planning): Pick<PlanResult, "calculations"
 function readDataCollected(planning: Planning, kind: string | null, read: ReadResult, before: ReadonlySet<string>) {
   const session = planning.access.session?.data;
   if (!session?.on || !planning.surfaces || !isReadDataReader(kind) || !session.readers.includes(kind)) return;
-  const ids = Object.keys(planning.readers.datasets).filter(id => !before.has(id));
+  const added = Object.keys(planning.readers.datasets).filter(id => !before.has(id));
+  // Stage 2a: a dataset of a shape its reader may not send (§15.8) never becomes a unit; analytics stays one whole unit.
+  const ids = kind === "analytics" ? added : added.filter(id => allowed(kind, planning.readers.datasets[id]));
   if (!ids.length) return;
   // Stage 2a (amendment 3 §15.4): from the read's own codes; a read left out stays bindable by the answer, as today.
   const skipped = eligibility(kind, read);

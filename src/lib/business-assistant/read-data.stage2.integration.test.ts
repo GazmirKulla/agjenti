@@ -149,16 +149,18 @@ describe("the reader allowlist changes nothing the planner sees", () => {
     expect(onBlocks.slice(0, -1)).toEqual(offBlocks);
     const section = onBlocks.at(-1) as Surface;
     expect(section).toMatchObject({ type: "surface", root: "read_data" });
-    expect(Object.keys(section.data).sort()).toEqual(["follow_ups", "order123_timeline", "order123_total"]);
+    // Only units can be sectioned: the order's total and the follow-ups (§15.8: items and timeline are never units).
+    expect(Object.keys(section.data).sort()).toEqual(["follow_ups", "order123_total"]);
     expect(readStoredSurface(section).ok).toBe(true);
     expect(m.writes).toEqual([]);
   });
 
-  it("units: one per dataset, after each read, valid for this business and reader; dispositions reconcile them", async () => {
+  it("units: one per sendable dataset, after each read, valid for this business and reader; dispositions reconcile them", async () => {
     const on = await turn(() => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items")), STAGE2A);
-    expect(on.units.map(u => u.unit)).toEqual(["order123_items", "order123_total", "order123_timeline", "follow_ups"]);
+    // §15.8 (owner decision R1): of an order only its total is sent; the answer still binds its items, as without 2a.
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total", "follow_ups"]);
     const reader = (u: { surface: Surface }) => Object.values(u.surface.data)[0].provenance.reader;
-    expect(on.units.map(reader)).toEqual(["assistant.reader.order_detail", "assistant.reader.order_detail", "assistant.reader.order_detail", "assistant.reader.follow_up"]);
+    expect(on.units.map(reader)).toEqual(["assistant.reader.order_detail", "assistant.reader.follow_up"]);
     for (const u of on.units) {
       expect(readStoredSurface(u.surface).ok).toBe(true); // what the Stage 1 panel (and an old tab) checks before showing
       expect(Object.values(u.surface.data).every(d => d.provenance.businessId === BUSINESS)).toBe(true);
@@ -168,11 +170,11 @@ describe("the reader allowlist changes nothing the planner sees", () => {
       const [decoded] = createStreamDecoder().push(new TextEncoder().encode(encodeEvent({ type: "data", unit: u.unit, surface: u.surface }, 1)));
       expect(decoded).toEqual({ type: "data", unit: u.unit, surface: u.surface });
     }
-    expect(on.data!.collected).toBe(4);
+    expect(on.data!.collected).toBe(2);
     expect(on.data!.skipped).toEqual({});
-    expect(on.data!.transport).toMatchObject({ attempted: 4, invalid: 0, enqueued: 4, dropped: 0 });
-    expect(on.data!.dispositions).toEqual({ order123_items: "bound", order123_total: "sectioned", order123_timeline: "sectioned", follow_ups: "sectioned" });
-    expect(on.events).toEqual([expect.objectContaining({ capability: "assistant.read_data", point: "sectioned", reason: expect.stringMatching(/^b:1:s:3:nr:0:bytes:\d+$/) })]);
+    expect(on.data!.transport).toMatchObject({ attempted: 2, invalid: 0, enqueued: 2, dropped: 0 });
+    expect(on.data!.dispositions).toEqual({ order123_total: "sectioned", follow_ups: "sectioned" });
+    expect(on.events).toEqual([expect.objectContaining({ capability: "assistant.read_data", point: "sectioned", reason: expect.stringMatching(/^b:0:s:2:nr:0:bytes:\d+$/) })]);
   });
 
   it("a JSON request stores the same reply as a streamed one", async () => {
@@ -189,18 +191,13 @@ describe("what an order unit carries", () => {
     const on = await turn(() => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items")), STAGE2A);
     const wire = JSON.stringify(on.units);
     for (const value of PRIVATE) expect(wire).not.toContain(value);
-    // Carried, by the presentation protocol: the business id (provenance), the order's own id (a records row links to
-    // its record) and the order number (in keys and labels). Nothing else that identifies a record.
+    // Carried: the business id (provenance, the tenant check) and the order number (key and label). The order's own
+    // UUID was carried only by the items table, which is no longer sent (§15.8).
     const uuids = [...new Set(wire.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g))].sort();
-    expect(uuids).toEqual([ORDER, BUSINESS].sort());
-    // Business-sourced text that is shown: catalog and website product names, the website's status label and the
-    // courier's status label (each cut by the builder), as the orders page shows them to the same viewer.
-    expect(wire).toContain("Fustan liri");
-    expect(wire).toContain("Shall leshi");
-    expect(wire).toContain("Në faqen e biznesit: Në përpunim");
-    expect(wire).toContain("Korrieri: Në dorëzim");
-    // The change is shown by who made it, never by its values.
-    expect(wire).toContain("Ndryshim nga ti");
+    expect(uuids).toEqual([BUSINESS]);
+    expect(wire).toContain("Porosia #123 · totali");
+    // No product name, website status, courier label or change: none of them is sent before the answer.
+    for (const text of ["Fustan liri", "Shall leshi", "Në faqen e biznesit", "Korrieri", "Ndryshim nga ti"]) expect(wire).not.toContain(text);
   });
 });
 
@@ -242,7 +239,7 @@ describe("non-answer outcomes keep nothing", () => {
   it("repairs exhausted after the reads: today's error, units were live, no dispositions, nothing stored", async () => {
     const on = await turn(() => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValue(search("order_detail", { order_number: "123" })), STAGE2A);
     expect(on.error).toBeInstanceOf(Error);
-    expect(on.units.map(u => u.unit)).toEqual(["order123_items", "order123_total", "order123_timeline"]);
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total"]);
     expect(on.data!.dispositions).toBeUndefined();
     expect(on.events).toEqual([]);
   });
@@ -257,7 +254,7 @@ describe("non-answer outcomes keep nothing", () => {
 
 describe("external-system text in an order unit (adversarial)", () => {
   const hostile = "<img src=x onerror=alert(1)> Ana +355 69 123 4567 ana@example.com https://evil.example/x?id=33333333";
-  it("is forwarded as plain text, cut by the builder, never interpreted; markup is escaped when drawn", async () => {
+  it("is never sent before the answer (§15.8); the authorized answer still shows it, as text, escaped", async () => {
     const row = (m.tables.orders as Record<string, unknown>[])[0];
     row.external_status_label = hostile;
     row.order_items = [{ quantity: 1, position: 0, options: { website_product: hostile }, products: null }];
@@ -265,13 +262,14 @@ describe("external-system text in an order unit (adversarial)", () => {
       events: [{ statusId: 3, label: hostile, notes: "Thirr klientin para mbërritjes", at: "2026-12-12T09:00:00Z" }] };
     const on = await turn(() => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items")), STAGE2A);
     const wire = JSON.stringify(on.units);
-    // VERIFIED behaviour, stated as found: business-system labels travel as text (cut to 40/50, product names whole up
-    // to the protocol's 300). A contact detail typed into them by the business's own systems is therefore sent early;
-    // the same text is in the orders page, the composed answer and the stored section for the same viewer.
-    expect(wire).toContain("Në faqen e biznesit: <img src=x onerror=alert(1)> Ana +355 6");
-    expect(wire).toContain("Korrieri: <img src=x onerror=alert(1)> Ana +355 69 123 4567");
-    expect(wire).not.toContain("Thirr klientin");
-    for (const u of on.units) {
+    // Text no platform mapping controls (website product name and status, courier labels) can hold anything a business
+    // system wrote, so units that carry it are not sent at all; nothing here filters or classifies the text.
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total", "follow_ups"]);
+    for (const text of ["<img", "+355", "ana@example.com", "evil.example", "Thirr klientin"]) expect(wire).not.toContain(text);
+    // The final answer is unchanged by 2a: it binds the items as it would without it, and draws them as text.
+    const answer = (on.result!.blocks ?? []).filter(b => b.type === "surface" && (b as Surface).root !== "read_data");
+    expect(JSON.stringify(answer)).toContain("<img src=x onerror=alert(1)> Ana +355 69 123 4567");
+    for (const u of [...on.units, ...answer.map(b => ({ surface: b as Surface }))]) {
       const { renderToStaticMarkup } = await import("react-dom/server");
       const { createElement } = await import("react");
       const { PresentationSurface } = await import("@/components/business-assistant/presentation-surface");
@@ -287,15 +285,15 @@ describe("dataset identity in Stage 2a (S2; E-FRESH sends only what a read added
   const second = () => (m.tables.orders as Record<string, unknown>[]).push({ ...(m.tables.orders as Record<string, unknown>[])[0], id: ORDER2, order_number: 124, total_amount: 1200,
     order_items: [{ quantity: 1, position: 0, options: null, products: { name: "Këmishë pambuku" } }] });
 
-  it("two different orders: each its own units; the answer binds one, the other's are sectioned", async () => {
+  it("two different orders: each its own total; the answer binds one order's items; the totals are sectioned", async () => {
     second();
     const script = () => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValueOnce(search("order_detail", { order_number: "124" }))
       .mockImplementationOnce(composeBinding("order124_items"));
     const off = await turn(script, "off"), on = await turn(script, STAGE2A);
     expect(on.inputs).toEqual(off.inputs);
-    expect(on.units.map(u => u.unit)).toEqual(["order123_items", "order123_total", "order123_timeline", "order124_items", "order124_total", "order124_timeline"]);
-    expect(on.data!.dispositions).toMatchObject({ order124_items: "bound", order123_items: "sectioned", order124_total: "sectioned" });
-    expect(JSON.stringify(on.units.find(u => u.unit === "order124_items"))).toContain("Këmishë pambuku");
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total", "order124_total"]);
+    expect(on.data!.dispositions).toEqual({ order123_total: "sectioned", order124_total: "sectioned" });
+    expect(JSON.stringify(on.result!.blocks)).toContain("Këmishë pambuku");
   });
 
   it("the same order again (by id after by number): no new dataset, so no new unit; the first read's datasets stand", async () => {
@@ -303,15 +301,15 @@ describe("dataset identity in Stage 2a (S2; E-FRESH sends only what a read added
       .mockImplementationOnce(composeBinding("order123_items"));
     const on = await turn(script, STAGE2A);
     expect(on.calls).toBe(3);
-    expect(on.units.map(u => u.unit)).toEqual(["order123_items", "order123_total", "order123_timeline"]);
-    expect(on.data!.collected).toBe(3);
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total"]);
+    expect(on.data!.collected).toBe(1);
   });
 
   it("the same order number asked twice: a repeated search (repaired, not read), so nothing new", async () => {
     const script = () => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValueOnce(search("order_detail", { order_number: "123" }))
       .mockImplementationOnce(composeBinding("order123_items"));
     const on = await turn(script, STAGE2A);
-    expect(on.units.map(u => u.unit)).toEqual(["order123_items", "order123_total", "order123_timeline"]);
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total"]);
   });
 
   it("follow-ups take no filter: a second follow-up read is the same search, repaired, never a second unit", async () => {

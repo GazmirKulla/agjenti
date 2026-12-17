@@ -272,7 +272,8 @@ separate decision. Design: `progressive-tool-results-stage2-spec.md`.
 
 **15.2 Readers and shapes.** Besides `analytics` (Stage 1), the server may send:
 - `follow_up`: distribution;
-- `order_detail`: records, scalar, steps.
+- `order_detail`: scalar only, i.e. the order's total (owner decision R1, §15.8). Its items (records) and timeline
+  (steps) are never sent before the answer.
 
 The setting `ASSISTANT_STREAM_DATA_READERS` (read at each request) adds them. Analytics is always included. Unset,
 empty or unrecognised values mean Stage 1. Any other reader needs a new amendment.
@@ -298,29 +299,44 @@ whole (F2). The status region says only the step and how many readings arrived.
 **15.7 Not in this amendment.** Discovery and stored AI interpretations; any reader without server-built datasets;
 token or planner streaming; actions, proposals, confirmations or controls before the terminal event.
 
-**15.8 Identifiers and external text (stated for the owner's confirmation; not part of the signed 2a scope until
-confirmed).** §14 permits a "server-built, schema-validated, display-only surface". It does not list identifiers. What a
-Stage 2a unit actually carries, and why:
+**15.8 Identifiers and external text (owner decision R1, 2026-12-17).**
 
-| Carried | Where | Purpose | Necessary? |
+**Rule.** A unit is sent before the answer only when every value in it is platform-controlled, or is text the business
+enters in Agjenti itself, the same class Stage 1 already sends. Text that no platform mapping controls is never sent
+before the answer. That text includes:
+- the business website's product names and status labels;
+- the courier's event labels.
+
+The rule is enforced by shape, in code (`READ_DATA_SHAPES.order_detail = ["scalar"]`). It does not classify, filter or
+pattern-match any text. Option A (forward as text, escaped) was not approved as the contract.
+
+| Order dataset | Carries | Control | Sent before the answer |
 |---|---|---|---|
-| Business id | every dataset's `provenance.businessId` | Tenant check, by the server (`readSurface`) and again by the client (`readStoredSurface`: one owner) | **Yes** |
-| Order UUID | `rows[].id` of `order<N>_items` | The records schema requires a UUID per row. A **table** does not use it; only entity components link with it (`entityPath`, when `linked`, which order datasets do not set) | Required by the schema, **not by the renderer** of a live unit |
-| Order number | unit key `order<N>_*`, labels "Porosia #N" | Identity of the unit and the meaning of its label | Yes |
+| `order<N>_total` | Order number (label, key), total, currency | Platform | **Yes** |
+| `order<N>_items` | Catalog product name, **or the website's product name** (`orderItemSummary`, `item-summary.ts:18`; the source is not kept after the read, and names are not cut: a name over 300 characters drops the dataset), quantity, the order UUID per row | Business (catalog) or **external** (website) | **No** |
+| `order<N>_timeline` | Platform steps, plus the website's status label (cut to 40) and the courier's **event** labels (cut to 50; a label can hold a recipient's name or a street) | Platform and **external** | **No** |
+| `follow_ups` | Registry and kind labels (`detectorLabels`, `FOLLOW_UP_KIND`) and counts | Platform | Yes |
 
-Business-system text travels **as text**, cut by the builders:
-- the website's status label (40);
-- the courier's status label (50);
-- the website's product name (≤ 300).
+**The final answer is unchanged.** Items and timeline stay in the planner's offer and in the authorized final answer,
+exactly as with Stage 2a off. Because only units can be sectioned, the supplementary section never holds them.
 
-The client renders it escaped, never as markup and never interpreted. A contact detail that a business's own system
-writes into those labels is therefore sent before the answer. The same viewer sees the same text in the orders page,
-the composed answer and the stored section. Excluding named customer fields does not prevent this. Options:
-- (a) confirm as stated;
-- (b) hold the timeline unit (the only one with external labels) until the terminal event: it stays bindable and
-  sectionable;
-- (c) a builder change replacing external labels by fixed status codes, owned by Desktop, which changes the planner's
-  offer.
+**Option C (canonical status codes) is not available from existing infrastructure.**
+- Website status keys are defined by each website. `STATUS_KEY` (`zana.ts:502`) checks only their characters.
+- Courier statuses have ids, but no trusted id-to-label mapping exists. The only constant is
+  `ELITE_POST_STATUS_PICK_UP = 14`.
+- A sanitized early timeline would differ from the final dataset, which breaks parity with the stored reply.
 
-No customer name, phone, address or city, conversation id, external order id, change value or courier note is in any
-unit (asserted by test).
+**Possible later step (not approved, not implemented).** A catalog-only items unit could be sent once
+`OrderItemSummary` records where each name came from. That type is shared, so the change needs coordination with
+Desktop.
+
+**Identifiers in what is sent:**
+- the business id, in provenance: the tenant check on the server (`readSurface`) and on the client
+  (`readStoredSurface`, one owner);
+- the order number, in the key and label: the unit's identity.
+
+The order UUID was carried only by the items table, which is no longer sent.
+
+**R2 (accepted limitation).** Records rows require `id: z.uuid()` (`protocol.ts:94`) because entity components link
+with it (`entityPath`). The table renderer ignores it. Removing it would make `id` optional, which is a protocol change
+and is not made for this.

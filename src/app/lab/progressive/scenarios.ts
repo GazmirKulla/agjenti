@@ -5,7 +5,7 @@
  * reader outputs themselves are synthetic, and every dataset is marked synthetic. No model, no database, no network.
  */
 import { collectDatasets } from "@/lib/business-assistant/reader-datasets";
-import { eligibility, liveUnit, unitsOf, withReadData, type ReadDataReader, type ReadUnit } from "@/lib/business-assistant/read-data";
+import { allowed, eligibility, liveUnit, unitsOf, withReadData, type ReadDataReader, type ReadUnit } from "@/lib/business-assistant/read-data";
 import { encodeEvent, type StreamEvent } from "@/lib/business-assistant/stream-protocol";
 import { storableBlocks } from "@/lib/business-assistant/blocks";
 import type { Dataset } from "@/lib/presentation/protocol";
@@ -34,7 +34,7 @@ const followUps = (kinds: string[], more = 0): Output => ({ status: "read", comp
     cite: { type: "follow_up", id: `fu-${i}`, label: kind === "conversation" ? "Propozim i pambyllur" : "Ndjekje", href: "/b/lab" } })) });
 
 type Read = { kind: ReadDataReader; out: Output };
-function build(key: string, title: string, reads: Read[], end: LabEnd, bind: string | null): LabScenario {
+function build(key: string, title: string, reads: Read[], end: LabEnd, bind: string): LabScenario {
   const offer: Record<string, Dataset> = {};
   const units: ReadUnit[] = [], skipped: string[] = [], events: StreamEvent[] = [{ type: "ready", protocol: 1 }, { type: "status", stage: "begun" }, { type: "status", stage: "model" }];
   for (const [i, read] of reads.entries()) {
@@ -45,7 +45,8 @@ function build(key: string, title: string, reads: Read[], end: LabEnd, bind: str
     for (const id of ids) offer[id] = { ...offer[id], provenance: { ...offer[id].provenance, synthetic: true } } as Dataset;
     const why = eligibility(read.kind, read.out);
     if (why) { skipped.push(`${read.kind}#${i + 1}:${why}`); continue; }
-    for (const unit of unitsOf(read.kind, ids, 0)) {
+    // As service.ts readDataCollected: a dataset of a shape its reader may not send never becomes a unit (§15.8).
+    for (const unit of unitsOf(read.kind, read.kind === "analytics" ? ids : ids.filter(id => allowed(read.kind, offer[id])), 0)) {
       const made = liveUnit(unit.ids, offer, LAB_BUSINESS, read.kind);
       if ("invalid" in made) throw new Error(`lab unit ${unit.ids} invalid: ${made.invalid}`);
       units.push(unit);
@@ -55,8 +56,11 @@ function build(key: string, title: string, reads: Read[], end: LabEnd, bind: str
   }
   let final: LabScenario["final"] = null;
   if (end === "done") {
-    const answer = bind ? [{ type: "surface", version: 2, root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["c"] },
-      { id: "c", type: "table", data: bind, fields: ["product", "quantity"] }], data: { [bind]: offer[bind] } }] : [];
+    // The answer shows the order's items (never sent before it, §15.8) and binds its total (a unit, so "bound").
+    const items = bind.replace(/_total$/, "_items");
+    const answer = [{ type: "surface", version: 2, root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["c", "t"] },
+      { id: "c", type: "table", data: items, fields: ["product", "quantity"] }, { id: "t", type: "metric", data: bind, delta: false }],
+      data: { [items]: offer[items], [bind]: offer[bind] } }];
     // The answer's blocks as finish hands them over: already stored-form (formatOwnerReply → storableBlocks).
     const made = withReadData({ message: "SINTETIKE · Porosia dhe punët për t’u ndjekur, si u lexuan.", blocks: storableBlocks(answer, LAB_BUSINESS) }, {
       units, datasets: offer, businessId: LAB_BUSINESS, modelStarted: 1, language: "sq" });
@@ -73,12 +77,12 @@ const reads = (): Read[] => [
   { kind: "follow_up", out: followUps(["unanswered_customer", "unanswered_customer", "stalled_order", "conversation"], 3) },
 ];
 
-/** stage2: every 2a shape, a partial order, a refused (pending) order, several units, the stored reply; error and
+/** stage2: every 2a shape (order totals, follow-ups; items and timeline only in the answer), a partial order, a refused (pending) order, several units, the stored reply; error and
  * interrupted: the same units, then a terminal error, or the stream ends with no terminal event. */
 export function labScenarios(): Record<string, LabScenario> {
   return {
-    stage2: build("stage2", "Stage 2a: porosi, ndjekje, e pjesshme, e refuzuar, përgjigjja e ruajtur", reads(), "done", "order123_items"),
-    error: build("error", "Stage 2a: gabim përfundimtar pas të dhënave", reads(), "error", null),
-    interrupted: build("interrupted", "Stage 2a: rrjedha ndërpritet pa fund", reads(), "interrupted", null),
+    stage2: build("stage2", "Stage 2a: porosi, ndjekje, e pjesshme, e refuzuar, përgjigjja e ruajtur", reads(), "done", "order123_total"),
+    error: build("error", "Stage 2a: gabim përfundimtar pas të dhënave", reads(), "error", "order123_total"),
+    interrupted: build("interrupted", "Stage 2a: rrjedha ndërpritet pa fund", reads(), "interrupted", "order123_total"),
   };
 }

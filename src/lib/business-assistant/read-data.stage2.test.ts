@@ -15,7 +15,7 @@ vi.mock("./attention-findings-service", () => ({ loadFindings: vi.fn() }));
 vi.mock("./learning-service", () => ({ loadLearning: vi.fn() }));
 vi.mock("./proactive-actions-service", () => ({ ownerAccess: vi.fn(async () => ({ userId: ME, businessId: BUSINESS, name: "Biz" })), actionsEnabled: vi.fn() }));
 
-import { eligibility, EVIDENCE_BUDGET_REASON, liveUnit, unitsOf, withReadData, type ReadUnit } from "./read-data";
+import { eligibility, EVIDENCE_BUDGET_REASON, liveUnit, READ_DATA_SHAPES, unitsOf, withReadData, type ReadUnit } from "./read-data";
 import { dataReaders } from "./stream-policy";
 import { MAX_EVIDENCE_TOKENS, newReaderTurn, runReader } from "./readers";
 import type { Dataset } from "@/lib/presentation/protocol";
@@ -94,8 +94,12 @@ describe("units and shapes", () => {
   });
   it("a live unit only in its reader's shapes and only for that reader's own datasets", () => {
     const d = datasets();
-    expect(liveUnit(["order7_timeline"], d, BUSINESS, "order_detail")).toMatchObject({ unit: "order7_timeline" });
+    expect(liveUnit(["order7_total"], d, BUSINESS, "order_detail")).toMatchObject({ unit: "order7_total" });
     expect(liveUnit(["follow_ups"], d, BUSINESS, "follow_up")).toMatchObject({ unit: "follow_ups" });
+    // §15.8 (owner decision R1): an order's items and timeline can carry text no platform mapping controls (the website's
+    // product names and statuses, the courier's labels); they are never sent before the answer.
+    expect(liveUnit(["order7_timeline"], d, BUSINESS, "order_detail")).toEqual({ invalid: "shape" });
+    expect(READ_DATA_SHAPES.order_detail).toEqual(["scalar"]);
     // A timeline is not an analytics or follow-up shape; a dataset of another reader is refused.
     expect(liveUnit(["order7_timeline"], d, BUSINESS, "analytics")).toEqual({ invalid: "shape" });
     expect(liveUnit(["order7_total"], d, BUSINESS, "follow_up")).toEqual({ invalid: "shape" });
@@ -103,13 +107,13 @@ describe("units and shapes", () => {
     // Another business's view of the same dataset is refused by the validator.
     expect(liveUnit(["order7_total"], d, "99999999-9999-4999-8999-999999999999", "order_detail")).toEqual({ invalid: "tenant_mismatch" });
   });
-  it("the section: an order dataset the answer binds is bound, its siblings are sectioned (never partial_unit)", () => {
+  it("the section: an order unit the answer binds is bound, the other units are sectioned (never partial_unit)", () => {
     const d = datasets();
-    const units: ReadUnit[] = [...unitsOf("order_detail", ["order7_total", "order7_timeline"], 0), ...unitsOf("follow_up", ["follow_ups"], 0)];
+    const units: ReadUnit[] = [...unitsOf("order_detail", ["order7_total"], 0), ...unitsOf("follow_up", ["follow_ups"], 0)];
     const answer = { type: "surface" as const, version: 2, root: "r", components: [{ id: "r", type: "stack", direction: "vertical", children: ["m"] },
       { id: "m", type: "metric", data: "order7_total", delta: false }], data: { order7_total: d.order7_total } };
     const made = withReadData({ message: "Totali është 4 500 ALL.", blocks: [answer as never] }, { units, datasets: d, businessId: BUSINESS, modelStarted: 1, language: "sq" });
-    expect(made.outcome.dispositions).toEqual({ order7_total: "bound", order7_timeline: "sectioned", follow_ups: "sectioned" });
+    expect(made.outcome.dispositions).toEqual({ order7_total: "bound", follow_ups: "sectioned" });
     expect(made.reply.message).toBe("Totali është 4 500 ALL.");
   });
 });

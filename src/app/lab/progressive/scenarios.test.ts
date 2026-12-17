@@ -9,9 +9,10 @@ const all = labScenarios();
 const events = (frames: string) => createStreamDecoder().push(new TextEncoder().encode(frames));
 
 describe("lab scenarios (synthetic, Stage 2a)", () => {
-  it("stage2: items, value and timeline of a complete order; a partial order; the pending order refused; follow-ups", () => {
+  it("stage2: order totals (complete and partial), the pending order refused, follow-ups; items only in the answer", () => {
     const s = all.stage2;
-    expect(s.units).toEqual(["order123_items", "order123_total", "order123_timeline", "order124_items", "order124_total", "follow_ups"]);
+    // §15.8: of an order only its total is sent before the answer.
+    expect(s.units).toEqual(["order123_total", "order124_total", "follow_ups"]);
     expect(s.skipped).toEqual(["order_detail#3:standing"]);
     const data = events(s.frames).filter(e => e.type === "data") as { unit: string; surface: unknown }[];
     for (const d of data) {
@@ -23,8 +24,9 @@ describe("lab scenarios (synthetic, Stage 2a)", () => {
         expect(set.provenance.partial).toBe(d.unit.startsWith("order124") || d.unit === "follow_ups");
       }
     }
-    expect(s.final!.dispositions).toEqual({ order123_items: "bound", order123_total: "sectioned", order123_timeline: "sectioned",
-      order124_items: "sectioned", order124_total: "sectioned", follow_ups: "sectioned" });
+    expect(s.final!.dispositions).toEqual({ order123_total: "bound", order124_total: "sectioned", follow_ups: "sectioned" });
+    // The answer itself still shows the items, as it would with Stage 2a off.
+    expect(JSON.stringify(s.final!.blocks)).toContain("SINTETIKE · Fustan liri");
     expect(JSON.stringify(s.final)).not.toContain("order125");
   });
   it("the real reader ends each scenario as the panel expects: done, error, interrupted", async () => {
