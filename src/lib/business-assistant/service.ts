@@ -284,6 +284,9 @@ type Planning = {
   recoveryValues?: string[];
   /** P0-3: the reply is only the readings already collected (recoverFromReadings); `failure` keeps why planning stopped. */
   recovered?: "partial_from_readings";
+  /** An answer whose line breaks came as visible backslash-n, kept while one repair is asked (escapedLineBreaks): used
+   * unchanged when the repair does not return a valid answer. `asked` stays set, so it is asked at most once. */
+  escapedAnswer?: { asked: true; original?: Proposal };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
   /** The per-business reader switches as read with the display row (null: unreadable), for the planner's reader catalog. */
@@ -534,6 +537,17 @@ function repairProposal(planning: Planning, diagnostic: string, rejected: unknow
     : "Return a corrected proposal that follows the action contract. Searches use action search with changes kind, query, filters, group_by, sort, offset; operation keys must come from ownerOperations. choices holds at most 4 short options of at most 160 characters each (or [])." };
 }
 
+const ESCAPED_LINE_BREAKS: ContractIssue = { code: "escaped_line_breaks", field: "message" };
+/**
+ * An answer written with its line breaks as the visible two characters backslash and n: no real line break, and that
+ * sequence at least twice (one alone may be a path or code). Detection only: the text is never decoded here, because the
+ * same characters are legitimate in a path, a code sample or an escaped value; the model is asked once to write it again
+ * (askModel), within the existing repair and attempt budget, and the original stands if that repair fails.
+ */
+export function escapedLineBreaks(message: string): boolean {
+  return !message.includes("\n") && message.split("\\n").length > 2;
+}
+
 /** A broken limit as the model reads it: the code, the field and, for a length or count, actual > limit. Never a value. */
 function contractDiagnostic(issues: ContractIssue[]) {
   return `invalid_proposal: ${issues.map(i => `${i.code} (${i.field}${i.actual !== undefined && i.limit !== undefined ? `: ${i.actual} > ${i.limit}` : ""})`).join("; ")}`;
@@ -549,6 +563,7 @@ function repairInstruction(issues: ContractIssue[]) {
   const lines = issues.map(i =>
     i.code === "message_too_long" ? `Rewrite message in at most ${i.limit} characters (it had ${i.actual}): keep every point the request asks for and its evidence, cut repetition and wording, not substance.`
     : i.code === "shown_message_too_long" ? `message as shown, with each quote marker replaced by the customer's quoted words, had ${i.actual} characters; at most ${i.limit} are allowed. Use fewer quote markers or a shorter message, keeping every point the request asks for.`
+    : i.code === "escaped_line_breaks" ? "message has its line breaks as the visible characters backslash and n: return the same answer, unchanged in content, with real line breaks; keep any backslash that belongs to a path, code or quoted value."
     : i.code === "id_not_uuid" ? "id is the UUID of a record from data, or null when the action targets no existing record; never a name or a made-up id."
     : i.code === "too_many_changes" ? `changes holds at most ${i.limit} entries (it had ${i.actual}).`
     : i.code === "too_many_choices" ? `choices holds at most ${i.limit} options (it had ${i.actual}), or [].`
@@ -641,8 +656,26 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
     const proposal = readProposal(rawProposal);
     if (proposal.action === "clarify") shownWithinLimit(planning, proposal.message);
     proposal.requestedText = text;
+    const original = planning.escapedAnswer?.original;
+    if (original) {
+      // The repair's answer replaces the original only as an answer (even if still escaped: never asked twice).
+      planning.escapedAnswer = { asked: true };
+      return proposal.action === "clarify" ? proposal : original;
+    }
+    if (proposal.action === "clarify" && !planning.escapedAnswer && escapedLineBreaks(proposal.message)
+      && planning.repairs.proposal < 2 && attempt < 4) {
+      planning.escapedAnswer = { asked: true, original: proposal };
+      repairProposal(planning, contractDiagnostic([ESCAPED_LINE_BREAKS]), rawProposal, new AssistantError("", undefined, [ESCAPED_LINE_BREAKS]));
+      return RETRY;
+    }
     return proposal;
   } catch (e) {
+    const original = planning.escapedAnswer?.original;
+    if (original && e instanceof AssistantError) {
+      // The repair of an escaped answer failed: the original answer stands, unchanged (never decoded on the server).
+      planning.escapedAnswer = { asked: true };
+      return original;
+    }
     if (rawProposal && typeof rawProposal === "object" && (rawProposal as { action?: unknown }).action === "workflow_draft" && e instanceof AssistantError) {
       repairWorkflow(planning, e.message, rawProposal);
       return RETRY;
@@ -1278,7 +1311,7 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
     durationMs: ms, reason: failure.reason, ref: `reads:${readers.reads.length}:calls:${usage.calls}:repairs:${planning.repairs.proposal + planning.repairs.workflow}` }]);
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered,
     ...(failure ? { failure: failure.reason, failureKind: failure.kind ?? null, issues: failure.issues ?? [] } : {}), ...(planning.recovered ? { recovered: planning.recovered } : {}), modelStarted: planning.modelStarted, modelCalls: usage.calls,
-    repairs: planning.repairs,
+    repairs: planning.repairs, ...(planning.escapedAnswer ? { escapedLineBreaks: "repair_asked" } : {}),
     tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning },
     // Per call (planner-calls.ts): which attempt, how long, which model, the schema and instructions fingerprints, the
     // cache settings sent and its own tokens (null: not reported). usage says whether the calls add up to tokens above.
