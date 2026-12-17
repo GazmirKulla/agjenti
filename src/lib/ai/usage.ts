@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { after } from "next/server";
 import { createServiceSupabase } from "@/lib/supabase/service";
-import { roleOf } from "@/lib/ai/model-roles";
+import { roleOf, type ModelRole } from "@/lib/ai/model-roles";
+import { currentExecution } from "@/lib/runtime/execution-context";
 import { effectiveModel, requestModel, rewriteRequestModel } from "./model-choice";
 
 /**
@@ -11,7 +12,14 @@ import { effectiveModel, requestModel, rewriteRequestModel } from "./model-choic
  */
 export type RequestGuard = (request: { body: string }) => Promise<(end: Usage | "rejected" | "no_response") => Promise<void>>;
 /** guard/pending: present only inside guardAiRequests. */
-type Scope = { businessId?: string; pending?: Promise<unknown>[]; guard?: RequestGuard };
+type Scope = { businessId?: string; pending?: Promise<unknown>[]; guard?: RequestGuard; label?: UsageLabel };
+
+/**
+ * What a request served (usage attribution): the agent and the capability code (workload), named by the server entry
+ * point that runs the work (tracking/ai-workload.ts), never inferred from the model role or the request. Absent: the
+ * request is counted as unknown.
+ */
+export type UsageLabel = { agent: "customer" | "assistant" | "system"; workload: string };
 const scope = new AsyncLocalStorage<Scope>();
 
 /** Attributes every OpenAI request made while `work` runs to `businessId`.
@@ -29,6 +37,15 @@ export async function guardAiRequests<T>(businessId: string, guard: RequestGuard
   const store: Scope = { businessId, pending: [], guard };
   try { return await scope.run(store, work); }
   finally { await Promise.allSettled(store.pending!); }
+}
+
+/** Labels the requests `work` makes (agent, workload); an inner label replaces an outer one for its own work only. */
+export function withAiUsageLabel<T>(label: UsageLabel, work: () => T): T {
+  return scope.run({ ...scope.getStore(), label }, work);
+}
+
+export function aiUsageLabel(): UsageLabel | undefined {
+  return scope.getStore()?.label;
 }
 
 /** Names the business once an entry point has authorized it, for the rest of the current scope. */
@@ -69,19 +86,32 @@ export function usageFrom(body: unknown): Usage {
   };
 }
 
-async function record(businessId: string, response: Response, path: string): Promise<Usage> {
+/** The attribution of one request, from the scope and the server's execution context only. */
+export type Attribution = { agent: UsageLabel["agent"] | "unknown"; role: ModelRole | "none"; workload: string; execution: "live" | "isolated" };
+
+/** Until when record_ai_usage_attributed is known to be missing (the migration not yet applied): totals only. */
+let attributedMissingUntil = 0;
+const MISSING_RECHECK_MS = 10 * 60_000;
+/** PostgREST: the function is not in its schema cache. */
+const missingFunction = (error: { code?: string; message?: string }) => error.code === "PGRST202" || /could not find the function/i.test(error.message ?? "");
+
+async function record(businessId: string, response: Response, path: string, attribution: Attribution): Promise<Usage> {
   let body: unknown = null;
   if (response.headers.get("content-type")?.includes("application/json"))
     body = await response.json().catch(() => null);
   else await response.body?.cancel().catch(() => undefined);
   const usage = usageFrom(body);
-  const { error } = await createServiceSupabase().rpc("record_ai_usage", {
-    p_business: businessId,
-    p_model: usage.model,
-    p_input: usage.input,
-    p_output: usage.output,
-    p_cached: usage.cached,
-  });
+  const totals = { p_business: businessId, p_model: usage.model, p_input: usage.input, p_output: usage.output, p_cached: usage.cached };
+  const db = createServiceSupabase();
+  // One statement adds to the totals and to the attributed row together; where it does not exist yet, the totals alone.
+  if (Date.now() >= attributedMissingUntil) {
+    const { error } = await db.rpc("record_ai_usage_attributed", { ...totals, p_agent: attribution.agent, p_role: attribution.role,
+      p_workload: attribution.workload, p_execution: attribution.execution });
+    if (!error) return usage;
+    if (!missingFunction(error)) { console.error("[ai.usage] not recorded", path, error.message); return usage; }
+    attributedMissingUntil = Date.now() + MISSING_RECHECK_MS;
+  }
+  const { error } = await db.rpc("record_ai_usage", totals);
   if (error) console.error("[ai.usage] not recorded", path, error.message);
   return usage;
 }
@@ -91,6 +121,8 @@ export function meteredFetch(inner: typeof fetch = fetch): typeof fetch {
   return async (input, init) => {
     // A placeholder model names the kind of work; the business's model group decides the model.
     const role = roleOf(requestModel(init));
+    const label = scope.getStore()?.label;
+    const attribution: Attribution = { agent: label?.agent ?? "unknown", role: role ?? "none", workload: label?.workload ?? "unknown", execution: currentExecution().kind };
     if (role) init = rewriteRequestModel(init, await effectiveModel(aiUsageBusiness(), role));
     const store = scope.getStore();
     // Refused here, the request is never sent; the guard sees the body as it will leave, with the chosen model.
@@ -109,7 +141,7 @@ export function meteredFetch(inner: typeof fetch = fetch): typeof fetch {
       report("no_response");
       return response;
     }
-    const pending = record(businessId, response.clone(), path).then(
+    const pending = record(businessId, response.clone(), path, attribution).then(
       (usage) => { if (ended) return ended(usage).catch(() => undefined); },
       (error) => {
         console.error("[ai.usage] not recorded", path, error instanceof Error ? error.message : error);

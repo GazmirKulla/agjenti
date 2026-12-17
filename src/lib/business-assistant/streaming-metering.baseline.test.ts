@@ -43,5 +43,5 @@ it("a request in one business is never affected by another business's aborted re
   await expect(customer).resolves.toBeInstanceOf(Response);
   await settle();
   expect(m.rpc).toHaveBeenCalledTimes(1);
-  expect(m.rpc).toHaveBeenCalledWith("record_ai_usage", expect.objectContaining({ p_business: "customer", p_input: 10, p_output: 2 }));
+  expect(m.rpc).toHaveBeenCalledWith("record_ai_usage_attributed", expect.objectContaining({ p_business: "customer", p_input: 10, p_output: 2 }));
 });

@@ -17,7 +17,7 @@ const WRITE_METHODS = new Set(["insert", "update", "upsert", "delete"]);
 /** Platform metering, not a business effect: OpenAI tokens are really spent in
  * Chat Lab and tests, so they are still counted. `record_ai_usage` only adds to
  * the business's daily usage counters (see the ai_usage migration). */
-const METERING_RPC = new Set(["record_ai_usage"]);
+const METERING_RPC = new Set(["record_ai_usage", "record_ai_usage_attributed"]);
 
 export function guardIsolatedClient<T extends object>(client: T): T {
   if (!isIsolatedExecution() && !isCollectionOnly()) return client;

@@ -1,4 +1,5 @@
 import { withAiUsage } from "@/lib/ai/usage";
+import { withAiWorkload } from "@/lib/tracking/ai-workload";
 import { recordCompleted, recordStepFailed } from "@/lib/tracking/system-events";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { extractInstagram, extractInstagramPublic, extractWebsite } from "@/lib/business-intelligence/ingestion";
@@ -232,7 +233,7 @@ export async function runDiscoveryQueue(businessId: string | null = null, budget
     const job = (claim.data as Job[] | null)?.[0];
     if (!job) break;
     try {
-      await withAiUsage(job.business_id, () => processDiscoveryStep(job));
+      await withAiUsage(job.business_id, () => withAiWorkload("system.discovery", () => processDiscoveryStep(job)));
       if (job.stage === "finish") {
         const { data: after } = await createServiceSupabase().from("business_discovery_jobs").select("status").eq("id", job.id).maybeSingle();
         if (after?.status === "completed") await recordCompleted("system.discovery", job.business_id, job.id);

@@ -12,6 +12,7 @@ import { AssistantError } from "@/lib/business-assistant/model";
 import { BriefingError } from "@/lib/business-assistant/briefing";
 import { answerAssistantRequest } from "@/lib/business-assistant/request";
 import { meteredRoute } from "@/lib/ai/usage";
+import { withAiWorkload } from "@/lib/tracking/ai-workload";
 import { turnTiming, type TurnTiming } from "@/lib/business-assistant/turn-timing";
 import { dataAdmitted, dataReaders, streamEligible, streamRollout } from "@/lib/business-assistant/stream-policy";
 import { dispositionCounts, readDataSession, type ReadDataSession } from "@/lib/business-assistant/read-data";
@@ -169,4 +170,4 @@ async function respond(request: Request, timing: TurnTiming, seen: Seen) {
     return errorResponse(error);
   }
 }
-export const POST = meteredRoute(handlePOST);
+export const POST = meteredRoute((...args: Parameters<typeof handlePOST>) => withAiWorkload("assistant.turn", () => handlePOST(...args)));

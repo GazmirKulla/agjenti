@@ -41,7 +41,8 @@ it("records one call for the business of the enclosing scope and returns the bod
   const response = await withAiUsage("b1", () => fetch("https://api.openai.com/v1/responses"));
   expect(await response.json()).toEqual(body);
   await settle();
-  expect(mocks.rpc).toHaveBeenCalledWith("record_ai_usage", { p_business: "b1", p_model: "gpt-5", p_input: 10, p_output: 2, p_cached: 0 });
+  expect(mocks.rpc).toHaveBeenCalledWith("record_ai_usage_attributed", { p_business: "b1", p_model: "gpt-5", p_input: 10, p_output: 2, p_cached: 0,
+    p_agent: "unknown", p_role: "none", p_workload: "unknown", p_execution: "live" });
 });
 
 it("attributes a route scope to the business named after authorization, across awaits", async () => {
@@ -54,7 +55,7 @@ it("attributes a route scope to the business named after authorization, across a
   });
   await handler();
   await settle();
-  expect(mocks.rpc).toHaveBeenCalledWith("record_ai_usage", expect.objectContaining({ p_business: "b2" }));
+  expect(mocks.rpc).toHaveBeenCalledWith("record_ai_usage_attributed", expect.objectContaining({ p_business: "b2" }));
 });
 
 it("keeps concurrent businesses apart", async () => {
