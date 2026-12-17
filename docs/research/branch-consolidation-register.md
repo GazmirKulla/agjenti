@@ -103,3 +103,46 @@ New regressions: **none**.
 The five-block package (`package/five-blocks-20261218` @ `aa56d577`) was checked separately:
 - tsc clean;
 - Sources-capped, Sources-omitted, five-block integration, blocks, readers and report tests: 52 pass.
+
+## 7. Final integration (18 Dec, owner GO including the five-block package)
+
+**Five-block migration `20261231220000`**
+- Applied in production at **23:22:29 UTC**. The owner explicitly accepted the risk, with the platform in testing.
+- **Preflight:**
+  - exactly one check, `assistant_messages_check1`, bounded blocks to 1–4;
+  - 379 of 1,903 rows had blocks, at most 4.
+  - Every check definition from before is kept in `docs/research/data/assistant-messages-constraints-before-20261231220000.json`.
+- **After:** `assistant_messages_blocks_check` (1–5) is validated against all existing rows; `assistant_messages_check1`
+  is gone. No other constraint changed.
+- **Rollback:** `supabase/operations/rollback_assistant_message_five_blocks.sql`.
+- **Migration tracking:** `supabase_migrations.schema_migrations` is not maintained in production (latest entry
+  `20261123120000`); migrations are applied by hand, as before.
+- **Backup:** Gazmir confirmed a Cloudflare backup on 18 Dec. The owner decided integration does not wait for
+  independent verification; its scope, recency and restore readiness were not verified here.
+
+**Five-block package in main:** `1bd945ee`, `71634db1`, `2f226cf3` (`range-diff`: identical to `package/five-blocks-20261218`
+@ `aa56d577`, which is pushed and kept). Report and constraint record: `54c8b526`.
+
+**Final gates on the combined branch @ `54c8b526`**
+
+| Gate | Result |
+|---|---|
+| vitest | **Pass**: 652 files, 5,298 tests |
+| tsc | **Pass** |
+| Changed-file lint | **Pass** |
+| `next build` | **Pass** |
+| Streaming runtime | **Pass**: 3 of 3 |
+| `aib:smoke` | 3 known `cust.*` replays (existing) |
+| `deps:check` | 2 known (existing) |
+
+New regressions: none. The browser fixtures were reused from the consolidation run (8 of 8, before the five-block
+commits, which change no UI component).
+
+**Deployment**
+1. `main` was fast-forwarded to `57f2ac9b` first. The consolidation head `84c9e3b4` is `[skip ci]`, which Coolify skips,
+   so this push was needed to trigger a deploy. Coolify webhook deploy of `57f2ac9b` (no five-block code) started at
+   23:20 UTC.
+2. Then `main` was fast-forwarded to this commit, whose message has no skip marker, so it deploys the five-block code
+   after the migration.
+
+The running commit and health checks are recorded in §8.
