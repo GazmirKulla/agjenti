@@ -1,7 +1,7 @@
 "use client";
 
 import { Calculator, OperationForm } from "./presentation-actions";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { COMPARE_CHOICES, LIMIT_CHOICES, PERIOD_CHOICES, type QueryChange } from "@/lib/business-assistant/interaction-change";
 import { latestOnly, useInteraction, useViewReport } from "./interaction-adapter";
 import { formattedCaption } from "@/lib/business-assistant/parse-reply";
@@ -365,7 +365,7 @@ function Node({ id, s, byId }: { id: string; s: Surface; byId: Map<string, Compo
     case "grid": return <div className="presentation-grid" data-columns={c.columns}>{kids()}</div>;
     case "section": return c.collapsed && c.heading
       // A section of secondary detail, closed under its heading and opened in place.
-      ? <details className="presentation-section presentation-collapsible"><summary><h3>{c.heading}</h3></summary><div className="presentation-stack" data-direction="vertical">{kids()}</div></details>
+      ? <Collapsible heading={c.heading} id={id} s={s} byId={byId}>{kids()}</Collapsible>
       : <section className="presentation-section">{c.heading && <h3>{c.heading}</h3>}<div className="presentation-stack" data-direction="vertical">{kids()}</div></section>;
     case "prose": return <Prose text={c.text} />;
     case "metric": return withQuery(c, s, (cc, ss) => <Metric c={cc} s={ss} />);
@@ -387,7 +387,38 @@ function Node({ id, s, byId }: { id: string; s: Surface; byId: Map<string, Compo
   }
 }
 
-export function PresentationSurface({ surface }: { surface: Surface }) {
+/**
+ * Dataset ids the owner already saw in this session's streamed turn for this reply (panel.tsx, from the waiting bubble's
+ * readings). Only a hint for this screen: a closed section holding one of them starts open, so data the owner just saw
+ * does not seem to vanish when the answer arrives. The stored reply, its text, history and reload are unchanged.
+ */
+const ShownWhileStreaming = createContext<ReadonlySet<string> | null>(null);
+
+/** Whether a section binds a dataset shown while streaming (by dataset id, the surface's own data keys). */
+function holdsShown(shown: ReadonlySet<string> | null, id: string, s: Surface, byId: Map<string, Component>) {
+  if (!shown?.size) return false;
+  const visit = (cid: string, depth: number): boolean => {
+    const c = byId.get(cid);
+    if (!c || depth > 8) return false;
+    if ("data" in c && typeof c.data === "string" && shown.has(c.data) && s.data[c.data]) return true;
+    return "children" in c && c.children.some(child => visit(child, depth + 1));
+  };
+  return visit(id, 0);
+}
+
+/** Opens by itself only on first render, when it holds data just shown; after that it is the owner's to open or close. */
+function Collapsible({ heading, id, s, byId, children }: { heading: string; id: string; s: Surface; byId: Map<string, Component>; children: ReactNode }) {
+  const shown = useContext(ShownWhileStreaming);
+  const [open, setOpen] = useState(() => holdsShown(shown, id, s, byId));
+  return <details className="presentation-section presentation-collapsible" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary><h3>{heading}</h3></summary><div className="presentation-stack" data-direction="vertical">{children}</div></details>;
+}
+
+export function PresentationSurface({ surface, shown }: { surface: Surface; shown?: ReadonlySet<string> }) {
+  return <ShownWhileStreaming.Provider value={shown ?? null}><SurfaceBody surface={surface} /></ShownWhileStreaming.Provider>;
+}
+
+function SurfaceBody({ surface }: { surface: Surface }) {
   const byId = useMemo(() => new Map(surface.components.map(c => [c.id, c])), [surface]);
   const sources = Object.values(surface.data).map(d => d.provenance);
   const synthetic = sources.some(p => p.synthetic);

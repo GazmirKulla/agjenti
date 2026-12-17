@@ -181,9 +181,13 @@ export function BusinessAssistant({
   /** Verified readings the server sent before the answer (amendment 2): shown only as data read so far, in the waiting
    * bubble, and cleared at every end of the request. What the answer keeps comes from the stored reply alone. */
   const [provisional, setProvisional] = useState<ProvisionalUnit[]>([]);
+  /** Dataset ids the waiting bubble showed in the request in flight, and, once it answers, for which reply (session only). */
+  const shownWhileStreaming = useRef<string[]>([]);
+  const [streamedShown, setStreamedShown] = useState<{ requestId: string; ids: ReadonlySet<string> } | null>(null);
   const addProvisional = (unit: string, raw: unknown) => {
     const read = readStoredSurface(raw);
     if (!read.ok) return;
+    shownWhileStreaming.current = [...shownWhileStreaming.current, ...Object.keys(read.surface.data)];
     setProvisional(current => current.some(p => p.unit === unit) || current.length >= 8 ? current : [...current, { unit, surface: read.surface }]);
   };
   const step = progressLabel(progress);
@@ -390,6 +394,7 @@ export function BusinessAssistant({
     setBusy("plan");
     setProgress(null);
     setProvisional([]);
+    shownWhileStreaming.current = [];
     const requestId = ++activeRequest.current;
     setSending(true);
     setError("");
@@ -440,6 +445,8 @@ export function BusinessAssistant({
       }, step => { if (requestId === activeRequest.current) setProgress(step); },
       (unit, surface) => { if (requestId === activeRequest.current) addProvisional(unit, surface); });
       if (generation !== requestGeneration.current) return;
+      setStreamedShown(shownWhileStreaming.current.length && sendAttempt.current
+        ? { requestId: sendAttempt.current.id, ids: new Set(shownWhileStreaming.current) } : null);
       // Only the newest reply's actions are live; a reply without any ends the previous one's.
       if (!data.briefing) setLiveActions(data.persistence && (data.calculations || data.form) && sendAttempt.current
         ? { requestId: sendAttempt.current.id, calculations: data.calculations, form: data.form } : null);
@@ -804,7 +811,8 @@ export function BusinessAssistant({
                 {message.role === "assistant"
                   ? <ActionProvider slug={slug} adapter={actionAdapter}
                       live={Boolean(liveActions && message.request_id === liveActions.requestId && message.role === "assistant" && message.kind !== "interrupted")}>
-                      <AssistantMessageBody content={message.content} blocks={message.blocks} slug={slug} /></ActionProvider>
+                      <AssistantMessageBody content={message.content} blocks={message.blocks} slug={slug}
+                        shown={streamedShown && message.request_id === streamedShown.requestId ? streamedShown.ids : undefined} /></ActionProvider>
                   : <p>{message.content}</p>}
                 {message.kind === "backend_outcome" && <small>Njoftim historik i backend-it · jo miratim për veprim të ri</small>}
                 {message.kind === "interrupted" && (message.outcome?.status === "read_failed"
