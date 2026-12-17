@@ -121,14 +121,28 @@ const READ_TITLE = "Vlerat e lexuara", READ_NOTE = "Të lexuara para se përgjig
  * P0-4 residual: the currency parts and the Sources as one metrics block, for a reply that would otherwise have more
  * blocks than are stored (MAX_BLOCKS) and lose its last one (the Sources) when the fold into the surface steps back.
  * Same items, labels, links and notes, in the same order (values first, then the numbered Sources the text's [n] refer
- * to); nothing is summed, dropped or relabelled. Null when the two do not fit one block whole (MAX_METRICS items, the
- * note length): the caller then keeps the blocks as they were.
+ * to); nothing is summed or relabelled. When both do not fit one block whole, every value stays and the Sources fill
+ * the room left, the ones left out named by number in the note. Null only when not one Source would fit (8 values) or
+ * the values' own note leaves no room: the caller then keeps the blocks as they were.
  */
 export function partsWithSources(parts: MetricsBlock, sources: MetricsBlock): MetricsBlock | null {
   const items = [...parts.items, ...sources.items];
   const note = [parts.note, sources.note].filter(Boolean).join(" ");
-  if (items.length > MAX_METRICS || note.length > 400) return null;
-  return { type: "metrics", version: 1, title: `${parts.title} · ${sources.title}`.slice(0, 200), items, ...(note ? { note } : {}) };
+  const title = `${parts.title} · ${sources.title}`.slice(0, 200);
+  if (items.length <= MAX_METRICS && note.length <= 400) return { type: "metrics", version: 1, title, items, ...(note ? { note } : {}) };
+  // Both cannot fit one block whole: every value stays, the Sources fill the room left, and the ones left out are named
+  // by their numbers (the reply text cites them by the same numbers), never dropped silently. The Sources stay before
+  // any other cut: a reply never loses all its evidence because it has too many blocks (assistant_messages holds 4).
+  const room = MAX_METRICS - parts.items.length;
+  if (room < 1) return null;
+  const shown = sources.items.slice(0, room), left = sources.items.length - shown.length;
+  const omitted = left === 0 ? "" : left === 1 ? `Burimi ${room + 1} nuk shfaqet këtu: nuk ka vend.`
+    : `Burimet ${room + 1}–${sources.items.length} nuk shfaqen këtu: nuk ka vend.`;
+  const capped = [note, omitted].filter(Boolean).join(" ");
+  const fallback = [parts.note, omitted].filter(Boolean).join(" ");
+  const finalNote = capped.length <= 400 ? capped : fallback.length <= 400 ? fallback : null;
+  if (finalNote === null) return null;
+  return { type: "metrics", version: 1, title, items: [...parts.items, ...shown], ...(finalNote ? { note: finalNote } : {}) };
 }
 
 /**
