@@ -17,6 +17,7 @@ import { loadSelectedContext, openTicket, type Access, type PlanResult } from ".
 import { parseUIContext, type AssistantUIContext } from "./context";
 import { PersistenceError } from "./persistence-error";
 import { timed } from "./turn-timing";
+import { after } from "next/server";
 import { OperationError } from "@/lib/actions/operations/error";
 import { AssistantError } from "./model";
 
@@ -189,23 +190,23 @@ export async function persistedTurn(
       configuration: data.configuration, visualDraft: data.workflow?.proposed ? { graph: data.workflow.proposed, revision: data.workflow.workspace.revision } : undefined },
       input.content, data.recoveryContext ?? context, target);
     const blocks = data.saved || data.onboarding?.question ? [] : storableBlocks(data.blocks, access.businessId);
-    const title = view.conversation.title_generated === false
-      ? await timed(access, "title", () => semanticConversationTitle(access.businessId, [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }])) : null;
+    const titleMessages = [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }];
+    // Normally the title follows the reply (titleAfterReply). Where the database has no 'title' operation yet (the code
+    // deployed before its migration), the title goes with 'finish' as before, so no title is paid for and then lost.
+    const inFinish = view.conversation.title_generated === false && !titleOperationAvailable()
+      ? await timed(access, "title", () => semanticConversationTitle(access.businessId, titleMessages)) : null;
     const write = writeConversation(access, id, "finish", null, requestId, {
-      ...(title ? { title } : {}),
+      ...(inFinish ? { title: inFinish } : {}),
       content: (data.message || "Kontrollo propozimin.").slice(0, 12000),
       ...(blocks.length ? { blocks } : {}),
       ...(!informational ? { snapshot, preferences: retained ? view.plan?.preferences ?? {} : {} } : {}),
       ...(data.onboarding?.question ? { question: data.onboarding.question } : {}),
       ...(data.saved ? { outcome: data.outcome } : {}),
     });
-    const trackedWrite = write.catch(async error => {
-      if (title) await recordSystem("assistant.conversation_title", "failed", { businessId: access.businessId, reason: "storage:failed", ref: id });
-      throw error;
-    });
+    if (view.conversation.title_generated === false && !inFinish && titleOperationAvailable()) titleAfterReply(access, id, requestId, titleMessages, write);
     const { finished, persistence } = await timed(access, "persist", async () => {
-      const finished = blocks.length ? await trackBlockStorage(access.businessId, requestId, trackedWrite, Boolean(data.reportChart) || blocks.some(b => b.type === "chart")) : await trackedWrite;
-      if (title) await recordSystem("assistant.conversation_title", finished.title === title ? "stored" : "deferred", { businessId: access.businessId, ref: id, ...(finished.title !== title ? { reason: "storage:existing_title_preserved" } : {}) });
+      const finished = blocks.length ? await trackBlockStorage(access.businessId, requestId, write, Boolean(data.reportChart) || blocks.some(b => b.type === "chart")) : await write;
+      if (inFinish) await recordSystem("assistant.conversation_title", finished.title === inFinish ? "stored" : "deferred", { businessId: access.businessId, ref: id, ...(finished.title !== inFinish ? { reason: "storage:existing_title_preserved" } : {}) });
       return { finished, persistence: await readConversation(access, id) };
     });
     if (persistence.conversation.revision !== finished.revision)
@@ -243,4 +244,48 @@ export async function persistedTurn(
     await recordSystem("assistant.turn", point, { businessId: access.businessId, reason, ref: requestId });
     throw error;
   }
+}
+
+/** Conversations whose title is being generated in this process: one generation at a time per conversation. */
+const titling = new Map<string, Promise<void>>();
+/** Until when the database is known to lack the 'title' operation (migration not yet applied): titles go with finish. */
+let titleOperationMissingUntil = 0;
+const TITLE_RECHECK_MS = 10 * 60_000;
+export const titleOperationAvailable = () => Date.now() >= titleOperationMissingUntil;
+
+/**
+ * A new conversation's title, off the request's critical path. Paid generations are avoided, not only duplicate writes:
+ * - it waits for the reply to be stored: no reply, no title and no model call (the next turn tries again, the existing
+ *   deferred recovery: title_generated stays false);
+ * - just before the model call it reads whether a title was set meanwhile (another turn, a rename): then no call;
+ * - one generation per conversation at a time in this process (a quick second turn does not start another).
+ * The write is the `title` operation (no revision bump, never over a rename or an earlier title; the row update reaches
+ * the panel's list through the realtime invalidation). It runs whether or not the request is still connected;
+ * after(promise) keeps it alive where the platform would stop work once the response is sent, and is not relied on.
+ */
+export function titleAfterReply(access: Access, id: string, requestId: string, messages: { role: string; content: string }[], reply: Promise<unknown>): Promise<void> | null {
+  if (titling.has(id)) return null;
+  const task = (async () => {
+    try { await reply; } catch { return; }
+    const db = createServiceSupabase();
+    const current = await db.from("assistant_conversations").select("title_generated").eq("id", id).eq("business_id", access.businessId).maybeSingle();
+    // Unknown (a failed read) or already titled: no paid call; a failed read leaves it to the next turn.
+    if (current.error || !current.data || current.data.title_generated !== false) return;
+    const title = await semanticConversationTitle(access.businessId, messages).catch(() => null);
+    if (!title) return;
+    const { data, error } = await db.rpc("write_assistant_conversation", { p_business: access.businessId, p_user: access.userId, p_id: id,
+      p_operation: "title", p_revision: null, p_request: requestId, p_payload: { title } });
+    if (error) {
+      // The operation does not exist yet: later turns put the title in finish instead (checked again in a while).
+      if (raisedCode(error) === "migo_invalid") titleOperationMissingUntil = Date.now() + TITLE_RECHECK_MS;
+      await recordSystem("assistant.conversation_title", "failed", { businessId: access.businessId, reason: raisedCode(error) === "migo_invalid" ? "storage:no_title_operation" : "storage:failed", ref: id });
+      return;
+    }
+    const stored = data as { title?: string };
+    await recordSystem("assistant.conversation_title", stored.title === title ? "stored" : "deferred", { businessId: access.businessId, ref: id,
+      ...(stored.title !== title ? { reason: "storage:existing_title_preserved" } : {}) });
+  })().catch(() => undefined).finally(() => titling.delete(id));
+  titling.set(id, task);
+  try { after(task); } catch { /* Outside a request, or registered too late: the promise completes on its own. */ }
+  return task;
 }

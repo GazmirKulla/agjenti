@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
-const m=vi.hoisted(()=>({revision:1,titleGenerated:undefined as boolean | undefined,failFinish:false,rejectOutcome:false,title:vi.fn(),write:vi.fn(),events:vi.fn()}));
+const m=vi.hoisted(()=>({titleOpMissing:false,revision:1,titleGenerated:undefined as boolean | undefined,failFinish:false,rejectOutcome:false,title:vi.fn(),write:vi.fn(),events:vi.fn()}));
 vi.mock("@/lib/conversations/semantic-title",()=>({semanticConversationTitle:m.title}));
 vi.mock("@/lib/business-assistant/service",()=>({openTicket:vi.fn(),loadSelectedContext:vi.fn()}));
 vi.mock("@/lib/tracking/events",()=>({recordCapabilityEvents:m.events}));
-vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({rpc:async(_name:string,args:{p_operation:string;p_payload:{title?:string}})=>{
- m.write(args);if(args.p_operation==="finish"&&m.failFinish)throw new TypeError("network dropped");if(args.p_operation==="fail"&&m.rejectOutcome&&(args.p_payload as {outcome?: unknown}).outcome)return {data:null,error:{code:"23514",message:"assistant_messages_check"}};if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
+vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({from:()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{title_generated:m.titleGenerated??true},error:null})};return q;},rpc:async(_name:string,args:{p_operation:string;p_payload:{title?:string}})=>{
+ m.write(args);if(args.p_operation==="title"&&m.titleOpMissing)return {data:null,error:{message:"migo_invalid"}};if(args.p_operation==="finish"&&m.failFinish)throw new TypeError("network dropped");if(args.p_operation==="fail"&&m.rejectOutcome&&(args.p_payload as {outcome?: unknown}).outcome)return {data:null,error:{code:"23514",message:"assistant_messages_check"}};if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
 }})}));
 vi.mock("@/lib/supabase/server",()=>({createServerSupabase:async()=>({from:(table:string)=>{
  const result=()=>({error:null,data:table==="assistant_conversations"?{revision:m.revision,plan_revision:4,title_generated:m.titleGenerated}:table==="assistant_messages"?[]:{revision:4,snapshot:{version:1,request:"Change product",preview:{title:"Pending review",fields:[]}},preferences:{}}});
@@ -22,17 +22,39 @@ it("stores chart blocks and records their outcome only after saving, without cha
  expect(m.write.mock.invocationCallOrder.at(-1)).toBeLessThan(m.events.mock.invocationCallOrder[0]);
 });
 
-it("commits the semantic title with the reply and records it after storage", async () => {
- m.write.mockClear();m.events.mockClear();m.revision=1;m.titleGenerated=false;m.title.mockResolvedValue("Transporti jashtë qytetit");
- await persistedTurn({businessId:"b",userId:"u",modules:["knowledge"],catalogSource:"internal"},
+it("stores the reply without waiting for the title, then the title with its own operation (no revision bump)", async () => {
+ m.write.mockClear();m.events.mockClear();m.revision=1;m.titleGenerated=false;
+ let release!:(title:string)=>void;
+ m.title.mockReturnValue(new Promise<string>(resolve=>{release=resolve;}));
+ const reply=await persistedTurn({businessId:"b",userId:"u",modules:["knowledge"],catalogSource:"internal"},
  {conversationId:"00000000-0000-4000-8000-000000000001",requestId:"00000000-0000-4000-8000-000000000002",revision:1},
  {mode:"plan",content:"Po për dërgesat jashtë?"},async()=>({message:"Të sqarojmë tarifat e transportit."}));
+ // Critical path: the turn returned while the title is still being generated, and the reply was stored without it.
+ expect(reply).toMatchObject({message:"Të sqarojmë tarifat e transportit."});
  const finish=m.write.mock.calls.find(([args])=>args.p_operation==="finish")![0];
- expect(finish.p_payload.title).toBe("Transporti jashtë qytetit");
+ expect(finish.p_payload).not.toHaveProperty("title");
+ expect(m.write.mock.calls.some(([args])=>args.p_operation==="title")).toBe(false);
  expect(m.title).toHaveBeenCalledWith("b",expect.arrayContaining([{role:"user",content:"Po për dërgesat jashtë?"},{role:"assistant",content:"Të sqarojmë tarifat e transportit."}]));
- expect(m.events).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({capability:"assistant.conversation_title",point:"stored"})]));
- expect(m.write.mock.invocationCallOrder.at(-1)).toBeLessThan(m.events.mock.invocationCallOrder.at(-1)!);
+ release("Transporti jashtë qytetit");
+ await vi.waitFor(()=>expect(m.events).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({capability:"assistant.conversation_title",point:"stored"})])));
+ const title=m.write.mock.calls.find(([args])=>args.p_operation==="title")![0];
+ expect(title).toMatchObject({p_operation:"title",p_revision:null,p_request:"00000000-0000-4000-8000-000000000002",p_payload:{title:"Transporti jashtë qytetit"}});
+ expect(m.write.mock.calls.findIndex(([args])=>args.p_operation==="finish")).toBeLessThan(m.write.mock.calls.findIndex(([args])=>args.p_operation==="title"));
  m.titleGenerated=undefined;
+});
+
+it("before the title migration: the first title is lost and recorded, then titles go with finish again (no title paid for and lost on every turn)", async () => {
+ m.write.mockClear();m.events.mockClear();m.revision=1;m.titleGenerated=false;m.titleOpMissing=true;m.title.mockResolvedValue("Dërgesat");
+ const turn=(request:string)=>persistedTurn({businessId:"b",userId:"u",modules:["knowledge"],catalogSource:"internal"},
+  {conversationId:"00000000-0000-4000-8000-000000000009",requestId:request,revision:1},{mode:"plan",content:"Pyetje"},async()=>({message:"Përgjigje."}));
+ await turn("00000000-0000-4000-8000-000000000010");
+ await vi.waitFor(()=>expect(m.events).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({capability:"assistant.conversation_title",point:"failed",reason:"storage:no_title_operation"})])));
+ m.write.mockClear();m.revision=1;
+ await turn("00000000-0000-4000-8000-000000000011");
+ const finish=m.write.mock.calls.find(([args])=>args.p_operation==="finish")![0];
+ expect(finish.p_payload.title).toBe("Dërgesat");
+ expect(m.write.mock.calls.some(([args])=>args.p_operation==="title")).toBe(false);
+ m.titleOpMissing=false;m.titleGenerated=undefined;
 });
 
 it("stores the Assistant's clarifying question as its reply, not as an interrupted request", async () => {
