@@ -277,7 +277,7 @@ type Planning = {
   failure?: { reason: string; issues?: ContractIssue[]; kind?: string; restriction?: true };
   /** A proposal of this turn could prepare, save or execute (handleProposal): no partial answer is made after it. */
   effectPossible?: true;
-  /** Dataset ids of readings the evidence budget cut (readers.ts fit): their datasets may hold more than reached the model. */
+  /** Dataset ids of readings the evidence budget cut (readers.ts fit): kept from partial answers (their datasets rest on the fitted facts only). */
   cutReads: string[];
   /** P0-3: the reply is only the readings already collected (recoverFromReadings); `failure` keeps why planning stopped. */
   recovered?: "partial_from_readings";
@@ -1035,7 +1035,8 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
     repairProposal(planning, `unsupported_search: ${error.message}`, proposal);
     return RETRY;
   }
-  // A reading the evidence budget cut keeps datasets built from the whole result (S1): never shown by a partial answer.
+  // A reading the evidence budget cut: its datasets rest only on the fitted facts (readers.ts runReader), and a partial
+  // answer still never shows them, as it cannot say what the cut left out.
   if (checked?.ok && "reason" in searched && typeof searched.reason === "string" && searched.reason.startsWith("evidence_budget:"))
     planning.cutReads.push(...Object.keys(planning.readers.datasets).filter(id => !collectedBefore.has(id)));
   readDataCollected(planning, checked?.ok ? String(search.kind) : null, searched as ReadResult, collectedBefore);

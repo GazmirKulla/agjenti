@@ -334,3 +334,43 @@ describe("dataset identity in Stage 2a (S2; E-FRESH sends only what a read added
     expect(on.data!.skipped).toEqual({});
   });
 });
+
+describe("evidence fitting on the real service path (S1; review gap: an evidence-budget skip through the service)", () => {
+  /** Enough follow-ups that, after the order read, the follow-up read cannot fit all its facts into the evidence budget. */
+  const many = () => m.loadAttention.mockResolvedValue({ more: {}, unavailable: [], items: Array.from({ length: 120 }, (_, i) => ({
+    id: `fu-${i}`, kind: i % 2 ? "unanswered_customer" : "stale_order", title: `Punë ${i}`, detail: `Përshkrim i gjatë i punës ${i}. `.repeat(8),
+    severity: "normal", evidence: { since: "2026-12-15T09:00:00Z" }, href: `/b/biz/inbox/${i}` })) });
+  const offered = (input: Input) => input.presentation?.datasets.find(d => d.id === "follow_ups") as { partial?: boolean; id: string } | undefined;
+  type Read = { kind: string; reason?: string; facts?: { cite?: string }[] };
+  const followUpRead = (input: Record<string, unknown>) => { const data = input.data as { searchResult?: Read; earlierSearchResults?: Read[] } | undefined;
+    return [data?.searchResult, ...(data?.earlierSearchResults ?? [])].find(r => r?.kind === "follow_up"); };
+
+  it("a cut follow-up read: its dataset holds only the fitted follow-ups (marked partial), no unit is sent, and the planner input is the same on and off", async () => {
+    many();
+    const script = () => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items"));
+    const off = await turn(script, "off"), on = await turn(script, STAGE2A);
+    expect(off.error ?? on.error).toBeUndefined();
+    expect(on.inputs).toEqual(off.inputs);
+    const last = on.inputs.at(-1) as Input & Record<string, unknown>;
+    const read = followUpRead(last);
+    expect(read?.reason).toMatch(/^evidence_budget:\d+_facts_left_out$/);
+    // What the planner may bind rests only on what it read: the offer is marked partial.
+    expect(offered(last)?.partial).toBe(true);
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total"]);
+    expect(on.data!.skipped).toEqual({ fit: 1 });
+  });
+});
+
+describe("an order with more than ten recorded changes (review gap)", () => {
+  it("is read incomplete: its total is sent marked partial, never as the whole order; nothing private travels", async () => {
+    const change = (i: number) => ({ business_id: BUSINESS, order_id: ORDER, source: i % 2 ? "agent" : "owner", status: "applied",
+      changes: { address: "Rruga e re 5" }, created_at: `2026-12-11T${String(8 + (i % 10)).padStart(2, "0")}:0${i % 10}:00Z` });
+    m.tables.order_changes = Array.from({ length: 11 }, (_, i) => change(i));
+    const on = await turn(() => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items")), STAGE2A);
+    expect(on.error).toBeUndefined();
+    const order = on.units.filter(u => u.unit.startsWith("order123"));
+    expect(order.map(u => u.unit)).toEqual(["order123_total"]);
+    for (const u of order) expect(Object.values(u.surface.data).every(d => d.provenance.partial)).toBe(true);
+    for (const value of PRIVATE) expect(JSON.stringify(order)).not.toContain(value);
+  });
+});

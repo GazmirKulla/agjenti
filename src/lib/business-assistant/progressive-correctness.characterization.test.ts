@@ -40,8 +40,8 @@ const findings = (...list: ReturnType<typeof finding>[]) => m.loadFindings.mockR
 m.ownerAccess.mockResolvedValue({ userId: ME, businessId: BUSINESS, name: "Zana" });
 m.events.mockResolvedValue(undefined);
 
-describe("S1 · a dataset is built for evidence the fitting budget kept from the model (readers.ts runReader → collectDatasets)", () => {
-  it("finding 2's fact is left out, its dataset enters the offer, and its label (with the statement) is described to the planner", async () => {
+describe("S1 (fixed) · no dataset is built for evidence the fitting budget kept from the model (readers.ts runReader → collectDatasets)", () => {
+  it("finding 2's fact is left out, so neither its dataset nor its label (with the statement) reaches the offer", async () => {
     const long = "Një deklaratë e gjatë ".repeat(14).trim();
     // 460 tokens left: the run fact, finding 1 and both quotes fit; finding 2's fact (a long statement) does not.
     const turn = { ...newReaderTurn(), tokens: MAX_EVIDENCE_TOKENS - 460 };
@@ -49,9 +49,11 @@ describe("S1 · a dataset is built for evidence the fitting budget kept from the
     const result = await runReader(access(), "discovery", {}, turn) as { reason?: string; facts?: { text?: string }[] };
     expect(result.reason).toBe("evidence_budget:1_facts_left_out");
     expect((result.facts ?? []).some(f => f.text?.startsWith("Një deklaratë"))).toBe(false);
-    expect(Object.keys(turn.datasets)).toEqual(["finding1_support", "finding2_support"]);
-    expect(describeOffer(turn.datasets).map(d => d.id)).toContain("finding2_support");
-    expect(turn.datasets.finding2_support.label).toContain("Një deklaratë");
+    expect(Object.keys(turn.datasets)).toEqual(["finding1_support"]);
+    expect(describeOffer(turn.datasets).map(d => d.id)).not.toContain("finding2_support");
+    expect(JSON.stringify(describeOffer(turn.datasets))).not.toContain("Një deklaratë");
+    // The kept finding's dataset says the reading was cut (partial), so it is never read as the whole result.
+    expect(turn.datasets.finding1_support.provenance.partial).toBe(true);
   });
 });
 
