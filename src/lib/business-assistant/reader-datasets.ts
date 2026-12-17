@@ -118,15 +118,30 @@ function discoveryDatasets(out: Output, businessId: string, timezone?: string): 
     const supports = num(s.customers);
     if (supports === null) return;
     const exact = s.exact === true, of = num(s.ofCustomers), against = num(s.contradictingQuotes) ?? 0;
-    const note = [of ? `Klientë që shkruan në atë lexim: ${of}.` : null, against ? `Citime kundër: ${against}.` : null,
-      exact ? null : "Disa citime nuk kanë klient të identifikuar, ndaj mund të jenë më shumë.",
-      f.standing === "stale" ? "Nuk u pa në leximin e fundit." : null].filter(Boolean).join(" ");
+    const window = of ? `Klientë që shkruan në atë lexim: ${of}.` : null, contra = against ? `Citime kundër: ${against}.` : null,
+      bound = exact ? null : "Disa citime nuk kanë klient të identifikuar, ndaj mund të jenë më shumë.",
+      stale = f.standing === "stale" ? "Nuk u pa në leximin e fundit." : null;
+    const whole = [window, contra, bound, stale].filter(Boolean).join(" ");
+    // S7: when all of it does not fit the protocol's 160, by importance (whether it still stands, whether the count is a
+    // lower bound, what contradicts it, then the window's customers), whole sentences only: one left out, never cut.
+    const note = whole.length <= 160 ? whole : wholeSentences([stale, bound, contra, window], 160);
     // Who supports a finding is the discovery run's reading of the conversations: AI interpretation, never a verified record.
     data[`finding${i + 1}_support`] = { shape: "scalar", provenance: { ...provenance("discovery", businessId, !out.complete || !exact, timezone), evidence: "ai_interpretation" },
       label: findingLabel(f, exact ? " · klientë që e mbështesin" : " · klientë që e mbështesin, të paktën"), unit: "count", value: supports,
-      ...(note ? { note: note.slice(0, 160) } : {}) };
+      ...(note ? { note } : {}) };
   });
   return data;
+}
+
+/** The sentences, in the order given, that fit whole within max characters (joined by a space); the rest are left out. */
+function wholeSentences(sentences: (string | null)[], max: number) {
+  let note = "";
+  for (const sentence of sentences) {
+    if (!sentence) continue;
+    const next = note ? `${note} ${sentence}` : sentence;
+    if (next.length <= max) note = next;
+  }
+  return note;
 }
 
 /** A stable key part from a record id: its first 8 hex digits. */

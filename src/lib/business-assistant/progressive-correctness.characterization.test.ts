@@ -99,7 +99,7 @@ describe("S3 (renderer fixed) · a scalar or series drawn by its default compone
   });
 });
 
-describe("S7 · the discovery note is cut at 160 characters, and the stale notice is its last sentence (reader-datasets.ts discoveryDatasets)", () => {
+describe("S7 (fixed) · a discovery note that does not fit keeps whole sentences by importance, the stale notice first (reader-datasets.ts discoveryDatasets)", () => {
   const noteOf = (s: ReturnType<typeof support>) => {
     const offer: Record<string, Dataset> = {};
     collectDatasets("discovery", { status: "read", complete: true, facts: [{ class: "recurring_observation", standing: "stale", at: null, text: "Gjetje",
@@ -107,12 +107,15 @@ describe("S7 · the discovery note is cut at 160 characters, and the stale notic
     BUSINESS, offer);
     return (offer.finding1_support as Extract<Dataset, { shape: "scalar" }>).note ?? "";
   };
-  it("with small counts the whole stale notice is kept", () => {
-    expect(noteOf(support(4, false, 146, 12))).toMatch(/Nuk u pa në leximin e fundit\.$/);
+  it("with small counts every sentence is kept, in today's order (a note that fits is unchanged)", () => {
+    expect(noteOf(support(4, false, 146, 12))).toBe("Klientë që shkruan në atë lexim: 146. Citime kundër: 12. Disa citime nuk kanë klient të identifikuar, ndaj mund të jenë më shumë. Nuk u pa në leximin e fundit.");
   });
-  it("with large counts the stale notice is cut mid-word", () => {
+  it("with large counts the stale notice and the lower bound stay whole; the least important sentence is left out, never cut", () => {
     const note = noteOf(support(400, false, 1460, 120));
-    expect(note).toHaveLength(160);
-    expect(note).not.toMatch(/Nuk u pa në leximin e fundit\.$/);
+    expect(note.length).toBeLessThanOrEqual(160);
+    expect(note.startsWith("Nuk u pa në leximin e fundit. Disa citime nuk kanë klient të identifikuar")).toBe(true);
+    expect(note).toContain("Citime kundër: 120.");
+    expect(note).toMatch(/\.$/);
+    expect(note).not.toContain("1460");
   });
 });
