@@ -193,8 +193,8 @@ export async function persistedTurn(
     const titleMessages = [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }];
     // Normally the title follows the reply (titleAfterReply). Where the database has no 'title' operation yet (the code
     // deployed before its migration), the title goes with 'finish' as before, so no title is paid for and then lost.
-    const inFinish = view.conversation.title_generated === false && !titleOperationAvailable()
-      ? await timed(access, "title", () => semanticConversationTitle(access.businessId, titleMessages)) : null;
+    const inFinish = view.conversation.title_generated === false && !titleOperationAvailable() && !(await titleAttemptsExhausted(access, id))
+      ? await timed(access, "title", () => semanticConversationTitle(access.businessId, titleMessages, id)) : null;
     const write = writeConversation(access, id, "finish", null, requestId, {
       ...(inFinish ? { title: inFinish } : {}),
       content: (data.message || "Kontrollo propozimin.").slice(0, 12000),
@@ -249,6 +249,24 @@ export async function persistedTurn(
 /** Conversations whose title is being generated in this process: one generation at a time per conversation. */
 const titling = new Map<string, Promise<void>>();
 /** Until when the database is known to lack the 'title' operation (migration not yet applied): titles go with finish. */
+/** Paid title generations that failed for one conversation before later turns stop trying. */
+export const TITLE_FAILED_ATTEMPTS = 2;
+
+/**
+ * Whether this conversation's title already failed TITLE_FAILED_ATTEMPTS times: counted from the outcome events the
+ * generator records with the conversation as `ref` (no new storage). Then no paid call: the title stays the default and
+ * the owner can rename it; a neutral event says why. A failed read is not a count: the turn tries as before.
+ * Events recorded before `ref` was added do not count, so a conversation stuck before then gets its two attempts.
+ */
+export async function titleAttemptsExhausted(access: Pick<Access, "businessId">, id: string): Promise<boolean> {
+  const { data, error } = await createServiceSupabase().from("capability_events").select("id")
+    .eq("capability", "assistant.conversation_title").eq("point", "failed").eq("ref", id).eq("business_id", access.businessId)
+    .limit(TITLE_FAILED_ATTEMPTS);
+  if (error || (data?.length ?? 0) < TITLE_FAILED_ATTEMPTS) return false;
+  await recordSystem("assistant.conversation_title", "deferred", { businessId: access.businessId, ref: id, reason: "generation:attempts_exhausted" });
+  return true;
+}
+
 let titleOperationMissingUntil = 0;
 const TITLE_RECHECK_MS = 10 * 60_000;
 export const titleOperationAvailable = () => Date.now() >= titleOperationMissingUntil;
@@ -271,7 +289,8 @@ export function titleAfterReply(access: Access, id: string, requestId: string, m
     const current = await db.from("assistant_conversations").select("title_generated").eq("id", id).eq("business_id", access.businessId).maybeSingle();
     // Unknown (a failed read) or already titled: no paid call; a failed read leaves it to the next turn.
     if (current.error || !current.data || current.data.title_generated !== false) return;
-    const title = await semanticConversationTitle(access.businessId, messages).catch(() => null);
+    if (await titleAttemptsExhausted(access, id)) return;
+    const title = await semanticConversationTitle(access.businessId, messages, id).catch(() => null);
     if (!title) return;
     const { data, error } = await db.rpc("write_assistant_conversation", { p_business: access.businessId, p_user: access.userId, p_id: id,
       p_operation: "title", p_revision: null, p_request: requestId, p_payload: { title } });
