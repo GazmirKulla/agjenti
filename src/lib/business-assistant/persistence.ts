@@ -1,9 +1,8 @@
 import { semanticConversationTitle } from "@/lib/conversations/semantic-title";
 import { outcomeOf } from "@/lib/actions/operations/outcome";
 import { recordSystem } from "@/lib/tracking/system-events";
-import { failureCode, logUnexpected } from "@/lib/tracking/failure";
-import { controlledReasons } from "@/lib/tracking/labels";
-import { stageOf } from "./failure-stage";
+import { logUnexpected } from "@/lib/tracking/failure";
+import { turnFailureEvent } from "./failure-kind";
 import { storableBlocks } from "./blocks";
 import { trackBlockStorage } from "@/lib/tracking/assistant-events";
 import { readConfigurationProgress } from "@/lib/actions/operations/plans";
@@ -238,9 +237,10 @@ export async function persistedTurn(
     // Why the request was interrupted, as a code from the kind of error (never its text), so Shëndeti shows it.
     logUnexpected("assistant_turn", "assistant.turn", requestId, error);
     // A failure the code did not expect also names its step (search, planner, storage…), since its cause is otherwise only in the server log.
-    const code = failureCode(error);
-    const reason = controlledReasons.has(code) ? code : `${stageOf(error) ?? (stored ? "storage" : "request")}:${code}`;
-    await recordSystem("assistant.turn", readOnly ? "read_failed" : "interrupted", { businessId: access.businessId, reason, ref: requestId });
+    // A business restriction refused before anything changed is neutral ("refused"); never after a possible change whose
+    // outcome is not known to be "nothing changed", and never by HTTP status (failure-kind.ts).
+    const { point, reason } = turnFailureEvent(error, readOnly, stored ? "storage" : "request");
+    await recordSystem("assistant.turn", point, { businessId: access.businessId, reason, ref: requestId });
     throw error;
   }
 }

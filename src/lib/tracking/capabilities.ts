@@ -96,7 +96,8 @@ export const processToolCapability: Record<string, keyof typeof customerCapabili
   "business.provision": "customer.business_action",
 };
 
-const assistantExits = { proposed: "neutral", answered: "neutral", clarified: "neutral", refused: "failure", failed: "failure", executed: "success", execution_failed: "failure" } as const;
+// restricted: a business restriction refused the preparation before anything changed (failure-kind.ts): expected, neutral.
+const assistantExits = { proposed: "neutral", answered: "neutral", clarified: "neutral", refused: "failure", failed: "failure", restricted: "neutral", executed: "success", execution_failed: "failure" } as const;
 /** The registry's capabilities the Assistant can operate, in the registry's order. */
 const operations = Object.fromEntries(Object.entries(businessCapabilities).filter(([, capability]) => "operation" in capability)) as Record<string, { title: string; module: string }>;
 const assistantModule = (key: string) => operations[key]?.module ?? key.split(/[._]/)[0];
@@ -244,9 +245,11 @@ export const capabilities: Record<string, CapabilitySpec> = {
   "assistant.presentation": { agent: "assistant", module: "assistant", label: "Kompozimi i përgjigjes së Asistentit me metrika, grafikë ose tabela nga të dhënat e lexuara", entry: null,
     exits: { composed: "success", declined: "neutral", rejected: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.planning": { agent: "assistant", module: "assistant", label: "Planifikimi i një kërkese te Asistenti, nga fillimi te përgjigja", entry: null,
-    exits: { answered: "success", gave_up: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
+    // refused: a business restriction stopped the request before anything changed (a module not in the package, a catalog
+    // managed outside, a permission): expected, so neutral. gave_up keeps model contract, provider and infrastructure failures.
+    exits: { answered: "success", gave_up: "failure", refused: "neutral" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.turn": { agent: "assistant", module: "assistant", label: "Kërkesa e pronarit te Asistenti që u ndërpre", entry: null,
-    exits: { interrupted: "failure", read_failed: "failure" }, emittedBy: ["src/lib/business-assistant/persistence.ts"] },
+    exits: { interrupted: "failure", read_failed: "failure", refused: "neutral" }, emittedBy: ["src/lib/business-assistant/persistence.ts", "src/lib/business-assistant/failure-kind.ts"] },
   "assistant.stream": { agent: "assistant", module: "assistant", label: "Përgjigjja e Asistentit me hapat e punës (stream), deri te fundi i saj", entry: null,
     // The stream's own delivery, not the turn: a failed turn is judged by its own capabilities, and a disconnect is the owner
     // leaving (or the proxy cutting; the server cannot tell), so neither counts as a failure here. Read `disconnected` as a share.

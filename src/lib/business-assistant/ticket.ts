@@ -5,6 +5,7 @@ import type { PublicationApproval } from "@/lib/workflows/visual/publication-typ
 import type { SimulationBinding } from "@/lib/workflows/visual/simulation-types";
 import type { AutomationProposal } from "./automation-proposal";
 import { AssistantError } from "./assistant-error";
+import { withFailureKind } from "./failure-kind";
 import { moduleFor, type Action, type Row } from "./model";
 import type { TurnTiming } from "./turn-timing";
 
@@ -39,14 +40,15 @@ export type Ticket = {
 export function assertEnabled(access: Access, action: Action) {
   if (action === "automation_plan") throw new AssistantError("Plani është vetëm për shqyrtim; nuk është konfirmim për ekzekutim.");
   if (action === "clarify" || action === "configuration_apply" || action.startsWith("operation")) return; // Configuration validates each step's module server-side.
+  // Business restrictions, checked before anything is prepared or written: nothing changed.
   if (!access.modules.includes(moduleFor(action)))
-    throw new AssistantError(
+    throw withOutcome(withFailureKind(new AssistantError(
       "Ky funksion nuk është aktiv në hapësirën e biznesit.",
-    );
+    ), "restriction", "module_off"), "failed");
   if (action.startsWith("product_") && access.catalogSource === "external")
-    throw new AssistantError(
+    throw withOutcome(withFailureKind(new AssistantError(
       "Ky katalog menaxhohet nga burimi i jashtëm. Ndrysho produktin atje.",
-    );
+    ), "restriction", "external_catalog"), "failed");
 }
 export function openTicket(token: string, access: Access): Ticket {
   let t: Ticket;

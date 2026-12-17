@@ -6,7 +6,16 @@ export type FailureCode = "invalid_input" | "stale" | "unauthorized" | "not_foun
 
 /** An actionable, public message; infrastructure errors stay private. */
 export class OperationError extends Error {
-  constructor(message: string, public code: FailureCode = "check_failed") { super(message); }
+  /**
+   * Set only where the code knows a business rule refused the change before anything was written (e.g. a catalog the
+   * business manages outside): an expected refusal, neutral in Agent Health. A code, never text; not enumerable, so
+   * no response or log that serializes the error changes.
+   */
+  declare readonly restriction?: string;
+  constructor(message: string, public code: FailureCode = "check_failed", options?: { restriction?: string }) {
+    super(message);
+    if (options?.restriction) Object.defineProperty(this, "restriction", { value: options.restriction, enumerable: false });
+  }
   /** The code Shëndeti i Agjentit records for this failure. */
   get failure() { return this.code; }
 }

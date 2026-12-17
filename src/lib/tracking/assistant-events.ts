@@ -33,7 +33,13 @@ export async function trackBlockStorage<T>(businessId: string, ref: string, writ
 
 /** One owner request the Assistant prepared: its entry and how it ended (a proposal, an answer, a question, a refusal).
  * `ref` is the owner's request in the Assistant conversation when there is one, so a failure leads back to it. */
-export async function trackAssistantPreparation<T extends Prepared>(businessId: string, capability: string, fallbackRef: string, work: () => Promise<T>): Promise<T> {
+/**
+ * `restricted`: the domain's own reading of a refusal (the Assistant's failure-kind.ts): a business restriction refused
+ * before anything changed is recorded as restricted (neutral) with the restriction's code, not failed. Tracking never
+ * decides it from text or status, and a classifier that throws leaves the failure as it was.
+ */
+export async function trackAssistantPreparation<T extends Prepared>(businessId: string, capability: string, fallbackRef: string, work: () => Promise<T>,
+  restricted: (error: unknown) => string | undefined = () => undefined): Promise<T> {
   const started = Date.now(), ref = assistantRequestId() ?? fallbackRef;
   const record = (point: string, reason?: string) => recordCapabilityEvents([
     { businessId, capability, point: "requested", mode: "live", ref },
@@ -46,7 +52,8 @@ export async function trackAssistantPreparation<T extends Prepared>(businessId: 
   } catch (error) {
     const code = failureCode(error);
     logUnexpected("assistant_preparation", capability, ref, error);
-    await record(code === "assistant_refusal" ? "refused" : "failed", code);
+    const restriction = (() => { try { return restricted(error); } catch { return undefined; } })();
+    await record(restriction ? "restricted" : code === "assistant_refusal" ? "refused" : "failed", restriction ?? code);
     throw error;
   }
 }

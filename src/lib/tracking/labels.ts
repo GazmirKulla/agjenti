@@ -39,7 +39,7 @@ export function capabilityName(capability: string, label: string) {
 
 const pointLabels: Record<string, string> = {
   drift: "U gjet diçka e hapur përtej serverit", unreadable: "Kontrolli nuk u lexua",
-  failed: "Dështoi", blocked: "U ndal nga serveri", abandoned: "U la në mes", refused: "U refuzua", execution_failed: "Ekzekutimi dështoi",
+  failed: "Dështoi", blocked: "U ndal nga serveri", abandoned: "U la në mes", refused: "U refuzua", restricted: "U ndal nga një rregull i biznesit", execution_failed: "Ekzekutimi dështoi",
   attempt_failed: "Përpjekje e dështuar", handed_off: "Kaloi te stafi", ignored: "Pa përgjigje", left_unpaid: "U la pa paguar", rejected: "Webi e refuzoi", unverified: "Dërgimi nuk u verifikua",
   step_failed: "Një hap dështoi", webhook_failed: "Mesazhet nuk u aktivizuan", profile_incomplete: "Meta nuk ktheu llogarinë profesionale",
   rejoined: "Klienti shkroi ndërkohë, përgjigjja u shkrua sërish", suspended: "Pret përgjigjen e pronarit", used: "U përdor", stale_used: "U dha vlera e fundit, më e vjetër se afati", unavailable: "Burimi nuk ishte i lexueshëm", superseded: "Klientit nuk i duhej më", answered_by_staff: "Stafi iu përgjigj më parë",
@@ -88,6 +88,9 @@ export const reasonHelp: Record<string, string> = {
   check_failed: "Një kontroll tjetër i serverit e ndali; mesazhi iu shfaq pronarit.",
   timeout: "Shërbimi tjetër nuk u përgjigj brenda kohës.",
   invalid_output: "Leximi i modelit për mesazhin e klientit nuk kaloi kontrollin e serverit. Pjesa para dy pikave tregon fushën që dështoi (p.sh. reading.commands.waitId); asgjë nuk u ndryshua dhe mesazhi provohet përsëri.", token_rejected: "Meta nuk e pranoi më token-in: llogaria duhet rilidhur.", assistant_refusal: "Asistenti e refuzoi kërkesën me një mesazh për pronarin.",
+  module_off: "Funksioni nuk është në paketën e biznesit; asgjë nuk ndryshoi.", external_catalog: "Katalogu menaxhohet nga burimi i jashtëm; asgjë nuk ndryshoi.",
+  invalid_workflow: "Propozimi i modelit për rrjedhën nuk kaloi kontrollet pas korrigjimeve.", model_output_unreadable: "Përgjigjja e modelit nuk ishte JSON i lexueshëm.",
+  model_incomplete: "Modeli nuk e përfundoi përgjigjen (p.sh. arriti kufirin e tekstit).",
 };
 /** The daily database check: "anon_fn_3,no_rls_1" reads "3 funksione të hapura për anon, 1 tabelë pa RLS". */
 const driftParts: Record<string, string> = {

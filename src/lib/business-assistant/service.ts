@@ -29,6 +29,10 @@ import { loadAssistantWorkflow, prepareWorkflow, executeWorkflow, simulateAutoma
 import { buildAutomationProposal, automationMessage, type AutomationProposal } from "./automation-proposal";
 import { summarizeWorkflowChanges } from "./semantic-summary";
 import { toActionPlan, type ActionPlan } from "./action-plan";
+import { callFailureKind, failureKindOf, isHarmlessRestriction, restrictionCode, withFailureKind } from "./failure-kind";
+import { failureCode } from "@/lib/tracking/failure";
+import { stageOf } from "./failure-stage";
+import { PLANNER_CACHE_SETTINGS, reconcilePlannerCalls, recordCall, type PlannerCall } from "./planner-calls";
 /** Prompt text: prompts/asistenti/pjeset/workflow-rregullat (bashkë me pjesët e workflow-t).md */
 export const workflowInstructions = () => `${workflowPlanningContract()} ${automationInstructions()} ${baseWorkflowInstructions()} ${actionPlanInstructions()} ${prompt("asistenti/pjeset/workflow-rregullat")}`;
 
@@ -45,6 +49,7 @@ import { narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, ty
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
 import { dispositionCounts, emitUnit, READ_DATA_READERS, withReadData, type ReadUnit } from "./read-data";
 import OpenAI from "@/lib/ai/openai";
+import type { ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
 import { randomUUID } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { customProcessRefusal } from "./custom-process-policy";
@@ -264,10 +269,12 @@ type Planning = {
   readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number; reasoning: number };
   /** Planner model calls begun (usage.calls counts those that returned a response). */
   modelStarted: number;
+  /** Each planner call as begun, in order: attempt, duration, model, fingerprints and its own usage (planner-calls.ts). */
+  calls: PlannerCall[];
   /** Progressive Verified Data (read-data.ts): the allowlisted readings whose datasets this request collected, in order. */
   readUnits: ReadUnit[];
   /** Why planning stopped without an answer, as a code (never text): set where it gives up, recorded by trackPlanning. */
-  failure?: { reason: string; issues?: ContractIssue[] };
+  failure?: { reason: string; issues?: ContractIssue[]; kind?: string; restriction?: true };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
   /** The per-business reader switches as read with the display row (null: unreadable), for the planner's reader catalog. */
@@ -483,8 +490,8 @@ function plannerClock(planning: Pick<Planning, "readers" | "timezone">, now = Te
 /** A workflow draft that failed its checks goes back to the model with the diagnostic, at most twice. */
 function repairWorkflow(planning: Planning, diagnostic: string, rejected: unknown) {
   if (planning.repairs.workflow >= 2) {
-    planning.failure = { reason: "invalid_workflow" };
-    throw new AssistantError("Nuk arrita të përgatis një ndryshim të vlefshëm pas korrigjimit automatik. Asgjë nuk u ruajt. Mund të vazhdojmë nga i njëjti propozim duke sqaruar rezultatin e dëshiruar.");
+    planning.failure = { reason: "invalid_workflow", kind: "model_contract" };
+    throw withFailureKind(new AssistantError("Nuk arrita të përgatis një ndryshim të vlefshëm pas korrigjimit automatik. Asgjë nuk u ruajt. Mund të vazhdojmë nga i njëjti propozim duke sqaruar rezultatin e dëshiruar."), "model_contract", "invalid_workflow");
   }
   planning.repairs.workflow++;
   planning.context.workflowRepair = { diagnostic, rejected, instruction: "Correct this proposal against the original loaded graph; do not execute it." };
@@ -496,11 +503,12 @@ function repairWorkflow(planning: Planning, diagnostic: string, rejected: unknow
 function repairProposal(planning: Planning, diagnostic: string, rejected: unknown, refusal?: AssistantError) {
   const issues = refusal?.contract;
   if (planning.repairs.proposal >= 2) {
-    planning.failure = { reason: issues?.length ? failureReason(issues[0]) : diagnostic.split(":")[0], ...(issues?.length ? { issues } : {}) };
-    throw new AssistantError(refusal ? refusal.message
+    planning.failure = { reason: issues?.length ? failureReason(issues[0]) : diagnostic.split(":")[0], ...(issues?.length ? { issues } : {}), kind: "model_contract" };
+    // The model's proposals broke the contract after every repair: a model contract failure, never a business restriction.
+    throw withFailureKind(new AssistantError(refusal ? refusal.message
       : ["invalid_search", "repeated_search", "search_limit"].includes(diagnostic) ? "Kërkimi nuk u formulua saktë. Provo ta shprehësh ndryshe."
       : diagnostic.startsWith("unsupported_search: ") ? "Këtë nuk mund ta llogaris me të dhënat që lexoj tani (p.sh. sipas periudhës ose renditjes). Provo një pyetje më të thjeshtë."
-      : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.", undefined, issues);
+      : "Veprimi i propozuar nuk mbështetet. Provo ta shprehësh ndryshe.", undefined, issues), "model_contract", issues?.length ? issues[0].code : diagnostic.split(":")[0]);
   }
   planning.repairs.proposal++;
   planning.context.proposalRepair = { diagnostic, rejected, instruction: diagnostic === "repeated_search"
@@ -547,64 +555,75 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
   planning.offered = offered ? Object.keys(offered) : undefined;
   try {
     planning.modelStarted++;
-    const response = await timed(access, "planner_model", () => client.responses.create({
-      model: modelFor("assistant"),
-      store: false,
-      max_output_tokens: 9000,
-      instructions: OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external"),
-      input: JSON.stringify({
-        assistant: { name: readPersonalAssistantName(planning.assistantName) ?? defaultPersonalAssistantName },
-        // The business's own clock (businesses.timezone, as analytics reads it); timezone stays the zone of bookings.
-        now: plannerClock(planning),
-        timezone: planning.timezone,
-        data: context,
-        // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
-        readers: readerCatalog(access, planning.switches ?? null),
-        // The changed view is given as activeView, next to the request, and as the last event of the history, once
-        // verified; its signed query never reaches the model. As a field alone it lost to the earlier answer in the history
-        // and the recovered plan (live at Zana Store, 2026-12-12).
-        uiContext: ui ? {...withoutView(ui), selectedEntity: planning.selectedForModel} : undefined,
-        history: planning.activeView ? [...planning.history, viewNotice(planning.activeView)] : planning.history,
-        ...(planning.activeView ? { activeView: planning.activeView } : {}),
-        request: text,
-        ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),
-          guide: interactionsOn() ? `${PRESENTATION_GUIDE} ${CONTROLS_GUIDE}` : PRESENTATION_GUIDE } } : {}),
-        materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
-        attemptsRemaining: 4 - attempt,
-        // Searches still possible: a repaired attempt costs no search, and the last attempt is kept for the answer.
-        searchesLeft: Math.max(0, Math.min(MAX_SEARCHES - planning.searchKeys.length, 4 - attempt)),
-      }),
-      text: {
-        format: {
-          type: "json_schema",
-          name: "business_action",
-          strict: true,
-          schema: proposalModelSchema(
-            // The actions the model may choose on this attempt; the server's check still knows every action.
-            actions.filter(action =>
-              (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
-              (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
-              !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
-              !(action === "workflow_load" && context.workflow) &&
-              !(attempt >= 4 && ["search","workflow_load"].includes(action)) &&
-              !(planning.searchKeys.length >= MAX_SEARCHES && action === "search")),
-            Boolean(context.workflowRepair),
-            offered ? answerContract(offered) : undefined,
-          ),
+    // Telemetry (planner-calls.ts) only observes: the request is built and sent inside the same planner_model window as
+    // before, and nothing recorded about it can fail the call (recordCall never throws).
+    const call: PlannerCall = { attempt, ms: 0, model: null, status: "failed", schema: "", instructions: "",
+      cache: { ...PLANNER_CACHE_SETTINGS }, input: null, cached: null, output: null, reasoning: null };
+    planning.calls.push(call);
+    let sent: ResponseCreateParamsNonStreaming | undefined, begun = 0;
+    const response = await timed(access, "planner_model", () => {
+      const request: ResponseCreateParamsNonStreaming = {
+        model: modelFor("assistant"),
+        store: false,
+        max_output_tokens: 9000,
+        instructions: OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external"),
+        input: JSON.stringify({
+          assistant: { name: readPersonalAssistantName(planning.assistantName) ?? defaultPersonalAssistantName },
+          // The business's own clock (businesses.timezone, as analytics reads it); timezone stays the zone of bookings.
+          now: plannerClock(planning),
+          timezone: planning.timezone,
+          data: context,
+          // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
+          readers: readerCatalog(access, planning.switches ?? null),
+          // The changed view is given as activeView, next to the request, and as the last event of the history, once
+          // verified; its signed query never reaches the model. As a field alone it lost to the earlier answer in the history
+          // and the recovered plan (live at Zana Store, 2026-12-12).
+          uiContext: ui ? {...withoutView(ui), selectedEntity: planning.selectedForModel} : undefined,
+          history: planning.activeView ? [...planning.history, viewNotice(planning.activeView)] : planning.history,
+          ...(planning.activeView ? { activeView: planning.activeView } : {}),
+          request: text,
+          ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),
+            guide: interactionsOn() ? `${PRESENTATION_GUIDE} ${CONTROLS_GUIDE}` : PRESENTATION_GUIDE } } : {}),
+          materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
+          attemptsRemaining: 4 - attempt,
+          // Searches still possible: a repaired attempt costs no search, and the last attempt is kept for the answer.
+          searchesLeft: Math.max(0, Math.min(MAX_SEARCHES - planning.searchKeys.length, 4 - attempt)),
+        }),
+        text: {
+          format: {
+            type: "json_schema",
+            name: "business_action",
+            strict: true,
+            schema: proposalModelSchema(
+              // The actions the model may choose on this attempt; the server's check still knows every action.
+              actions.filter(action =>
+                (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
+                (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
+                !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
+                !(action === "workflow_load" && context.workflow) &&
+                !(attempt >= 4 && ["search","workflow_load"].includes(action)) &&
+                !(planning.searchKeys.length >= MAX_SEARCHES && action === "search")),
+              Boolean(context.workflowRepair),
+              offered ? answerContract(offered) : undefined,
+            ),
+          },
         },
-      },
-    }));
+      };
+      sent = request; begun = performance.now();
+      return client.responses.create(request);
+    }).finally(() => recordCall(call, sent, begun));
+    recordCall(call, sent, begun, response);
     planning.usage.calls++;
     planning.usage.input += response.usage?.input_tokens ?? 0;
     planning.usage.output += response.usage?.output_tokens ?? 0;
     planning.usage.cached += response.usage?.input_tokens_details?.cached_tokens ?? 0;
     planning.usage.reasoning += response.usage?.output_tokens_details?.reasoning_tokens ?? 0;
     if (response.status !== "completed") {
-      planning.failure = { reason: `model_${String(response.status ?? "incomplete").replace(/[^a-z_]/g, "_").slice(0, 30)}` };
-      throw new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri.");
+      planning.failure = { reason: `model_${String(response.status ?? "incomplete").replace(/[^a-z_]/g, "_").slice(0, 30)}`, kind: "provider" };
+      throw withFailureKind(new AssistantError("Analiza e kërkesës nuk u përfundua. Asgjë nuk u ruajt. Provo përsëri."), "provider", planning.failure.reason);
     }
     try { rawProposal = JSON.parse(response.output_text); }
-    catch (error) { planning.failure = { reason: "model_output_unreadable" }; throw error; }
+    catch (error) { planning.failure = { reason: "model_output_unreadable", kind: "model_contract" }; throw error; }
     const proposal = readProposal(rawProposal);
     if (proposal.action === "clarify") shownWithinLimit(planning, proposal.message);
     proposal.requestedText = text;
@@ -623,10 +642,12 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
       return RETRY;
     }
     if (e instanceof AssistantError) throw e;
-    planning.failure ??= { reason: "model_call_failed" };
-    throw new AssistantError(
+    // Unreadable output is the model's; a thrown call is the provider's (an HTTP status, a timeout) or ours.
+    const call = planning.failure?.kind === "model_contract" ? { kind: "model_contract" as const, detail: planning.failure.reason } : callFailureKind(e);
+    planning.failure ??= { reason: call.kind === "provider" ? `model_call_failed:${call.detail}` : "model_call_failed", kind: call.kind };
+    throw withFailureKind(new AssistantError(
       "Kërkesa nuk u analizua. Provo përsëri ose jep më shumë hollësi.",
-    );
+    ), call.kind, call.detail);
   }
 }
 
@@ -1148,10 +1169,10 @@ export async function planRequest(
 ): Promise<PlanResult> {
   const ui = parseUIContext(uiContext);
   if (!process.env.OPENAI_API_KEY)
-    throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
+    throw withFailureKind(new AssistantError("Asistenti AI nuk është konfiguruar ende."), "infrastructure", "configuration");
   const read = await atStage("context", () => timed(access, "context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences)));
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
-    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, modelStarted: 0, readUnits: [], // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, modelStarted: 0, calls: [], readUnits: [], // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
     // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
     surfaces: false };
   const display = await timed(access, "context", () => assistantDisplay(createServiceSupabase(), access.businessId));
@@ -1177,7 +1198,15 @@ export async function planRequest(
         "Nuk arrita ta përcaktoj veprimin. Më trego emrin e rrjedhës ose elementit dhe ndryshimin që dëshiron.",
     };
   } catch (error) {
-    planning.failure ??= { reason: error instanceof AssistantError ? "refused" : "error" };
+    // A business restriction refused before anything changed is neutral (refused); anything else stays gave_up, with
+    // its kind: model contract and provider failures are marked where they are thrown, the rest is infrastructure.
+    if (!planning.failure && isHarmlessRestriction(error, true)) planning.failure = { reason: failureKindOf(error)?.detail ?? restrictionCode(error) ?? failureCode(error), kind: "restriction", restriction: true };
+    else if (!planning.failure && !(error instanceof AssistantError)) {
+      const code = failureCode(error);
+      withFailureKind(error, "infrastructure", code);
+      planning.failure = { reason: `${stageOf(error) ?? "planner"}:${code}`.slice(0, 80), kind: "infrastructure" };
+    }
+    planning.failure ??= { reason: "refused" };
     throw error;
   } finally {
     trackPlanning(planning, answered, Date.now() - started);
@@ -1192,12 +1221,17 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
   if (answered !== null) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: answered ? "answered" : "gave_up", mode: "live",
     durationMs: ms, ref: `reads:${readers.reads.length}` }]);
   // Planning that threw: why (a code with the field and numbers, never the text), and what it cost to get there.
-  else if (failure) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: "gave_up", mode: "live",
+  else if (failure) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: failure.restriction ? "refused" : "gave_up", mode: "live",
     durationMs: ms, reason: failure.reason, ref: `reads:${readers.reads.length}:calls:${usage.calls}:repairs:${planning.repairs.proposal + planning.repairs.workflow}` }]);
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered,
-    ...(failure ? { failure: failure.reason, issues: failure.issues ?? [] } : {}), modelStarted: planning.modelStarted, modelCalls: usage.calls,
+    ...(failure ? { failure: failure.reason, failureKind: failure.kind ?? null, issues: failure.issues ?? [] } : {}), modelStarted: planning.modelStarted, modelCalls: usage.calls,
     repairs: planning.repairs,
-    tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning }, searches: planning.readers.kinds,
+    tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning },
+    // Per call (planner-calls.ts): which attempt, how long, which model, the schema and instructions fingerprints, the
+    // cache settings sent and its own tokens (null: not reported). usage says whether the calls add up to tokens above.
+    calls: planning.calls.map(c => [c.attempt, c.ms, c.status, c.model, c.schema, c.instructions, c.input, c.cached, c.output, c.reasoning]),
+    cache: PLANNER_CACHE_SETTINGS, usage: reconcilePlannerCalls(planning.calls, usage),
+    searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
     cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
     // Analytics and other datasets on the turn: shapes and sizes only, never values.
@@ -1250,7 +1284,8 @@ export async function prepareBookingSelection(access: Access, selection: unknown
 /** Every request the Assistant prepares is recorded as a capability entry and exit. */
 export async function prepareProposal(access: Access, p: Proposal, timezone: string, expected?: Row): Promise<PlanResult> {
   return trackAssistantPreparation(access.businessId, assistantCapability(p.action, proposalOperationKey(p)), randomUUID(),
-    () => prepareProposalOnce(access, p, timezone, expected));
+    () => prepareProposalOnce(access, p, timezone, expected),
+    error => isHarmlessRestriction(error, true) ? failureKindOf(error)?.detail ?? restrictionCode(error) ?? failureCode(error) : undefined);
 }
 async function prepareProposalOnce(
   access: Access,
