@@ -15,7 +15,7 @@ recommendation. **UNKNOWN**: no evidence available to me.
 one business**. Every figure derived from them is a small-sample estimate, not a production distribution. The fitting
 script is in the scratchpad (`/private/tmp/claude-501/s/278300076097/scratchpad/fit.py`) and is not part of the repository.
 
-> **Decision addendum (2026-12-17).** The owner accepted this report as the baseline and asked for six refinements. They are in **Part 2** at the end (§A1–§A8). Where Part 2 differs from Part 1, Part 2 wins. In particular, it replaces the "cards disappear at the end" proposal of §7.6 and §13.
+> **Decision addendum (2026-12-17).** The owner accepted this report as the baseline and asked for six refinements. They are in **Part 2** (§A1–§A8). The owner's decisions on Part 2 are recorded in **Part 3**, and the implementation-ready Stage 1 specification is `progressive-verified-data-stage1-spec.md`. Later parts win over earlier ones. In particular, it replaces the "cards disappear at the end" proposal of §7.6 and §13.
 
 > **Independence disclosure.** One reviewer did this in one session. No second agent or person checked it.
 
@@ -1223,3 +1223,37 @@ switched off with an environment variable, except F1's shared code.
 | O5 | Sequencing: stage 1 and T wait for the integration of `fix/assistant-routing-correctness` (A7) |
 | O6 | Whether continuous browser-receipt telemetry is wanted (the piggyback in A6.2) or gate measurements are enough |
 | O7 | Start F1 (shared streamed metering) and F2 (shadow streaming) as the measured path towards token streaming. Both need approval for a platform-wide file |
+
+---
+
+# Part 3 · Decision record (2026-12-17, second round)
+
+**Long-term objective (unchanged):** Full Progressive Response Rendering. That means progressive verified data, native
+text streaming and progressively rendered Generative UI.
+
+**The implementation-ready Stage 1 specification** is `progressive-verified-data-stage1-spec.md` (exact files, contract
+text, tests, fallbacks and gates).
+
+| # | Owner decision | Conditions | How the spec meets them |
+|---|---|---|---|
+| 1 | **B-durable: conditionally approved** for Stage 1, including persistence and JSON/SSE parity under the new switch | separate retrieved from used evidence; unused data must not imply support; deduplicate by dataset identity; preserve the answer, citations, Sources and controls; no silent drop at `MAX_BLOCKS`; an explicit fallback; measure history and context growth separately; no limit increases; verify mobile, refresh, copy, history and recovery | Spec §2 (three structural evidence classes, I1–I12) and §3.<br>**Refinement of §A1.3:** the section is its **own block after Sources**, not nested in the model's surface. The answer's text and blocks stay byte-identical (I1). The section is excluded from the stored text, so model-context growth is 0 and copy is unchanged (I7, owner decision B4). Fallback ladder F1–F4. The native app shows text only, so it does not show the section (B5) |
+| 2 | **M0 amendment: conditionally approved** | verified against actual client behaviour; no unvalidated model output, conclusions, mutations or confirmation controls | Spec §4: final §14 text. §4.1: today's decoder and `readAnswer` were run against 7 cases (unknown, malformed, duplicate, interrupted, after-terminal, `v:2`); all safe except `v > 1`, which the text forbids. A new-client hazard was found and pinned (`readAnswer`'s `else` branch) |
+| 3 | **Title optimisation: deferred** to a separate workstream | no paid comparison, no title persistence change | §A3 stays the analysis on record. Nothing scheduled |
+| 4 | **`ASSISTANT_STREAM_DATA`, default off**, Stage 1 analytics only | status streaming unchanged and on; reuse existing results, validation, components, auth, tenant and persistence; no new model call, reader, classifier, query or pipeline | Spec §1, §5, §6 |
+| 5 | **Wait for review and integration** of `a7967864`, then re-verify against the integrated `main` | no edits to overlapping files before then | Spec §0 (C0: `a7967864` is **not** in `main` `153a0a13`), §5.3 (overlapping hooks land last), §11 (re-verification list) |
+| 6 | **Durable server first-data telemetry, manual browser measurement**; no continuous browser telemetry | measured versus estimated; eight quantities | Spec §7 (M1–M8, each with its source and today's status) |
+| 7 | **F1–F4 stay the research roadmap.** F1 and F2 are not started. F4 is promising but not an approved redesign | investigate block finality, citation stability, repair semantics, rejected output and terminal reconciliation before any proposal | Open research items R-F4.1 to R-F4.5 below |
+
+## Open research before any F4 proposal (not started)
+
+| # | Question | What would settle it |
+|---|---|---|
+| R-F4.1 | **Block finality.** Can a block be validated when its JSON object closes, against a contract fixed before the call (offer ids, fields, markers, running limits)? | A replay over stored proposals: split each into blocks, validate each block alone, and compare with today's whole-proposal validation. This needs no model call |
+| R-F4.2 | **Citation stability.** Does stream-order numbering always equal reading-order numbering? | It is true by construction if the blocks are the reading order. Prove it with a property test over generated block lists |
+| R-F4.3 | **Repair semantics.** Today a whole proposal is repaired up to 5 attempts. If a block is dropped instead, how much of today's repaired output would lose content? | Count repairs by issue type in stored `[assistant.planning]` lines (codes only) |
+| R-F4.4 | **Rejected model output.** Refusal, `incomplete` or a schema failure in the middle of the answer: what does the owner see, and is `draft_reset` acceptable UX? | A UX decision. Prototype only after R-F4.1 and R-F4.3 |
+| R-F4.5 | **Terminal reconciliation.** Does `done` always equal the emitted blocks, plus the server-added parts, plus the read-data section? | An invariant test on the replayed proposals of R-F4.1 |
+
+## Pre-existing finding recorded (spec §10.1)
+A `clarify` reply can already assemble 5 blocks, which silently drops Sources or the rich caption. This is not caused by
+the streaming work. It should be a separate correctness item.
