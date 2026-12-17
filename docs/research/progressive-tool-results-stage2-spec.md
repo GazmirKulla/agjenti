@@ -664,8 +664,29 @@ those in the stored section and the composed answer for the same turn.
   stored then).
 - What can be shown is never more than the stored section would hold, to the same authorized viewer.
 - What changes is timing, and that a turn ending in error has briefly shown the data it read.
-- Text from external systems (website status, courier label, website product name) is business-controlled data,
-  rendered as text (escaped). It is not interpreted.
+- Text from external systems (website status, courier label, website product name) is forwarded **as text**, cut by
+  the builder, rendered escaped and never interpreted.
+  - **VERIFIED adversarially:** a label holding markup, a phone, an e-mail and a URL is sent as that text (cut to
+    40/50) and drawn without markup.
+  - So contact details a business system writes into a label **are** sent early.
+  - This is stated in M0 §15.8 for the owner's confirmation, with options (a) confirm, (b) hold the timeline unit
+    until the terminal event, (c) fixed status codes (Desktop, changes the offer).
+- **Order UUID:** the items table carries it only because the records schema requires a row UUID. A table does not use
+  it for display (M0 §15.8).
+
+**S2 for Stage 2a (VERIFIED, `read-data.stage2.integration.test.ts` "dataset identity").**
+- **Follow-ups:** they take no arguments, so a second follow-up read is a repeated search: repaired, never read twice.
+- **The same order number again:** also a repeated search.
+- **The same order by id after by number:** the read runs, its keys exist, and nothing new is collected or sent.
+- **Two different orders:** distinct keys, so each gets its own units. Reconciliation is per dataset (bound /
+  sectioned).
+- **Partial order (parcel unread):** sent, marked partial.
+- **Pending reconciliation:** skipped.
+- **Collisions:** a dataset of another reader is refused by the reader-provenance check.
+
+**E-FRESH does not fix dataset identity.** It sends only ids that a read added. When a key is taken, the later read's
+own data is neither sent nor offered. That is S2's root cause, and Desktop owns the content-derived keys. E-FRESH only
+keeps Stage 2a from sending a unit under a key the read did not fill.
 
 **Tests (all deterministic; zero model calls).**
 - `read-data.stage2.test.ts` (11):

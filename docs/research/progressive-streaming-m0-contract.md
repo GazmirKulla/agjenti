@@ -297,3 +297,30 @@ whole (F2). The status region says only the step and how many readings arrived.
 
 **15.7 Not in this amendment.** Discovery and stored AI interpretations; any reader without server-built datasets;
 token or planner streaming; actions, proposals, confirmations or controls before the terminal event.
+
+**15.8 Identifiers and external text (stated for the owner's confirmation; not part of the signed 2a scope until
+confirmed).** §14 permits a "server-built, schema-validated, display-only surface". It does not list identifiers. What a
+Stage 2a unit actually carries, and why:
+
+| Carried | Where | Purpose | Necessary? |
+|---|---|---|---|
+| Business id | every dataset's `provenance.businessId` | Tenant check, by the server (`readSurface`) and again by the client (`readStoredSurface`: one owner) | **Yes** |
+| Order UUID | `rows[].id` of `order<N>_items` | The records schema requires a UUID per row. A **table** does not use it; only entity components link with it (`entityPath`, when `linked`, which order datasets do not set) | Required by the schema, **not by the renderer** of a live unit |
+| Order number | unit key `order<N>_*`, labels "Porosia #N" | Identity of the unit and the meaning of its label | Yes |
+
+Business-system text travels **as text**, cut by the builders:
+- the website's status label (40);
+- the courier's status label (50);
+- the website's product name (≤ 300).
+
+The client renders it escaped, never as markup and never interpreted. A contact detail that a business's own system
+writes into those labels is therefore sent before the answer. The same viewer sees the same text in the orders page,
+the composed answer and the stored section. Excluding named customer fields does not prevent this. Options:
+- (a) confirm as stated;
+- (b) hold the timeline unit (the only one with external labels) until the terminal event: it stays bindable and
+  sectionable;
+- (c) a builder change replacing external labels by fixed status codes, owned by Desktop, which changes the planner's
+  offer.
+
+No customer name, phone, address or city, conversation id, external order id, change value or courier note is in any
+unit (asserted by test).
