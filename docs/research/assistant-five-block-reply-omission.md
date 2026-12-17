@@ -16,9 +16,9 @@ found by reading the code; there is no production evidence of how often it happe
 A turn that ran an operational product search (group table + product table), and that then answered with a composed
 surface and cited sources:
 - **2 tables + surface + Sources** = 4: kept.
-- **With a currency-parts block** = 5: the fifth block (Sources) is cut by `parseBlocks`. The stored text still lists
-  the sources, through the text appendix built before the cut. The panel no longer shows the Sources block, and the
-  numbered references `[n]` in the prose point to nothing on screen.
+- **With a currency-parts block** = 5: the fifth block (Sources) is cut by `parseBlocks`. `blockReply` builds the text
+  appendix from the blocks after that cut, so the sources are missing from the stored text, history and copy as well as
+  from the screen. The numbered references `[n]` in the prose then point to nothing.
 - **With a Markdown caption** = 5 with the rich block: `formatOwnerReply` drops the rich caption instead, so the
   formatted message is shown as plain text.
 
