@@ -158,3 +158,19 @@ describe("M2 · Stop (not in this milestone)", () => {
   it.todo("C-14 `detached`: 'it may already be changing something; the result will appear in the history'");
   it.todo("C-15 `unknown` or a failed stop request: 'stop not confirmed', then the stream or the history decides");
 });
+
+describe("verified data before the answer (amendment 2)", () => {
+  it("postAnswer hands data events to onData, completes on done, and sends exactly one request", async () => {
+    const surface = { type: "surface", version: 2, root: "read_unit", components: [], data: {} };
+    const send = vi.fn(async () => streamed(wire([{ type: "ready", protocol: 1 }, { type: "status", stage: "begun" },
+      { type: "data", unit: "an_a", surface }, { type: "status", stage: "model" }, { type: "data", unit: "an_b", surface },
+      { type: "done", result: BODY }])));
+    const units: string[] = [], steps: Progress[] = [];
+    const answer = await postAnswer("/api/business-assistant?slug=zana", JSON.stringify({ mode: "plan" }), { signal: new AbortController().signal, stream: true },
+      p => steps.push(p), send as unknown as typeof fetch, unit => units.push(unit));
+    expect(answer).toEqual({ kind: "done", data: BODY });
+    expect(units).toEqual(["an_a", "an_b"]);
+    expect(steps).toEqual(["ready", "begun", "model"]); // data never shows as a step
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+});

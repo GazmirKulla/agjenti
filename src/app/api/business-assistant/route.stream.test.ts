@@ -603,3 +603,124 @@ describe("M2 · Stop", () => {
   it.todo("T-ISO-3 confirming knowledge.answer_request then running the after() callbacks: continueTransport sees no Assistant signal or sink");
   it.todo("T-METER-1 the aborted planner request takes the no_response path: no record, no throw from metering; planning.usage counts only completed calls");
 });
+
+describe("Stage 1 · Progressive Verified Data through the route (ASSISTANT_STREAM_DATA)", () => {
+  type DataAccess = { session: { timing: TurnTiming; data?: import("@/lib/business-assistant/read-data").ReadDataSession } };
+  const SURFACE = { type: "surface", version: 2, root: "read_unit", components: [], data: {} };
+  const previousData = process.env.ASSISTANT_STREAM_DATA;
+  afterEach(() => { if (previousData === undefined) delete process.env.ASSISTANT_STREAM_DATA; else process.env.ASSISTANT_STREAM_DATA = previousData; });
+  const seen: (DataAccess["session"]["data"] | "absent")[] = [];
+  /** A planner that does what service.ts does: emits one unit per read through the request's own carrier, then (for an
+   * answer) records each unit's disposition. */
+  const reading = (dispositions: Record<string, "bound" | "sectioned"> | null, units = ["an_a", "an_b"], fail = false) =>
+    async (access: DataAccess) => {
+      seen.push(access.session.data ?? "absent");
+      await access.session.timing.measure("planner_model", async () => undefined);
+      const data = access.session.data;
+      for (const unit of units) await access.session.timing.measure("reader", async () => {
+        if (data?.on) { data.collected++; data.transport.attempted++; if (data.emit?.(unit, SURFACE)) data.transport.enqueued++; else if (data.emit) data.transport.dropped++; }
+      });
+      if (fail) throw new AssistantError("Kërkesa nuk u analizua. Provo përsëri ose jep më shumë hollësi.");
+      if (data?.on && dispositions) data.dispositions = dispositions;
+      return { message: "Sot ke 3 porosi." };
+    };
+  const readDataEvents = () => m.events.mock.calls.flatMap(call => call[0] as { capability: string; point: string; reason?: string; durationMs?: number }[])
+    .filter(e => e.capability === "assistant.read_data");
+  beforeEach(() => { seen.length = 0; });
+
+  it("off (unset, off, or any other value): the planner's access is today's, with no data carrier, on JSON and stream", async () => {
+    for (const value of [undefined, "off", "yes"]) {
+      if (value === undefined) delete process.env.ASSISTANT_STREAM_DATA; else process.env.ASSISTANT_STREAM_DATA = value;
+      reset(); m.plan.mockImplementation(reading(null));
+      await (await post(plan())).text();
+      reset(); m.plan.mockImplementation(reading(null));
+      await (await streamed(plan())).text();
+    }
+    expect(seen).toEqual(Array(6).fill("absent"));
+    expect(readDataEvents()).toEqual([]);
+  });
+
+  it("admins: only a platform admin is admitted; on: everyone. JSON gets the switch without a writer", async () => {
+    process.env.ASSISTANT_STREAM_DATA = "admins";
+    m.plan.mockImplementation(reading(null));
+    await (await streamed(plan())).text();
+    reset(); m.membership.mockResolvedValue({ admin: true, business: { id: "business", catalog_source: "internal" } }); m.plan.mockImplementation(reading(null));
+    await (await streamed(plan())).text();
+    process.env.ASSISTANT_STREAM_DATA = "on";
+    reset(); m.plan.mockImplementation(reading(null));
+    await (await post(plan())).text();
+    expect(seen[0]).toBe("absent");
+    expect(seen[1]).toMatchObject({ on: true, language: "sq" });
+    expect(typeof (seen[1] as { emit?: unknown }).emit).toBe("function");
+    expect(seen[2]).toMatchObject({ on: true });
+    expect((seen[2] as { emit?: unknown }).emit).toBeUndefined();
+  });
+
+  it("stream: data events after begun and before the one done; transport counts apart from dispositions; one charge", async () => {
+    process.env.ASSISTANT_STREAM_DATA = "on";
+    m.plan.mockImplementation(reading({ an_a: "bound", an_b: "sectioned" }));
+    const { events } = await read(await streamed(plan({ language: "en" })));
+    const types = events.map(e => e.type);
+    expect(types.indexOf("data")).toBeGreaterThan(types.indexOf("status"));
+    expect(types.filter(t => t === "data")).toHaveLength(2);
+    expect(types.at(-1)).toBe("done");
+    expect(events.filter(isTerminal)).toHaveLength(1);
+    expect((seen[0] as { language: string }).language).toBe("en");
+    expect(m.counted.size).toBe(1);
+    expect(m.charge).toHaveBeenCalledTimes(1);
+    const line = timingLine();
+    expect(line).toMatchObject({ stream: "completed", data: { attempted: 2, invalid: 0, enqueued: 2, dropped: 0, collected: 2 } });
+    expect(line.firstStatusMs).toBeGreaterThanOrEqual(0);
+    await vi.waitFor(() => expect(readDataEvents()).toEqual([expect.objectContaining({ point: "streamed",
+      reason: "att:2:inv:0:enq:2:drop:0:b:1:s:1:nr:0:completed" })]));
+  });
+
+  it("the client disconnects after data and the reply is still stored: its dispositions stand; only the transport says disconnected", async () => {
+    process.env.ASSISTANT_STREAM_DATA = "on";
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    m.plan.mockImplementation(async (access: DataAccess) => {
+      const data = access.session.data!;
+      await access.session.timing.measure("planner_model", async () => undefined);
+      await access.session.timing.measure("reader", async () => { data.collected++; data.transport.attempted++; if (data.emit!("an_a", SURFACE)) data.transport.enqueued++; });
+      await gate;
+      // After the client left: the writer refuses (never a claim of delivery); the turn and its reply go on.
+      await access.session.timing.measure("reader", async () => { data.collected++; data.transport.attempted++; if (data.emit!("an_b", SURFACE)) data.transport.enqueued++; else data.transport.dropped++; });
+      data.dispositions = { an_a: "bound", an_b: "sectioned" };
+      return { message: "Sot ke 3 porosi." };
+    });
+    const response = await streamed(plan());
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    release();
+    await vi.waitFor(() => expect(store.messages.at(-1)).toMatchObject({ role: "assistant", kind: "normal", content: "Sot ke 3 porosi." }));
+    await vi.waitFor(() => expect(readDataEvents()).toHaveLength(1));
+    expect(readDataEvents()[0].reason).toBe("att:2:inv:0:enq:1:drop:1:b:1:s:1:nr:0:disconnected");
+    expect(m.counted.size).toBe(1);
+  });
+
+  it("a failed turn after data: today's error; every unit not retained; the transport counts are still its own", async () => {
+    process.env.ASSISTANT_STREAM_DATA = "on";
+    m.plan.mockImplementation(reading({ an_a: "bound", an_b: "sectioned" }, ["an_a", "an_b"], true));
+    const { events } = await read(await streamed(plan()));
+    expect(events.at(-1)?.type).toBe("error");
+    await vi.waitFor(() => expect(readDataEvents()).toEqual([expect.objectContaining({ reason: "att:2:inv:0:enq:2:drop:0:b:0:s:0:nr:2:failed" })]));
+    expect(m.counted.size).toBe(0);
+  });
+
+  it("a non-answer that read data (no dispositions): every unit not retained, the reply returned as usual", async () => {
+    process.env.ASSISTANT_STREAM_DATA = "on";
+    m.plan.mockImplementation(reading(null));
+    await read(await streamed(plan()));
+    await vi.waitFor(() => expect(readDataEvents()).toEqual([expect.objectContaining({ reason: "att:2:inv:0:enq:2:drop:0:b:0:s:0:nr:2:completed" })]));
+  });
+
+  it("no read: no read_data event at all", async () => {
+    process.env.ASSISTANT_STREAM_DATA = "on";
+    m.plan.mockImplementation(reading(null, []));
+    await read(await streamed(plan()));
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(readDataEvents()).toEqual([]);
+  });
+});
