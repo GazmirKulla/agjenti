@@ -47,7 +47,10 @@ versions, so nothing from that branch was merged.
 
 ## 3. Implemented but disabled
 
-- **Stage 2a** (`ASSISTANT_STREAM_DATA_READERS` unset). Activation blockers:
+- **Stage 2a: switched on for admins after this checkpoint, at the owner's explicit request** (17 Dec, after
+  `31af6377`). `ASSISTANT_STREAM_DATA_READERS=analytics,follow_up,order_detail` was added in Coolify and the app was
+  redeployed; it applies only where `ASSISTANT_STREAM_DATA` admits the request (admins). The blockers below were
+  **not** closed first, so these are now gates for the admin pilot, not for activation:
   - three tests the review asked for (handoff §4);
   - VoiceOver on macOS and iOS;
   - a check of the real logged-in panel (reload, copy, 375 px);
