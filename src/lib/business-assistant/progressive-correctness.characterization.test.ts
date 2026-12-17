@@ -70,7 +70,7 @@ describe("S2 · non-analytics dataset keys are positional, so a later read canno
   });
 });
 
-describe("S3 · a scalar or series drawn by its default component shows no evidence class (presentation-surface.tsx Metric, Chart)", () => {
+describe("S3 (renderer fixed) · a scalar or series drawn by its default component shows its evidence class (presentation-surface.tsx Metric, Chart)", () => {
   const html = (id: string, dataset: Dataset) => {
     const read = readSurface({ type: "surface", version: 2, root: "r", components: [{ id: "r", type: "stack", direction: "vertical", children: ["c"] },
       defaultComponent("c", id, dataset)], data: { [id]: dataset } }, BUSINESS);
@@ -79,19 +79,22 @@ describe("S3 · a scalar or series drawn by its default component shows no evide
   };
   const p = { reader: "assistant.reader.discovery", businessId: BUSINESS, generatedAt: "2026-12-17T00:00:00Z", partial: true, evidence: "ai_interpretation" as const };
 
-  it("a discovery support count (ai_interpretation) renders without 'Interpretim i AI-së'; its label carries 'të paktën' only as text", async () => {
+  it("a discovery support count (ai_interpretation) renders 'Interpretim i AI-së' beside its label, and 'të paktën'", async () => {
     const turn = newReaderTurn();
     findings(finding({ support: support(4, false) }));
     await runReader(access(), "discovery", {}, turn);
     const markup = html("finding1_support", turn.datasets.finding1_support);
     expect(turn.datasets.finding1_support.provenance.evidence).toBe("ai_interpretation");
-    expect(markup).not.toContain("Interpretim i AI");
+    expect(markup).toContain("Interpretim i AI");
     expect(markup).toContain("të paktën");
   });
 
-  it("an ai_interpretation series renders without it too; a distribution (Status) does render it", () => {
+  it("an ai_interpretation series renders it too, as a distribution (Status) does; a verified metric renders no badge", () => {
+    expect(html("v", { shape: "scalar", provenance: { ...p, evidence: "verified", partial: false }, label: "Porositë", unit: "count", value: 3 } as Dataset)).not.toContain("presentation-evidence");
+    expect(html("n", { shape: "scalar", provenance: { ...p, evidence: undefined, partial: false }, label: "Porositë", unit: "count", value: 3 } as Dataset)).not.toContain("presentation-evidence");
+    expect(html("e", { shape: "scalar", provenance: { ...p, evidence: "declared", partial: false }, label: "Fusha", unit: "count", value: 1 } as Dataset)).toContain('data-evidence="declared"');
     expect(html("s", { shape: "series", provenance: p, label: "Seri", unit: "count", categories: [{ key: "a", label: "A" }, { key: "b", label: "B" }],
-      series: [{ key: "x", label: "X", values: [1, 2] }] } as Dataset)).not.toContain("Interpretim i AI");
+      series: [{ key: "x", label: "X", values: [1, 2] }] } as Dataset)).toContain("Interpretim i AI");
     expect(html("d", { shape: "distribution", provenance: p, label: "Ndarje", parts: [{ key: "a", label: "A", tone: "accent", value: 3 }] } as Dataset)).toContain("Interpretim i AI");
   });
 });

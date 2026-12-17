@@ -26,12 +26,15 @@ const TONE: Record<string, string> = { accent: "var(--accent)", muted: "var(--in
 type Props<T extends Component["type"]> = { c: Extract<Component, { type: T }>; s: Surface };
 const records = (s: Surface, key: string) => s.data[key] as DatasetOf<"records">;
 const pickRows = (d: DatasetOf<"records">, handles?: string[]) => handles ? handles.map(h => d.rows.find(r => r.handle === h)!) : d.rows;
+/** The dataset's evidence class beside its label when it is not a verified record (from provenance, never from the label's text). */
+const Evidence = ({ d }: { d: Dataset }) => d.provenance.evidence && EVIDENCE_LABEL[d.provenance.evidence]
+  ? <small className="presentation-evidence" data-evidence={d.provenance.evidence}>{EVIDENCE_LABEL[d.provenance.evidence]}</small> : null;
 
 function Metric({ c, s }: Props<"metric">) {
   const d = s.data[c.data] as DatasetOf<"scalar">;
   const delta = c.delta ? change(d.value, d.previous) : null;
   return <div className="assistant-block-metrics presentation-metric"><div>
-    <span>{d.label}</span>
+    <span>{d.label}<Evidence d={d} /></span>
     {d.value === null && d.note ? <small>{d.note}</small> : <strong>{formatValue(d.value, d.unit, d.currency)}</strong>}
     {/* The reader's own note on a value (coverage that begins inside the period) is shown with it, not only for a missing value. */}
     {d.value !== null && d.note && <small className="presentation-partial">{d.note}</small>}
@@ -51,7 +54,7 @@ function Prose({ text }: { text: string }) {
 /** A series through the shared chart, which has its own chart/table switch and expanded view. */
 function Chart({ c, s }: Props<"chart">) {
   const d = s.data[c.data] as DatasetOf<"series">;
-  return <div className="assistant-block presentation-card presentation-chart"><DataChart data={{ title: d.label, kind: c.kind, categories: d.categories,
+  return <div className="assistant-block presentation-card presentation-chart"><Evidence d={d} /><DataChart data={{ title: d.label, kind: c.kind, categories: d.categories,
     series: d.series.map(x => ({ key: x.key, label: x.label, ...(x.tone ? { tone: x.tone } : {}), values: x.values })),
     ...(d.provenance.timezone ? { timezone: d.provenance.timezone } : {}) }} /></div>;
 }
