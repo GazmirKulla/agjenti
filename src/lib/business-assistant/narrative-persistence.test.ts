@@ -80,13 +80,14 @@ describe("narrative persistence", () => {
 
   it("holds the exact bound: the words that fit are stored whole, one character more is not shown", () => {
     const words = (lengths: number[]) => narrative(lengths.map((l, n) => paragraph(n, l)), 60);
-    // Six paragraphs, each counted with its separator: 5 × 1,995 + 1,997 + 6 × 2 = 11,984 = 12,000 − 16.
-    const fits = words([1995, 1995, 1995, 1995, 1995, 1997]);
+    // Six paragraphs, each counted with its separator: 5 × 1,995 + 1,993 + 6 × 2 = 11,980 = 12,000 − 20 (4 per block,
+    // MAX_BLOCKS 5).
+    const fits = words([1995, 1995, 1995, 1995, 1995, 1993]);
     expect(narrativeFits(fits)).toBe(true);
     const out = store(fits, [sources(8)]);
     expect(out.message.length).toBeLessThanOrEqual(REPLY_TEXT_MAX);
     for (const p of proseOf(fits)) expect(occurrences(out.message, p)).toBe(1);
-    expect(narrativeFits(words([1995, 1995, 1995, 1995, 1995, 1998]))).toBe(false);
+    expect(narrativeFits(words([1995, 1995, 1995, 1995, 1995, 1994]))).toBe(false);
     // Without the blocks (over 64 KiB or refused) the joined prose alone is the summary, and it fits too.
     expect(proseOf(fits).join("\n\n").length).toBeLessThanOrEqual(REPLY_TEXT_MAX);
   });

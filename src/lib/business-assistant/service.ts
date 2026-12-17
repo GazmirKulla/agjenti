@@ -45,7 +45,7 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
-import { MAX_BLOCKS, narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
+import { MAX_BLOCKS, PREFERRED_BLOCKS, narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
 import { allowed, dispositionCounts, eligibility, emitUnit, isReadDataReader, unitsOf, withReadData, type ReadResult, type ReadUnit } from "./read-data";
 import OpenAI from "@/lib/ai/openai";
@@ -68,7 +68,7 @@ import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
 import { knowledgeEvidence } from "./knowledge-evidence";
-import { applyCitations, currencyParts, currencyPartsInSurface, partsWithSources, referencedEvidence, valuesRead } from "./citations";
+import { fitsOneBlock, applyCitations, currencyParts, currencyPartsInSurface, partsWithSources, referencedEvidence, valuesRead } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -793,15 +793,18 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   // P0-4: more blocks than are stored would lose the last one (the Sources). The currency parts then go inside the
   // surface (same values, labels and note), so every block the answer assembled is kept. Only when it would overflow:
   // any other reply is exactly as before. If they cannot go inside whole, the blocks stay as they were.
-  if (parts.block && surface && planning.resultBlocks.length + 1 + 1 + (cited?.block ? 1 : 0) > MAX_BLOCKS) {
+  if (parts.block && surface && planning.resultBlocks.length + 1 + 1 + (cited?.block ? 1 : 0) > PREFERRED_BLOCKS) {
     const folded = currencyPartsInSurface(planning.readers, surface, planning.access.businessId);
     if (folded && (!folded.narrative || narrativeFits(folded))) { surface = folded; parts = currencyPartsOf(planning, surface); }
   }
   // P0-4 residual: when the fold stepped back (an incomplete reading, a part outside the offer, a surface that would not
   // validate) or there is no surface (a partial reply), the currency parts and the Sources become one block, so neither
   // is the one cut. Only when the reply would overflow and both fit one block whole; any other reply is as before.
+  // When they do not fit one block whole and a 5th block is free, they stay two blocks: every Source is kept as it is
+  // (link and class), never capped. Only past MAX_BLOCKS is the capped merge used, its omissions named.
   let sources = cited?.block ?? null;
-  if (parts.block && sources && planning.resultBlocks.length + (surface ? 1 : 0) + 2 > MAX_BLOCKS) {
+  const assembled = planning.resultBlocks.length + (surface ? 1 : 0) + 2;
+  if (parts.block && sources && assembled > PREFERRED_BLOCKS && (fitsOneBlock(parts.block, sources) || assembled > MAX_BLOCKS)) {
     const merged = partsWithSources(parts.block, sources);
     // As the parts block: what the supplementary section counts as shown (withSupplementaryData) is then still bound.
     if (merged) { parts = { ...parts, block: merged }; sources = null; }

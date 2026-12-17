@@ -17,7 +17,7 @@
 import { defaultComponent } from "@/lib/presentation/composition";
 import { SURFACE_VERSION, type Component, type Dataset, type Surface } from "@/lib/presentation/protocol";
 import { readSurface } from "@/lib/presentation/validate";
-import { MAX_BLOCKS, MAX_BLOCKS_BYTES, storableBlocks, type MessageBlock } from "./blocks";
+import { MAX_BLOCKS_BYTES, PREFERRED_BLOCKS, storableBlocks, type MessageBlock } from "./blocks";
 
 /**
  * Every reader this code can send, and the shapes each may send (amendment 3 §15.2). Which of them a request uses is the
@@ -200,7 +200,8 @@ export function withReadData(reply: { message: string; blocks?: MessageBlock[] }
   if (!candidates.length) return unchanged;
   const omit = (units: readonly ReadUnit[], reason: NotRetained) => { for (const u of units) dispositions[unitKey(u.ids)] = `not_retained:${reason}`; };
   // F1: the answer's blocks always come first and stay whole; the section takes a block only if one is left.
-  if (answer.length + 1 > MAX_BLOCKS) { omit(candidates, "blocks"); return unchanged; }
+  // Within the composed size (PREFERRED_BLOCKS): the 5th block is for the answer's own Sources, never for the section.
+  if (answer.length + 1 > PREFERRED_BLOCKS) { omit(candidates, "blocks"); return unchanged; }
   const baseline = bytes(answer);
   // F2/F3: the most units that validate and fit, dropping whole units from the end (reader order is kept).
   for (let n = candidates.length; n > 0; n--) {

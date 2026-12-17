@@ -5,7 +5,7 @@ import { AssistantMessageBody } from "@/components/business-assistant/message-bl
 import { composedSurface } from "@/lib/presentation/composition";
 import { readStoredSurface } from "@/lib/presentation/validate";
 import type { Dataset, Surface } from "@/lib/presentation/protocol";
-import { blockCaption, blockText, MAX_BLOCKS, MAX_BLOCKS_BYTES, NOTICE_RESERVE, parseBlocks, storableBlocks, type DataBlock, type MessageBlock, type MetricsBlock } from "./blocks";
+import { blockCaption, blockText, MAX_BLOCKS_BYTES, PREFERRED_BLOCKS, NOTICE_RESERVE, parseBlocks, storableBlocks, type DataBlock, type MessageBlock, type MetricsBlock } from "./blocks";
 import { currencyParts } from "./citations";
 import { formatOwnerReply } from "./format-reply";
 import { modelHistory } from "./persistence-model";
@@ -144,7 +144,7 @@ describe("the supplementary section: the answer is kept exactly", () => {
     const table = (n: number): DataBlock => ({ type: "table", version: 1, title: `Tabela ${n}`, total: 1, partial: false,
       columns: [{ key: "name", label: "Emri" }], rows: [{ cells: { name: `Rreshti ${n}` } }] });
     const answer = answerOf(answerSurface("an_orders"), [table(1), table(2), sources]);
-    expect(answer.blocks).toHaveLength(MAX_BLOCKS);
+    expect(answer.blocks).toHaveLength(PREFERRED_BLOCKS);
     const made = withReadData(answer, input([unit(["an_units"])]));
     expect(made.reply).toBe(answer);
     expect(made.outcome.dispositions).toEqual({ an_units: "not_retained:blocks" });

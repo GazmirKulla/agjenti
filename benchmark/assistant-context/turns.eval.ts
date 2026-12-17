@@ -171,15 +171,17 @@ describe("R3 (V5): an automation plan needs no stated reading of who acts, and r
   });
 });
 
-describe("R4: a reply of five blocks loses its last block (assistant-five-block-reply-omission.md)", () => {
-  it("parseBlocks cuts to MAX_BLOCKS before it filters, so the Sources block is the one dropped", () => {
+describe("R4: a reply of five blocks (assistant-five-block-reply-omission.md), after the 5-block migration", () => {
+  it("five blocks are kept whole, the Sources last; parseBlocks still cuts past MAX_BLOCKS (a sixth)", () => {
     // Stand-ins of the same block types finish assembles (tables, surface, currency parts, Sources), as valid metrics blocks.
+    // Before 20261231220000 MAX_BLOCKS was 4 and the Sources were the block dropped.
     const block = (title: string) => ({ type: "metrics", version: 1, title, items: [{ label: "x", value: 1 }] });
     const blocks = ["Tabela e grupeve", "Tabela e produkteve", "Sipërfaqja", "Vlerat sipas monedhës", "Burimet"].map(block);
+    expect(MAX_BLOCKS).toBe(5);
     const kept = parseBlocks(blocks);
-    expect(MAX_BLOCKS).toBe(4);
-    expect(kept).toHaveLength(4);
-    expect(kept.some(b => (b as { title?: string }).title === "Burimet")).toBe(false);
+    expect(kept).toHaveLength(5);
+    expect((kept.at(-1) as { title?: string }).title).toBe("Burimet");
+    expect(parseBlocks([...blocks, block("E gjashta")])).toHaveLength(5);
   });
 });
 
