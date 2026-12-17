@@ -182,3 +182,99 @@ describe("R4: a reply of five blocks loses its last block (assistant-five-block-
     expect(kept.some(b => (b as { title?: string }).title === "Burimet")).toBe(false);
   });
 });
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Part C (second batch, 17 December): characterizations that a proposed fix must keep. Current behavior, not the fix.
+ * ---------------------------------------------------------------------------------------------------------------- */
+const bad = (metric: string) => analytics({ metric, period: "this_month", group_by: "product" }); // contract:group_by (orders.*)
+type Effects = { calls: number; answered: unknown; failure?: string; message?: string; thrown?: string };
+async function budget(script: unknown[], text = "Bëj një analizë të plotë të porosive dhe produkteve këtë muaj."): Promise<Effects & { asked: string[] }> {
+  const log = planningLog();
+  for (const step of script) m.model.mockResolvedValueOnce(step);
+  let message: string | undefined, thrown: string | undefined;
+  try { message = (await planRequest(access(), text, [])).message; } catch (e) { thrown = (e as Error).constructor.name; }
+  const planning = log.done() as PlanningLine & { answered?: unknown; failure?: string };
+  return { calls: sent().length, answered: planning.answered, failure: planning.failure, message, thrown, asked: [...new Set(m.analyticsAsked)] };
+}
+
+describe("R5 (P0-3): the attempt budget today, case by case: what a graceful fallback must never exceed", () => {
+  it("no readings: three contract refusals end the turn on the third call; nothing was read", async () => {
+    const r = await budget([bad("orders.value"), bad("orders.count"), bad("orders.value")]);
+    expect(r).toMatchObject({ calls: 3, thrown: "AssistantError", failure: "unsupported_search", asked: [] });
+    report.R5_none = r;
+  });
+  it("partial readings: one read, then three refusals: the read is discarded and the turn ends as a refusal (4 calls)", async () => {
+    const r = await budget([analytics({ metric: "orders.count", period: "this_month" }), bad("orders.value"), bad("orders.count"), bad("orders.value")]);
+    expect(r).toMatchObject({ calls: 4, thrown: "AssistantError", asked: ["orders.count"] });
+    report.R5_partial = r;
+  });
+  it("refusal on the final permitted attempt (5th call, second repair): no exception, the generic 'could not determine' text, readings unused", async () => {
+    const r = await budget([analytics({ metric: "orders.count", period: "this_month" }), analytics({ metric: "items.units", period: "this_month" }),
+      analytics({ metric: "orders.value", period: "this_month" }), bad("orders.value"),
+      proposal({ action: "clarify", id: "not-a-uuid", message: "59 porosi" })]);
+    expect(r.calls).toBe(5);
+    expect(r.thrown).toBeUndefined();
+    expect(r.answered).toBe(false);
+    expect(r.asked).toEqual(["orders.count", "items.units", "orders.value"]);
+    expect(r.message).toMatch(/^Nuk arrita ta përcaktoj veprimin/);
+    report.R5_final = r;
+  });
+  it("no model call remains after the fifth: the loop is the only caller of askModel", async () => {
+    m.model.mockResolvedValue(analytics({ metric: "orders.count", period: "this_month", compare: "previous_elapsed" }));
+    const r = await budget([]);
+    expect(r.calls).toBeLessThanOrEqual(5);
+    report.R5_ceiling = r;
+  });
+  it("after a step that may change data, a failure is never an answer: an unknown operation key on the last attempts throws", async () => {
+    const op = proposal({ action: "operation", changes: [{ field: "key", value: "not.registered" }, { field: "input", value: "{}" }] });
+    const r = await budget([op, op, op], "Ndrysho çmimin e Puzzle A në 900.");
+    expect(r.thrown).toBe("AssistantError");
+    expect(m.writes).toEqual([]);
+    report.R5_effect = r;
+  });
+});
+
+describe("R6 (intent and coverage): what a verbatim quote and a declared list can and cannot guarantee", () => {
+  it("both agents' quote checks prove only that the words occur, not what they mean", async () => {
+    const { quotes } = await import("@/lib/orchestration/transition");
+    // Negation: the quote occurs inside a sentence that refuses it.
+    expect(quotes("Mos më bëj plan për agjentin, dua vetëm këshilla.", "plan për agjentin")).toBe(true);
+    // Misleading: the quote belongs to an earlier, rejected option the owner names only to reject it.
+    expect(quotes("Jo si herën e kaluar me plan sjelljeje; tani dua analizë.", "plan sjelljeje")).toBe(true);
+    // Ambiguous reference: "atë" refers to something outside the message; any quote of it passes.
+    expect(quotes("Bëje atë si më parë.", "atë")).toBe(true);
+    // Continuation: the operative content is in history, the quote can only cite the current message.
+    expect(quotes("Po, vazhdo.", "vazhdo")).toBe(true);
+    // Fabrication is the one thing it does catch.
+    expect(quotes("Krahaso porositë.", "krahaso produktet")).toBe(false);
+  });
+  it("a declared coverage list is checked only against itself: nothing ties it to the parts the owner asked for", () => {
+    // The request names three parts; a model that declares two and answers two is internally consistent.
+    const declared = ["orders.count", "orders.value"], answered = ["orders.count", "orders.value"];
+    expect(declared.every(p => answered.includes(p))).toBe(true);
+    // R2 is exactly this shape: products were asked and are available, yet nothing in the contract names them.
+    expect(METRICS["items.units"].status).toBe("available");
+  });
+});
+
+describe("R7 (stable schema): what varies in the schema across a turn and which constraints the variation carries", () => {
+  it("R1's five calls: distinct schemas, and the constraints that are per-turn (action enum, presentation keys)", async () => {
+    m.model
+      .mockResolvedValueOnce(analytics({ metric: "orders.count", period: "this_month" }))
+      .mockResolvedValueOnce(bad("orders.value")).mockResolvedValueOnce(bad("orders.count"))
+      .mockResolvedValueOnce(analytics({ metric: "items.units", period: "this_month", group_by: "product", sort: "value_desc", limit: "10" }))
+      .mockResolvedValueOnce(proposal({ action: "clarify", message: "59 porosi." }));
+    await planRequest(access(), "Bëj një analizë të plotë të porosive dhe produkteve këtë muaj.", []);
+    const rows = sent().map(r => {
+      const schema = r.text.format.schema as { properties: Record<string, unknown> };
+      const presentation = schema.properties.presentation;
+      const enums = (v: unknown): number => !v || typeof v !== "object" ? 0
+        : Object.entries(v as Record<string, unknown>).reduce((n, [k, x]) => n + (k === "enum" && Array.isArray(x) ? x.length : k === "const" ? 1 : enums(x)), 0);
+      return { size: JSON.stringify(schema).length, hash: hash(JSON.stringify(schema)), actions: actionsOf(r).length,
+        presentation: presentation ? JSON.stringify(presentation).length : 0, presentationEnumValues: enums(presentation) };
+    });
+    const distinct = new Set(rows.map(r => r.hash)).size;
+    expect(distinct).toBeGreaterThan(1);
+    report.R7 = { rows, distinct };
+  });
+});
