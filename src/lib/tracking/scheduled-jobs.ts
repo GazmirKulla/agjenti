@@ -10,10 +10,10 @@ export const scheduledJobs = {
 /** Hours between two expected completed runs of each job: its schedule in vercel.json (a test keeps them equal). A
  * successful run is recorded at most once an hour, so the per-minute queue is expected hourly. The jobs pg_cron runs
  * more often than vercel.json (supabase/operations/*-schedule.sql) are listed in pgCronJobs. attention-reasoning runs hourly as a Coolify task, like the daily jobs. */
-export const pgCronJobs: readonly (keyof typeof scheduledJobs)[] = ["workflow-inbound", "courier-tracking"];
+export const pgCronJobs: readonly (keyof typeof scheduledJobs)[] = ["workflow-inbound", "courier-tracking", "mobile-notifications"];
 export const scheduledJobEveryHours: Record<keyof typeof scheduledJobs, number> = {
   "account-deletions": 24, "action-outcomes": 24, "attention-findings": 24, "attention-reasoning": 1, "booking-reminders": 24, "business-attention": 24, "business-discovery": 24, "knowledge-review": 24, "learning-reflection": 168, campaigns: 24,
-  "capability-health": 24, "conversation-training": 24, "courier-tracking": 1, "live-sources": 24, "mobile-notifications": 24, "participant-avatars": 24,
+  "capability-health": 24, "conversation-training": 24, "courier-tracking": 1, "live-sources": 24, "mobile-notifications": 1, "participant-avatars": 24,
   "prospect-scans": 24, "refresh-instagram-tokens": 24, "source-refresh": 168, "workflow-inbound": 1,
 };
 /** Margin after the period before a job counts as missed: a late start or a slow run is not a missed one. */

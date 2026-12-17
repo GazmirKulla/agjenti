@@ -90,7 +90,7 @@ export const NOT_COPIED: Record<string, string[]> = {
   "learning and memory": ["agent_training_events", "business_learning_notes", "business_learning_runs", "conversation_training_messages",
     "conversation_training_sessions", "conversation_training_suggestions", "knowledge_request_continuations", "knowledge_request_conversations", "knowledge_requests"],
   "campaigns and notifications": ["marketing_campaign_recipients", "marketing_campaigns", "marketing_preference_events", "marketing_preferences", "marketing_settings",
-    "mobile_notification_deliveries", "mobile_notification_events"],
+    "mobile_notification_deliveries", "mobile_notification_events", "mobile_notification_preferences"],
   "owner assistant, audit trail and background work": ["action_executions", "agent_configuration_audit", "agent_configuration_requests", "agent_configuration_snapshots",
     "agent_configuration_versions", "agent_turns", "assistant_conversations", "assistant_visual_requests", "assistant_workflow_changes", "benchmark_failure_cases", "agent_test_snapshots", "agent_test_runs",
     "business_action_outcomes", "business_actions", "business_attention_episodes", "business_attention_events", "business_attention_feedback", "business_attention_finding_runs",

@@ -51,12 +51,21 @@ export async function POST(request: Request) {
       if (error) throw error;
     } else {
       if (!["ios", "android"].includes(body.platform)) throw Error("platform");
-      // Remove queued messages before reassigning a device to another account.
-      const { error: clear } = await db
-        .from("mobile_notification_deliveries")
-        .delete()
-        .eq("token", body.token);
-      if (clear) throw clear;
+      // Remove queued messages before reassigning a device to another account. The app registers again at each
+      // start; for the same account that must not drop what is still on its way.
+      const { data: current, error: read } = await db
+        .from("mobile_devices")
+        .select("user_id")
+        .eq("token", body.token)
+        .maybeSingle();
+      if (read) throw read;
+      if (current && current.user_id !== user.id) {
+        const { error: clear } = await db
+          .from("mobile_notification_deliveries")
+          .delete()
+          .eq("token", body.token);
+        if (clear) throw clear;
+      }
       const { error } = await db
         .from("mobile_devices")
         .upsert({

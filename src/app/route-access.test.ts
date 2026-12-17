@@ -186,6 +186,7 @@ const ROUTES: Record<string, Entry> = {
   "api/mobile/agent-action": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/auto-reply": { kind: "user", checks: ["getRequestUser"] },
   "api/mobile/devices": { kind: "user", checks: ["getRequestUser"] },
+  "api/mobile/notification-preferences": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/mobile/home": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/mobile/home/work": { kind: "business", checks: ["requireBusinessAccess"] },
   "api/mobile/import": { kind: "business", checks: ["requireBusinessAccess"] },

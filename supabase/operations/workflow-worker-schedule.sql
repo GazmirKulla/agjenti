@@ -25,3 +25,12 @@ begin
   );
  $job$);
 end $$;
+
+-- Phone notifications: the outbox is drained every minute (a notification older than six hours is dropped as stale).
+select cron.schedule('agjenti-mobile-notifications','* * * * *', $job$
+ select net.http_get(
+  url := rtrim((select decrypted_secret from vault.decrypted_secrets where name='agjenti_app_url'),'/') || '/api/cron/mobile-notifications',
+  headers := jsonb_build_object('Authorization','Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name='agjenti_cron_secret')),
+  timeout_milliseconds := 60000
+ );
+$job$);

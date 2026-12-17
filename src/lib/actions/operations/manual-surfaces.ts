@@ -219,6 +219,7 @@ export const manualSurfaces = {
   "src/app/api/instagram/oauth/start/route.ts#POST": {"exception": "OAuth account connection lifecycle, started from the native app."},
   "src/app/api/mobile/devices/route.ts#POST": {"exception": "Device enrollment and notification tokens are bound to the current device."},
   "src/app/api/mobile/import/route.ts#POST": {"exception": "Explicit attachment/share intake on mobile."},
+  "src/app/api/mobile/notification-preferences/route.ts#POST": {"exception": "Personal phone notification switches of the signed-in member; not a business operation."},
   "src/app/api/webhooks/meta/route.ts#POST": {"exception": "Authenticated inbound provider delivery, not an owner operation."},
   "src/app/api/workflows/visual/route.ts#POST": {"legacy": "workflow_draft"},
 } satisfies Record<string, Coverage>;
