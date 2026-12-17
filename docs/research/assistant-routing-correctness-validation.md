@@ -239,3 +239,30 @@ implemented):
   - business advice → answer.
 - The production sequence.
 - No growth of instructions, no extra calls on the ordinary path.
+
+## Also for the next intelligence cycle: planner issues seen in the Progressive Verified Data smoke test (17 December)
+
+Five admin turns at Zana, 01:20–01:24 UTC (`progressive-verified-data-stage1-production-validation.md`). None comes
+from Stage 1, which adds no model call or model input. Recorded here, not fixed. Each needs a reproduction against the
+real model before a fix, and no fix may add instructions on the ordinary path or classify by wording.
+
+1. **Incomplete analytical requests.**
+   - `2741ac3d` ("compare this month with last month for orders, value and products"). The planner read orders and value
+     but never products, then answered that it cannot compare products "without verified data". It had attempts left.
+   - `90b794a6` ("a full analysis of this month's orders and products"). It read the order count and units by product,
+     but not the order value, then said the value "is not available in the data read".
+   - What fails: the answer is given while a part the owner asked for was readable but not read. The answer is honest
+     about the gap, so this is incompleteness, not fabrication.
+   - Direction to evaluate: a structural check of the planner's own output (requested measures against reads done)
+     before `clarify` is accepted, using fields the proposal already carries. No phrase lists.
+2. **Invalid analytics `group_by` requests.** `90b794a6` made two searches refused as `contract:group_by`, which used
+   both proposal repairs (`repairs.proposal: 2`). That is where the order value was lost. Check whether the reader
+   contract the model sees states the allowed `group_by` per metric, and whether the refusal tells the model the
+   allowed values.
+3. **Excessive context consumption.** Input tokens per turn were 48,372–132,882 (median 99,688). About 24k–27k per
+   planner call, and each search adds a call that resends the whole planning context. Measure the components (prompt,
+   offer, evidence, history) on these turns before changing anything (see the context audit,
+   `agent-core-intelligence-audit/03-prompt-and-context-audit.md`).
+4. **Low prompt cache use.** 70,198 of 482,959 input tokens were cached (14.5%). The first turn of the conversation
+   had 0 cached. Check the order of stable and variable parts of the planner input, and whether the cache prefix breaks
+   between calls in the same turn.

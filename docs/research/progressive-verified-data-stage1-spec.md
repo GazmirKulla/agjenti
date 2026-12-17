@@ -742,3 +742,11 @@ specification (F6), record the rest with their acceptance conditions, no other i
 
 **Separate, pre-existing:** the five-block Sources omission (`assistant-five-block-reply-omission.md`) is a correctness
 issue of its own. Stage 1 neither causes nor fixes it (the section is added only when the answer has at most 3 blocks).
+
+## 15. Production (2026-12-17)
+
+`main` `c70e8be2` in production. `ASSISTANT_STREAM_DATA=admins` since 01:18:50 UTC by the owner's decision; status
+streaming unchanged. G1 was not run. The five-turn admin smoke test at Zana is accepted as successful. **G2 is not fully
+passed**: reload parity, disconnect recovery, mobile layout, VoiceOver, browser delivery timing and a switch-off
+baseline remain. Measurements (server enqueue only, not browser delivery or rendering), preserved telemetry and the
+open items: `progressive-verified-data-stage1-production-validation.md`.

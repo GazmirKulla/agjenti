@@ -12,6 +12,10 @@ since 17:51 UTC (runtime only, applied by a restart). The production results are
 > research that records this note. Gate 3 results (real panel turns) are still not recorded here. See
 > `full-progressive-response-rendering-feasibility.md`, addendum §A6.
 
+> **Update 2026-12-17, 01:30 UTC.** Production runs `c70e8be2`, which adds Progressive Verified Data Stage 1.
+> `ASSISTANT_STREAM_DATA=admins` since 01:18:50 UTC. The status-streaming switch was not changed. Smoke test and open
+> items: `progressive-verified-data-stage1-production-validation.md`.
+
 ## 1. State
 
 | Milestone | State |
