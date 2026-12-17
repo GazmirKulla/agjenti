@@ -617,8 +617,8 @@ If an invariant cannot be kept, stop and report the conflict.
 
 ## 13. Implementation record (2026-12-17)
 
-**Branch:** `feat/progressive-verified-data`, local, not pushed, rebased onto `main` `b4dbf070` (code baseline
-`a72e2604`). **Switch:** `ASSISTANT_STREAM_DATA`, unset = off, values as `ASSISTANT_STREAM` (`off`, `admins`, `on`).
+**Branch:** `feat/progressive-verified-data`, local, not pushed, rebased onto `main` `7875aa6d`. Every commit after
+`a72e2604` is docs or the agent report; the code baseline is `a72e2604`, and the suite is the same on the new base. **Switch:** `ASSISTANT_STREAM_DATA`, unset = off, values as `ASSISTANT_STREAM` (`off`, `admins`, `on`).
 Production was not touched.
 
 ### 13.1 Changed files
@@ -717,4 +717,7 @@ The bounds stay those of today, with no increase: at most 8 units live, 64 KiB p
 - **No real-browser measurement yet.** Timing to the first unit and DevTools EventStream checks belong to the manual
   G1/G2 walkthrough on a running build with real data.
 - **No footer explanation line** (§13.2 A). The alternative is listed there.
+- **Reading the `streamed` event.** A controlled server refusal, such as an external-catalog price edit, ends the
+  stream as `failed` (status 400; planning `gave_up`). Its units then count as not retained, which is correct. But the
+  terminal `failed` there is a refusal, not a streaming fault.
 - **Coverage.** Analytics readings only. Discovery, calculation and lookup readers stay outside the allowlist.
