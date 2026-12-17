@@ -3,7 +3,8 @@ import { MAX_METRICS, storableHref } from "./blocks";
 import type { EvidenceClass, ReaderTurn } from "./readers";
 import { formatValue } from "@/lib/presentation/format";
 import { defaultComponent } from "@/lib/presentation/composition";
-import { LIMITS, type Component, type Surface } from "@/lib/presentation/protocol";
+import { LIMITS, type Component, type Dataset, type Surface } from "@/lib/presentation/protocol";
+import { EVIDENCE_LABEL } from "@/lib/presentation/fields";
 import { readSurface } from "@/lib/presentation/validate";
 
 /** How each evidence class is named to the owner beside its source. Display labels only. */
@@ -88,6 +89,32 @@ export function currencyParts(turn: Pick<ReaderTurn, "readings">, bound: Readonl
 }
 
 const PARTS_TITLE = "Vlerat sipas monedhës", PARTS_NOTE = "Monedhat mbahen veç dhe nuk mblidhen.";
+
+/**
+ * P0-3: a partial reply's single values (a count, one currency's amount), from the turn's analytics datasets the caller
+ * found eligible (fitted, not cut, not already a currency part), as items of the same metrics block as the currency
+ * parts. Each item is the dataset's own label and value (money as its formatted amount and currency, never summed), its
+ * evidence class when it is not a verified record, and "të dhëna të paplota" when its reading was incomplete. The block
+ * note says the values are readings, not an answer: an incomplete answer is never shown as complete, apart from any
+ * dataset's own incompleteness. Items beyond the block's limit are left out and counted in the note.
+ */
+export function valuesRead(parts: MetricsBlock | null, datasets: Record<string, Dataset>, ids: readonly string[]): MetricsBlock | null {
+  const scalars = ids.flatMap(id => { const d = datasets[id]; return d?.shape === "scalar" ? [d] : []; });
+  if (!scalars.length) return parts;
+  const items = scalars.map(d => {
+    const count = d.unit === "count" && typeof d.value === "number" && Number.isSafeInteger(d.value) && d.value >= 0;
+    const evidence = d.provenance.evidence ? EVIDENCE_LABEL[d.provenance.evidence] : null;
+    const note = [count ? null : formatValue(d.value, d.unit, d.currency), evidence, d.provenance.partial ? "Nga të dhëna të paplota" : null, d.note]
+      .filter(Boolean).join(" · ").slice(0, 400);
+    return { label: d.label.slice(0, 200), value: count ? d.value as number : null, ...(note ? { note } : {}) };
+  });
+  const all = [...parts?.items ?? [], ...items];
+  const shown = all.slice(0, MAX_METRICS), left = all.length - shown.length;
+  const note = [READ_NOTE, parts?.note, left ? `${left} vlera të tjera të lexuara nuk u shfaqën.` : null].filter(Boolean).join(" ").slice(0, 400);
+  return { type: "metrics", version: 1, title: READ_TITLE, items: shown, note };
+}
+
+const READ_TITLE = "Vlerat e lexuara", READ_NOTE = "Të lexuara para se përgjigjja të ndërpritej: të dhëna, jo përgjigje e plotë.";
 
 /**
  * P0-4 residual: the currency parts and the Sources as one metrics block, for a reply that would otherwise have more
