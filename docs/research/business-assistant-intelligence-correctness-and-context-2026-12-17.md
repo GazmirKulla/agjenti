@@ -646,3 +646,76 @@ No paid model calls, no production reads or writes, no migrations, no switch cha
 | `blocks.ts`, `finish` (P0-4) | tests only (R4) | owns the five-block analysis | Claude CLI implements; this branch supplies cases |
 | `read-data.ts` | untouched | Stage 2 allowlist | batched reads wait for it |
 | `panel.tsx`, `globals.css`, `waiting-bubble.tsx` | untouched | uncommitted UI work | none |
+
+---
+
+# Part III: third batch (17 December): coordination plans (nothing here is implemented)
+
+## 18. Stage 2 handoff (Claude CLI, `research/progressive-tool-results` fd8c43c9): root causes and plan
+
+All four are confirmed on `main` at the cited lines.
+
+| # | Root cause (verified in code) | Fix (owner: this workstream unless noted) | Planner input changes? | Test |
+|---|---|---|---|---|
+| S1 | `readers.ts:469` passes the reader's whole `output` to `collectDatasets`; `fit` (`:512–532`) may drop facts (`evidence_budget:`), so a dataset and its offer label can exist for evidence the model never saw | Give the builders the fitted fact set: a dataset is kept only when every fact it derives from was fitted (fact→dataset relation by cite key / finding id, set in code). No dataset is built from unfitted facts | Only on turns with a budget drop (0 of 247 reads in 45 days) | Invert CLI's S1 test; R-test: budget drop → no dataset, no label in `describeOffer` |
+| S2 | `reader-datasets.ts:259` keeps the first holder of a positional key (`finding{i}_support`, `follow_ups`, …) | Content-derived keys within the key grammar: `finding_<8-hex of finding id>_support`, `follow_ups_<6-hex of args>`; orders keep their number. Analytics is already content-hashed | **Yes, every discovery turn** (offer ids) → path-diff characterization and snapshot update in the same commit | Invert CLI's S2 test; two discovery reads bind their own findings |
+| S3 | `Metric`/`Chart` (`presentation-surface.tsx:30–57`) and `text.ts:66–77` render no evidence class | Renderer badge: CLI implements (display only), option (a) accept the analytics label repetition for now. Text form (`text.ts`, stored history): this workstream, with a path diff | Text form changes stored history text (model history on later turns) | Every component × evidence value; `verified` renders nothing |
+| S7 | `reader-datasets.ts:127` `note.slice(0,160)` over parts joined with the stale notice last | Option A: order parts by importance (stale first), fit whole sentences only | Label text only on long notes | CLI's two S7 cases |
+
+Order: S1 → S3 renderer (CLI, independent) → S2 → S3 text → S7. S1 first because any context reduction (P0-5,
+batched reads) turns it live. CLI's Stage 2 guards (E-FRESH, E-FIT, E-STANDING, E-FIRST) stay until each fix lands;
+their tests are expected to fail first when S1/S2 change the codes or keys, then are rerun with Stage 2's integration test.
+
+## 19. P0-3 (approved for local implementation): constraints from S1/S2 and the finish path
+
+- Readings used by the recovery: only those that already passed the evidence contract **and** fit (the turn's fitted
+  facts and the datasets of reads whose reason is not `evidence_budget:`). Until S2 is fixed, at most the first read of
+  a positional-key reader kind (same rule as CLI's E-FIRST), so a recovered answer cannot bind the wrong finding.
+- Built through the existing `finish` path and its builders (citations, currency parts, Sources, Stage 1 section), no
+  new presentation code; the recovery passes a server-composed message (codes → fixed owner text) to `finish`.
+- Eligibility, budget and effect rules as §13.1; `answered: false`; telemetry `gave_up` with the original planner
+  failure kept (`failure` unchanged) plus `recovered: partial_from_readings`.
+- Coordination: CLI's S1/S2/S3/S7 and the Stage 1 supplementary section dispositions (`bound`/`sectioned`/
+  `not_retained`) are inputs, not changed by P0-3. R5 becomes permanent tests on the real finish and persistence paths.
+
+## 20. Contracts prepared for separate approval (not implemented)
+
+Each lists what the server can guarantee deterministically and what stays model-dependent. None adds a model call,
+a classifier or keyword routing.
+
+**20.1 Coverage contract.** The answering proposal carries `coverage: [{ part, status, readings, code }]` with `part`
+a short quote of the owner's words (provenance only), `status ∈ answered | not_read | unavailable | needs_clarification`.
+- Deterministic: every `readings` id exists in the turn; `answered` needs at least one bound reading; `unavailable`
+  for a metric is refused when the catalog says `available`; `not_read` while searches remain triggers one repair
+  within the existing budget; the owner sees the not-answered parts in a server-written line.
+- Model-dependent: whether the list names every part the owner asked for (a quote proves only that the words occur,
+  R6). Live evaluation: multi-part requests, paraphrases, negated parts ("not the products"), continuations.
+
+**20.2 Owner-declared evidence classification.** Knowledge records reach the planner raw (`readRecords`), with no
+class. Proposal: a reader-level class `owner_declared` (owner-authored knowledge, owner answers to customer questions)
+set in code from the record's source column, mapped to the protocol's `declared`; imported website/Instagram
+knowledge keeps a separate `source_declared` (decision needed: one class or two).
+- Deterministic: the class comes from the storage source, never from text. Model-dependent: none.
+
+**20.3 Automation actor contract (V5).** `automation_plan` must carry `reading: { actor: agent | owner | staff,
+evidence (quote), alternatives: [actor] }`; when `alternatives` is non-empty the server turns the proposal into the
+existing clarification (no plan is built); `toActionPlan` merges behaviours that share one capability into one step.
+- Deterministic: presence and shape, quote provenance, the clarification when alternatives are declared, the merge.
+- Model-dependent: that the model declares the alternatives at all for an ambiguous "plan". Live evaluation with the
+  two V5 phrasings and their paraphrases.
+
+## 21. Context optimization: telemetry first
+
+`benchmark/assistant-context/planner-calls-report.mjs <container.log>` groups the P0-1 per-call records by model,
+attempt, schema fingerprint, instructions fingerprint, cache configuration, cold / warm-from-earlier-turn /
+subsequent-in-turn (approximated per business and instructions fingerprint within a retention window), repairs and
+reader pattern, with input and cached sums, unknown counts and reconciliation. It reads a saved log only. Its output
+is observational; P0-5 needs a before/after comparison on the same traffic mix, not a correlation between groups.
+The constrained presentation schema stays (§13.5).
+
+## 22. Batched reads (high-priority follow-up, design only)
+
+To be coordinated with CLI before code: evidence fitting runs once over the batch in the declared order (S1 rules);
+dataset ids content-derived (S2) before batches allow two reads of one kind; partial acceptance per item with codes;
+progressive emission per item in declared order with a stable sequence id (Stage 2 hook); E-FIRST/E-FRESH semantics
+defined for "earlier in the batch". No change to MAX_SEARCHES or attempts.
