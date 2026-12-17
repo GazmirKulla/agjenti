@@ -148,7 +148,11 @@ It changes the offer ids on every discovery turn, so it needs:
 - the Stage 2 E-FRESH revalidation.
 
 Persisted replies are unaffected, because stored surfaces carry their own data keys. Batched reads (report §22)
-depend on it. **Request:** approval to implement S2 with that path diff, coordinated with Desktop's batched-reads
+depend on it.
+Desktop's report (`research/intelligence-efficiency-pta-2026-12-17`, `88f4587d`) adds a second dependant:
+- **Its E2 proposal** (a slot-id presentation schema) depends on S2.
+- **Its production finding:** all 3 second-attempt planner calls cached 0 tokens after the response schema changed.
+  The replay's attempt-0 schema fingerprint matches production. **Request:** approval to implement S2 with that path diff, coordinated with Desktop's batched-reads
 design.
 
 ## 6. A4: scalar values in P0-3 partial replies (PROPOSAL, not implemented)
