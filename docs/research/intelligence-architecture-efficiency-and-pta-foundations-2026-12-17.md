@@ -15,9 +15,14 @@ the Coolify container log read in the browser (telemetry lines only: codes, numb
 deterministically through the real planner path with a scripted model; **(C)** read from code; **(E)** estimate from
 stated assumptions; **(H)** hypothesis; **(U)** unknown / not verified.
 
-**Coordination.** Claude CLI (`fix/evening-correctness-cli`) took S1 (evidence fitting in `readers.ts`), S3 renderer,
-the P0-4 residual, P0-3 scalar values and Stage 2a test gaps. This workstream edited no source file; its only write is
-this document. S2, S7, S3 text form, §20.2 and the coverage contract are unowned this evening.
+**Coordination.** Claude CLI branch `fix/evening-correctness-cli` (`85792dbb` on `42c716df`, local, not pushed;
+report `intelligence-correctness-progressive-composition-and-pta-foundations-2026-12-17.md`) implemented: S1 (datasets
+built from fitted facts only; reason code, `cutReads` and `readDataCollected` unchanged), the P0-4 residual (currency
+parts and Sources merged into one block when the fold declines), the S3 renderer badge, S7 (notes over 160 chars), and
+a new finding **A5**: follow-up links with a `#fragment` failed `dashboardHref`, so `parseBlocks` dropped the whole
+Sources block (four production replies on 17 Dec with follow-up data and no Sources), fixed via `storableHref`.
+Proposals only there: S2, P0-3 scalar values, the §20 contracts. This workstream edited no source file; its only write
+is this document. Still unowned: S2, the S3 text form.
 
 ---
 
@@ -257,7 +262,7 @@ it helps attempt 0 and same-schema calls (R1 calls 2–3). **Order: after E2**, 
 
 ### E6 Batched independent reads
 
-As IC §13.4 / §22; unchanged. Dependencies now concrete: S1 (CLI, in progress), S2 (unowned), Stage 2a per-item
+As IC §13.4 / §22; unchanged. Dependencies now concrete: S1 (implemented on the CLI branch, not merged), S2 (unowned, proposal only), Stage 2a per-item
 emission (on for admins). Production shows multi-read turns are a minority today (0 of 5 turns read twice; 30-day
 reads/answers ≈ 0.8), so the benefit is concentrated on multi-part analytics. PTA: **Neutral**.
 
@@ -334,7 +339,8 @@ Training ─► conversation-training sessions ─► suggestions (approve/apply
 | Available but never retrieved | `reply_suggestions` (no reader; outcome comparison never computed) | C, D |
 | Available but never retrieved | Messages skipped with auto-reply off: stored, never interpreted (3,417 turns / 30 d) | C, D |
 | Retrieved but not passed with its class | Owner knowledge reaches the planner as raw rows, no evidence class (IC §20.2) | C |
-| Passed but not represented in the answer | Readings fitted out by the evidence budget (S1, CLI in progress) | C |
+| Passed but not represented in the answer | Readings fitted out by the evidence budget (S1, fixed on the CLI branch, not merged) | C |
+| Lost between stages | A5: follow-up links with `#fragment` made `parseBlocks` drop the whole Sources block (4 production replies, 17 Dec; fixed on the CLI branch, not merged) | D (CLI), C |
 | Persisted but not reused | Customer interpretation (structured observation) is not persisted for reuse by suggestion, attention or learning | C |
 | Persisted but not reused | `context_scope` on findings exists but is null on all rows | D |
 | Recomputed | Planner static context per attempt (IC §3); reply suggestion re-reads the whole conversation each request | M, C |
@@ -486,11 +492,11 @@ PTA Foundation Assessment for the five:
 2. **#2 suggestion outcome report** (read-only) and **E3** — independent, no migration.
 3. **E1** migration (approval) — before onboarding pilots who will be billed.
 4. **#4 owner answers → proposed knowledge** — within Customer Agent phase 1 (owner's group order).
-5. CLI's S1 lands → S2 (owner to assign) → **E2** schema (approval, live eval) → **E5** P0-5 → **E6** batched reads.
+5. CLI branch merged (S1, P0-4 residual, A5, S7) → S2 (owner to assign) → **E2** schema (approval, live eval) → **E5** P0-5 → **E6** batched reads.
 6. PTA research continues only after 1–5: persisted interpretation (S-b) design, then an observation pilot with
    auto-reply off on one business, interpretation-only, metered by E1.
 
-Dependencies: E2 ← S2 ← S1 (CLI); E6 ← S1, S2, Stage 2a ordering; observation ← E1, S-b; #4 ← CA group 1 open.
+Dependencies: E2 ← S2 ← S1 (CLI branch `85792dbb`); E6 ← S1, S2, Stage 2a ordering; observation ← E1, S-b; #4 ← CA group 1 open.
 
 ---
 
