@@ -723,4 +723,58 @@ describe("Stage 1 · Progressive Verified Data through the route (ASSISTANT_STRE
     await new Promise(resolve => setTimeout(resolve, 10));
     expect(readDataEvents()).toEqual([]);
   });
+
+  describe("Stage 2a · ASSISTANT_STREAM_DATA_READERS", () => {
+    const previousReaders = process.env.ASSISTANT_STREAM_DATA_READERS;
+    afterEach(() => { if (previousReaders === undefined) delete process.env.ASSISTANT_STREAM_DATA_READERS; else process.env.ASSISTANT_STREAM_DATA_READERS = previousReaders; });
+
+    it("reaches the request's session, read at each request; unset, unknown or discovery is Stage 1", async () => {
+      process.env.ASSISTANT_STREAM_DATA = "on";
+      for (const value of [undefined, "", "discovery,foo", "analytics,follow_up,order_detail", "follow_up"]) {
+        if (value === undefined) delete process.env.ASSISTANT_STREAM_DATA_READERS; else process.env.ASSISTANT_STREAM_DATA_READERS = value;
+        reset(); m.plan.mockImplementation(reading(null, []));
+        await (await streamed(plan())).text();
+      }
+      expect(seen.map(s => (s as { readers: readonly string[] }).readers)).toEqual([["analytics"], ["analytics"], ["analytics"],
+        ["analytics", "follow_up", "order_detail"], ["analytics", "follow_up"]]);
+    });
+
+    it("with the data switch off, the reader list admits nothing: no carrier at all", async () => {
+      process.env.ASSISTANT_STREAM_DATA = "off";
+      process.env.ASSISTANT_STREAM_DATA_READERS = "analytics,follow_up,order_detail";
+      m.plan.mockImplementation(reading(null));
+      await (await streamed(plan())).text();
+      expect(seen).toEqual(["absent"]);
+      expect(readDataEvents()).toEqual([]);
+    });
+
+    it("skipped reads: on the timing line and, only when there are any, in the streamed reason; one charge", async () => {
+      process.env.ASSISTANT_STREAM_DATA = "on";
+      process.env.ASSISTANT_STREAM_DATA_READERS = "analytics,follow_up,order_detail";
+      m.plan.mockImplementation(async (access: DataAccess) => {
+        const data = access.session.data!;
+        await access.session.timing.measure("planner_model", async () => undefined);
+        await access.session.timing.measure("reader", async () => { data.skipped.standing = 1; });
+        await access.session.timing.measure("reader", async () => { data.collected++; data.transport.attempted++; if (data.emit!("follow_ups", SURFACE)) data.transport.enqueued++; });
+        data.dispositions = { follow_ups: "sectioned" };
+        return { message: "Sot ke 3 porosi." };
+      });
+      await read(await streamed(plan()));
+      expect(timingLine()).toMatchObject({ data: { attempted: 1, enqueued: 1, collected: 1, skipped: { standing: 1 } } });
+      await vi.waitFor(() => expect(readDataEvents()).toEqual([expect.objectContaining({ reason: "att:1:inv:0:enq:1:drop:0:b:0:s:1:nr:0:sk:1:completed" })]));
+      expect(m.counted.size).toBe(1);
+      expect(m.charge).toHaveBeenCalledTimes(1);
+    });
+
+    it("only skipped reads: the streamed event still says so", async () => {
+      process.env.ASSISTANT_STREAM_DATA = "on";
+      process.env.ASSISTANT_STREAM_DATA_READERS = "order_detail";
+      m.plan.mockImplementation(async (access: DataAccess) => {
+        access.session.data!.skipped.fit = 1;
+        return { message: "Sot ke 3 porosi." };
+      });
+      await read(await streamed(plan()));
+      await vi.waitFor(() => expect(readDataEvents()).toEqual([expect.objectContaining({ reason: "att:0:inv:0:enq:0:drop:0:b:0:s:0:nr:0:sk:1:completed" })]));
+    });
+  });
 });

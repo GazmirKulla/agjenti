@@ -1,6 +1,8 @@
 /**
  * Progressive Verified Data, Stage 1 (docs/research/progressive-verified-data-stage1-spec.md; contract amendment 2,
- * progressive-streaming-m0-contract.md §14). Pure: datasets in, surfaces and codes out. No model, reader, query or I/O.
+ * progressive-streaming-m0-contract.md §14), and Stage 2a, Progressive Tool Results for follow-ups and order reads
+ * (docs/research/progressive-tool-results-stage2-spec.md; amendment 3, §15, 2a scope). Pure: datasets and reader codes
+ * in, surfaces and codes out. No model, reader, query or I/O.
  *
  * Two products, both built only from datasets an allowlisted reader of this turn already returned:
  * - a live unit: one reading's datasets as a display-only surface, sent before the answer as data read so far;
@@ -17,16 +19,32 @@ import { SURFACE_VERSION, type Component, type Dataset, type Surface } from "@/l
 import { readSurface } from "@/lib/presentation/validate";
 import { MAX_BLOCKS, MAX_BLOCKS_BYTES, storableBlocks, type MessageBlock } from "./blocks";
 
-/** Stage 1: analytics only. Its datasets carry their own provenance, coverage and currency parts. */
-export const READ_DATA_READERS: readonly string[] = ["analytics"];
-export const READ_DATA_SHAPES: readonly Dataset["shape"][] = ["scalar", "series", "distribution", "records"];
+/**
+ * Every reader this code can send, and the shapes each may send (amendment 3 §15.2). Which of them a request uses is the
+ * server's setting (stream-policy.ts `dataReaders`): Stage 1 is analytics alone. Discovery is not here: it has its own
+ * gate (stored AI interpretations; the evidence class on every component first).
+ */
+export const READ_DATA_SHAPES = {
+  analytics: ["scalar", "series", "distribution", "records"],
+  follow_up: ["distribution"],
+  order_detail: ["records", "scalar", "steps"],
+} as const satisfies Record<string, readonly Dataset["shape"][]>;
+export type ReadDataReader = keyof typeof READ_DATA_SHAPES;
+export const READ_DATA_READERS = Object.keys(READ_DATA_SHAPES) as readonly ReadDataReader[];
+export const isReadDataReader = (kind: unknown): kind is ReadDataReader => typeof kind === "string" && Object.hasOwn(READ_DATA_SHAPES, kind);
+/** Stage 1's allowlist: what a request uses when nothing else is set, or the setting is not understood. */
+export const STAGE1_READERS: readonly ReadDataReader[] = ["analytics"];
 /** UI text of the stored section's heading, in the request's dashboard language (owner decision B3). Digit-free. */
 export const READ_DATA_HEADING = { sq: "Të dhëna shtesë të lexuara", en: "Additional data read" } as const;
 export type ReadDataLanguage = keyof typeof READ_DATA_HEADING;
 
-/** One reading whose datasets were collected this turn: their ids in the reader's order, and how many model requests
- * had started when they were collected (a later request carried them, see `withReadData`). */
-export type ReadUnit = { ids: string[]; at: number };
+/** One unit whose datasets were collected this turn: the reader, its dataset ids in the reader's order, and how many model
+ * requests had started when they were collected (a later request carried them, see `withReadData`). An analytics unit is
+ * one reading with every currency part; any other reader's unit is one dataset (amendment 3 §15.3). */
+export type ReadUnit = { kind: ReadDataReader; ids: string[]; at: number };
+
+/** Why an allowlisted read's datasets were not collected (amendment 3 §15.4): codes only. */
+export type Skipped = "fit" | "standing";
 
 /** What happened to a unit in the final reply. Presentation outcomes only: none of them says the reading was wrong. */
 export type Disposition = "bound" | "sectioned" | `not_retained:${NotRetained}`;
@@ -41,8 +59,12 @@ export type ReadDataSession = {
   emit?: (unit: string, surface: Surface) => boolean;
   /** performance.now() at the handler's start: `firstEnqueuedMs` is measured from it, like the timing line's totalMs. */
   startedAt: number;
+  /** The readers this request may collect (stream-policy.ts `dataReaders`); Stage 1 is analytics alone. */
+  readers: readonly ReadDataReader[];
   /** Units (readings of an allowlisted reader) whose datasets this turn collected, live or not. */
   collected: number;
+  /** Reads of an allowlisted reader left out by an eligibility rule, by code (never sent, never in the section). */
+  skipped: Partial<Record<Skipped, number>>;
   /** Transport, codes and numbers only: units built, refused as invalid (never sent), enqueued on the response stream,
    * and refused by the writer. `enqueued` is server emission, never browser receipt. */
   transport: { attempted: number; invalid: number; enqueued: number; dropped: number; firstEnqueuedMs?: number };
@@ -50,17 +72,48 @@ export type ReadDataSession = {
   dispositions?: Record<string, Disposition>;
 };
 
-export function readDataSession(on: boolean, language: ReadDataLanguage, startedAt = performance.now()): ReadDataSession {
-  return { on, language, startedAt, collected: 0, transport: { attempted: 0, invalid: 0, enqueued: 0, dropped: 0 } };
+export function readDataSession(on: boolean, language: ReadDataLanguage, startedAt = performance.now(),
+  readers: readonly ReadDataReader[] = STAGE1_READERS): ReadDataSession {
+  return { on, language, startedAt, readers, collected: 0, skipped: {}, transport: { attempted: 0, invalid: 0, enqueued: 0, dropped: 0 } };
+}
+
+/** The server code `fit` (readers.ts) gives a read when the evidence budget left some of its facts out of the model's input. */
+export const EVIDENCE_BUDGET_REASON = "evidence_budget:";
+/** What a reader returned for this request, as runReader gives it to the planner: its status, its reason code and the
+ * facts that reached the model (fitted), each with its standing. */
+export type ReadResult = { status?: unknown; reason?: unknown; facts?: readonly { standing?: unknown }[] };
+
+/**
+ * Whether an allowlisted read's datasets may be collected (amendment 3 §15.4), from codes only:
+ * - analytics: always, exactly as Stage 1 (its datasets carry their own coverage and currency parts);
+ * - fit: every fact of the read reached the model (no evidence-budget omission), so nothing is shown the model did not read;
+ * - standing: the read is `read` and every fact that reached the model stands `current`. All facts, not the first: an
+ *   order's own record (pending verification with its order system reads `incomplete`), each recorded change and each
+ *   parcel event must all hold as read, or none of the order is shown early.
+ * Returns null when eligible, else the code.
+ */
+export function eligibility(kind: ReadDataReader, read: ReadResult): Skipped | null {
+  if (kind === "analytics") return null;
+  if (typeof read.reason === "string" && read.reason.startsWith(EVIDENCE_BUDGET_REASON)) return "fit";
+  const facts = read.facts ?? [];
+  if (read.status !== "read" || !facts.length || !facts.every(f => f.standing === "current")) return "standing";
+  return null;
+}
+
+/** The units of one read: an analytics reading is one unit (its currency parts together); any other reader's datasets
+ * are one unit each, so an answer that shows one of them never holds the others back. */
+export function unitsOf(kind: ReadDataReader, ids: readonly string[], at: number): ReadUnit[] {
+  return kind === "analytics" ? [{ kind, ids: [...ids], at }] : ids.map(id => ({ kind, ids: [id], at }));
 }
 
 /** Sends one live unit when this request streams; counts it as attempted, invalid, enqueued or dropped. Never throws. */
-export function emitUnit(session: ReadDataSession | undefined, ids: readonly string[], datasets: Record<string, Dataset>, businessId: string) {
+export function emitUnit(session: ReadDataSession | undefined, ids: readonly string[], datasets: Record<string, Dataset>, businessId: string,
+  kind: ReadDataReader = "analytics") {
   if (!session?.on || !session.emit) return;
   const t = session.transport;
   try {
     t.attempted++;
-    const made = liveUnit(ids, datasets, businessId);
+    const made = liveUnit(ids, datasets, businessId, kind);
     if ("invalid" in made) { t.invalid++; return; }
     if (session.emit(made.unit, made.surface)) {
       t.enqueued++;
@@ -72,7 +125,11 @@ export function emitUnit(session: ReadDataSession | undefined, ids: readonly str
 /** The unit's identity on the wire and in tracking: its dataset ids, sorted, joined by ",". */
 export const unitKey = (ids: readonly string[]) => [...ids].sort().join(",");
 
-const allowed = (dataset: Dataset | undefined): dataset is Dataset => !!dataset && READ_DATA_SHAPES.includes(dataset.shape);
+/** A dataset in a shape its reader may send; for a Stage 2 reader, also one that reader built (its own provenance). The
+ * analytics rule is Stage 1's, unchanged. */
+const allowed = (kind: ReadDataReader, dataset: Dataset | undefined): dataset is Dataset => !!dataset
+  && (READ_DATA_SHAPES[kind] as readonly string[]).includes(dataset.shape)
+  && (kind === "analytics" || dataset.provenance.reader === `assistant.reader.${kind}`);
 
 /** A surface of `ids` in order: `defaultComponent` per dataset under one container, nothing else. */
 function surfaceOf(root: Component, prefix: string, ids: readonly string[], datasets: Record<string, Dataset>): Surface {
@@ -86,10 +143,10 @@ function surfaceOf(root: Component, prefix: string, ids: readonly string[], data
  * A live unit for one reading, or the reason it cannot be sent. Every currency part of the reading travels together:
  * the unit is all of the reading's datasets or nothing.
  */
-export function liveUnit(ids: readonly string[], datasets: Record<string, Dataset>, businessId: string):
+export function liveUnit(ids: readonly string[], datasets: Record<string, Dataset>, businessId: string, kind: ReadDataReader = "analytics"):
   { unit: string; surface: Surface } | { invalid: string } {
   if (!ids.length || ids.length > 8) return { invalid: "size" };
-  if (!ids.every(id => allowed(datasets[id]))) return { invalid: "shape" };
+  if (!ids.every(id => allowed(kind, datasets[id]))) return { invalid: "shape" };
   const read = readSurface(surfaceOf({ id: "read_unit", type: "stack", direction: "vertical", children: [] }, "ru", ids, datasets), businessId);
   return read.ok ? { unit: unitKey(ids), surface: read.surface } : { invalid: read.issues[0]?.code ?? "invalid" };
 }
@@ -133,7 +190,7 @@ export function withReadData(reply: { message: string; blocks?: MessageBlock[] }
     // A reading's parts are shown together or not at all: never one part in the answer and another below it.
     else if (shown) dispositions[key] = "not_retained:partial_unit";
     else if (unit.at >= input.modelStarted) dispositions[key] = "not_retained:unsent";
-    else if (!unit.ids.every(id => allowed(input.datasets[id]))) dispositions[key] = "not_retained:shape";
+    else if (!unit.ids.every(id => allowed(unit.kind, input.datasets[id]))) dispositions[key] = "not_retained:shape";
     else candidates.push(unit);
   }
   const unchanged = { reply, outcome: { dispositions, sectioned: 0, bytes: 0 } };

@@ -257,3 +257,43 @@ idempotent per request (falls back to `consume_assistant_message` outside a conv
 `consumeAssistantMessage`. §4.1: in stream mode the route writes the `[assistant.timing]` line at the terminal event.
 §7: production is the Coolify standalone Docker image (`Dockerfile`; `www.agjenti.app` resolves to a VPS, no Vercel
 headers); `maxDuration` has no effect there, so the proxy's timeouts bound a stream.
+
+## 15. Amendment 3: progressive tool results, Stage 2a scope (owner decision O-S2-4, 2026-12-17)
+
+Amendment 2 ("verified data before the terminal event") is the §14 text in
+`progressive-verified-data-stage1-spec.md`. It is in production for platform administrators
+(`ASSISTANT_STREAM_DATA=admins`). This amendment extends it, **for Stage 2a only**. Discovery (Stage 2b) needs a
+separate decision. Design: `progressive-tool-results-stage2-spec.md`.
+
+**15.1 Unchanged.** These stay exactly as they are, and the version is never raised:
+- protocol v1, the `data` event, its payload grammar and its size bounds;
+- §14's rules: display only, validated per business, never in `content`, section after Sources;
+- every §3/§13 guarantee: durability, one charge per request, recovery from history, no resend.
+
+**15.2 Readers and shapes.** Besides `analytics` (Stage 1), the server may send:
+- `follow_up`: distribution;
+- `order_detail`: records, scalar, steps.
+
+The setting `ASSISTANT_STREAM_DATA_READERS` (read at each request) adds them. Analytics is always included. Unset,
+empty or unrecognised values mean Stage 1. Any other reader needs a new amendment.
+
+**15.3 Units.** An analytics unit is one reading with every currency part (unchanged). A `follow_up` or `order_detail`
+unit is **one dataset**. A unit holds only datasets its read added to the turn, built by that reader
+(`provenance.reader`).
+
+**15.4 Eligibility (codes only).** A `follow_up` or `order_detail` read is sent and kept only when:
+- (a) every fact of the read reached the model's evidence, i.e. the reason is not `evidence_budget:`;
+- (b) the read's status is `read`;
+- (c) **every** fact that reached the model stands `current`.
+
+So an order pending verification with its order system is never sent early. A read that is not eligible is counted
+(`skipped`) and is neither sent nor sectioned. It stays bindable by the answer as before.
+
+**15.5 Unbound units.** As in Stage 1, a unit the answer does not show goes into the existing supplementary section
+(O-S2-3), under the same F1–F4 rules. The section always yields first, and never displaces a block of the answer.
+
+**15.6 Client duties.** As in §14, plus: provisional data is never rendered inside a live region that announces it
+whole (F2). The status region says only the step and how many readings arrived.
+
+**15.7 Not in this amendment.** Discovery and stored AI interpretations; any reader without server-built datasets;
+token or planner streaming; actions, proposals, confirmations or controls before the terminal event.

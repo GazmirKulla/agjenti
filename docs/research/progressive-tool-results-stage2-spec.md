@@ -29,8 +29,39 @@ marked passed (see "Owner decisions and gate status" below).
   render (M2) and one live disconnect. VoiceOver on a real device is also outstanding.
 - **S2-C0:** partly met. F2 is fixed; Desktop's overlap is reviewed (handoff §7), but their branch is not on `main`.
   This spec must be re-verified after it lands.
-- **S2-G0:** see the branch's final report (suite, tsc, eslint, build).
+- **S2-G0 (local, 2026-12-17): passed.** `vitest` 630 files / 5,079 tests passed, 0 failed; `tsc --noEmit` clean;
+  eslint 0 errors (17 pre-existing warnings in untouched files); `npm run build` passed, with the lab routes 404 in
+  production; `yarn e2e:streaming-runtime` 3/3; lab Chromium check passed at 375 and 1280 px.
 - **S2-G1 onward:** not started.
+
+**Implemented vs deployed vs enabled (2026-12-17).**
+
+| Capability | Implemented | Deployed | Enabled |
+|---|---|---|---|
+| Stage 1 analytics data (`ASSISTANT_STREAM_DATA`) | yes | yes (`c70e8be2`) | admins only |
+| F2 live-region fix | this branch | no | n/a (display) |
+| Stage 2a `follow_up`, `order_detail` (`ASSISTANT_STREAM_DATA_READERS`) | this branch | no | no (variable unset anywhere) |
+| Stage 2b discovery | no | no | no |
+| Evidence badge on metric and chart (S3) | prepared only (handoff §8.1) | no | no |
+
+**Unresolved risks.**
+- R1: VoiceOver/TalkBack behaviour of the F2 structure is not verified on a device. `aria-live="off"` inside a
+  `role="log"` is standard, but screen readers differ.
+- R2: Browser arrival vs render (M2) and a live disconnect are not measured (P1–P3 deferred). G2 stays open.
+- R3: A provisional unit is visible on turns that then fail. That is accepted Stage 1 semantics, now covering orders
+  and follow-ups too (§B.14).
+- R4: `service.ts` will conflict textually with Desktop's branch: imports adjacent to `:46`, and `finish` if their
+  P0-4 lands. Resolve by rebasing this branch after theirs, then rerunning both integration tests (handoff §7).
+- R5: E-FIT depends on the `evidence_budget:` code. If Desktop renames it, `read-data.stage2.test.ts` fails on
+  purpose.
+- R6: S1/S2/S3/S7 remain in production, independent of this branch.
+
+**Owner decisions still open.**
+- O-1: Approve this branch for independent review, then merge order relative to Desktop's branch (recommended:
+  Desktop's `service.ts` work first).
+- O-2: P1–P3, or another real-transport session, to close G2 (needs paid turns).
+- O-3: When to set `ASSISTANT_STREAM_DATA_READERS` (admins first) after deploy.
+- O-4: Evidence badge (handoff §8.1): ship with the analytics repetition (a), or wait for Desktop's label change (b).
 
 **Permanent artifacts (replacing the scratchpad copies cited below):**
 - `e2e/progressive-data/h1-synthetic-stream.js` (installs on a local host only) and `m2-arrival-render.js`;
@@ -564,6 +595,110 @@ modified.
 - **O-S2-4:** sign amendment 3.
 
 ---
+
+## B.14 Stage 2a as implemented (local; not deployed; not enabled)
+
+**Code.**
+- `read-data.ts`:
+  - `READ_DATA_SHAPES` is a per-reader map (analytics as in Stage 1, `follow_up` distribution, `order_detail` records,
+    scalar, steps).
+  - `ReadUnit.kind`.
+  - `unitsOf` gives analytics one unit per reading, and other readers one unit per dataset.
+  - `eligibility` covers E-FIT and E-STANDING (status `read`, every fitted fact `current`).
+  - `allowed(kind, …)` also requires a Stage 2 dataset's `provenance.reader` to be that reader. The analytics rule is
+    unchanged.
+  - `ReadDataSession.readers` and `.skipped`.
+- `stream-policy.ts` `dataReaders`: the `ASSISTANT_STREAM_DATA_READERS` parser. Analytics is always included; it
+  adds only `follow_up` and `order_detail`; unknown, empty, cased differently or discovery all mean Stage 1.
+- `service.ts` `readDataCollected` receives the read result. One call site changed. No `Planning` field was added.
+- `route.ts`:
+  - passes the readers;
+  - `data.skipped` on the timing line;
+  - `:sk:<n>` in the `streamed` reason, only when there are skipped reads.
+
+**Not touched:** readers, builders, `describeOffer`, composition, prompts, schemas, `src/lib/ai/**`, persistence,
+billing, migrations, the Customer Agent.
+
+**E-STANDING on the real order reader (VERIFIED in code, `readers.ts:296–304`).**
+- Facts are, in order:
+  - the order's record: `incomplete` when the status is `pending_reconciliation`, else `current`;
+  - up to 10 recorded changes;
+  - up to 6 courier events;
+  - the conversation link.
+
+  All but the first are always `current` today.
+- The guard nevertheless checks **every** fitted fact, so a future reader change that marks any of them stale or
+  superseded holds the whole order back. Pinned in `read-data.stage2.test.ts` with mixed-standing fixtures.
+- `complete: false` (shipment unread, or more than 10 changes) is not a standing: the datasets carry `partial`, and the
+  card says "Të dhëna të paplota".
+
+**What an order unit carries (VERIFIED, `read-data.stage2.integration.test.ts` "what an order unit carries").**
+
+| On the wire | Source | Same viewer sees it in the orders module? |
+|---|---|---|
+| Product line names | the business's catalog (`products.name`) or the business website's product name (`options.website_product`) | Yes (`/b/[slug]/orders`, same membership + `orders` module as `order_detail`) |
+| Quantities, total, currency | order row | Yes |
+| "Në faqen e biznesit: <label>" (cut to 40) | `external_status_label`, written by the business's own website integration | Yes |
+| "Korrieri: <label>" (cut to 50) | courier status label (`order_shipment_events.label`) | Yes, with the courier's notes too, which the unit does **not** carry |
+| "Ndryshim nga ti / Agjenti / faqja e biznesit" | `order_changes.source` → fixed label | Yes; the unit carries who, never the changed values |
+| Dates | order, changes, events, in the business's timezone | Yes |
+
+**Never on the wire** (asserted by fixture):
+- customer name, phone, address and city;
+- the conversation id, the external order id, the changed values and the courier's notes.
+
+**Follow-ups** carry registry labels per kind and counts only. The item titles and details, which can name customers,
+are not sent (also S4).
+
+**Identifiers on the wire, stated exactly.** An order unit **does** carry:
+- the business id (`provenance.businessId`, required by the validator for tenant checks);
+- the order's own UUID (`rows[].id` of the items table: the presentation protocol requires a record id so a row can
+  link to its order; the same id is in the orders page's links);
+- the order number (in the unit key `order<N>_*` and in labels).
+
+It carries no other record identifier. Follow-up units carry only the business id. These identifiers are the same as
+those in the stored section and the composed answer for the same turn.
+
+**Remaining exposure difference (accepted, stated).**
+- A unit is shown **before** the answer, including on a turn that then fails or ends without an answer (nothing is
+  stored then).
+- What can be shown is never more than the stored section would hold, to the same authorized viewer.
+- What changes is timing, and that a turn ending in error has briefly shown the data it read.
+- Text from external systems (website status, courier label, website product name) is business-controlled data,
+  rendered as text (escaped). It is not interpreted.
+
+**Tests (all deterministic; zero model calls).**
+- `read-data.stage2.test.ts` (11):
+  - the allowlist: unset, empty, unknown, mixed, cased, discovery, rollback;
+  - eligibility: all-facts standing, budget code pinned against the real `fit`;
+  - units, shapes and reader-provenance;
+  - per-dataset dispositions.
+- `read-data.stage2.integration.test.ts` (9, the real planner path with the real `order_detail` and `follow_up`
+  readers):
+  - planner inputs and call counts identical off / Stage 1 / Stage 2a;
+  - Stage 1 reply identical to off;
+  - the 2a reply = off + section;
+  - units through the real encoder and decoder;
+  - JSON = stream;
+  - pending reconciliation skipped;
+  - rollback of one reader;
+  - unknown settings;
+  - non-answers store nothing;
+  - not found → no unit.
+- `route.stream.test.ts` (+4):
+  - the variable reaches the session at each request;
+  - data switch off admits nothing;
+  - the `sk:` reason and timing line;
+  - one charge.
+- **Old clients.**
+  - Every Stage 2a unit passes `readStoredSurface`, the Stage 1 panel's check, and the unit grammar.
+  - The Stage 1 panel dedupes by unit and caps at 8, and the offer is capped at 8 datasets, so per-dataset units fit.
+  - Pre-Stage-1 clients ignore `data` (Stage 1 evidence).
+
+**Gates.**
+- S2-G0 (local): see the final report.
+- S2-G1 needs the owner to look at the lab with an order timeline and a follow-up unit, and a VoiceOver check.
+- S2-G2 needs real turns under `ASSISTANT_STREAM_DATA_READERS`, which is not set anywhere.
 
 # Part C · Dependency sequence to full progressive rendering (research; nothing to implement now)
 

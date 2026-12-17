@@ -23,7 +23,7 @@ const datasets = (): Record<string, Dataset> => ({
     parts: [{ key: "a", label: "Produkti A", tone: "accent", value: 61 }, { key: "b", label: "Produkti B", tone: "muted", value: 14 }] },
   an_other: { shape: "scalar", provenance: at(false, OTHER), label: "Biznes tjetër", unit: "count", value: 1 },
 });
-const unit = (ids: string[], atCall = 0): ReadUnit => ({ ids, at: atCall });
+const unit = (ids: string[], atCall = 0): ReadUnit => ({ kind: "analytics", ids, at: atCall });
 /** The answer's own surface, as composedSurface makes it: one metric bound to `id`. */
 const answerSurface = (id: string, offer = datasets(), prose?: string): Surface => {
   const made = composedSurface({ root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: [...(prose ? ["p"] : []), "m"] },
