@@ -31,13 +31,17 @@ export function ProgressiveLab({ frames, end, skipped, message, blocks, disposit
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const pace = Math.max(0, Number(params.get("pace") ?? 600)), hold = params.get("hold") === "1";
-    const timing: Timing[] = window.__labTiming = [];
+    // One record per page, first arrival per unit: a development remount (StrictMode runs the effect twice) never
+    // replaces or doubles it.
+    const timing: Timing[] = window.__labTiming ??= [];
+    let live = true;
     const events = frames.split(/(?<=\n\n)/);
     const body = new ReadableStream<Uint8Array>({ async start(controller) {
       for (const event of events) {
         const terminal = event.startsWith("event: error") || event.startsWith("event: done");
         if (terminal && hold) return;
-        if (event.startsWith("event: data")) timing.push({ unit: /"unit":"([^"]+)"/.exec(event)?.[1] ?? "", enqueuedMs: performance.now() });
+        const unit = event.startsWith("event: data") ? /"unit":"([^"]+)"/.exec(event)?.[1] ?? "" : null;
+        if (unit !== null && live && !timing.some(t => t.unit === unit)) timing.push({ unit, enqueuedMs: performance.now() });
         controller.enqueue(new TextEncoder().encode(event));
         if (event.startsWith("event: data")) await new Promise(r => setTimeout(r, pace));
       }
@@ -50,7 +54,6 @@ export function ProgressiveLab({ frames, end, skipped, message, blocks, disposit
       requestAnimationFrame(() => { for (let i = 0; i < Math.min(shown, timing.length); i++) timing[i].paintedMs ??= at; });
     });
     if (log.current) observer.observe(log.current, { subtree: true, childList: true });
-    let live = true;
     void readAnswer(new Response(body, { headers: { "Content-Type": "text/event-stream" } }), () => {}, (unit, raw) => {
       const read = readStoredSurface(raw);
       if (live && read.ok) setProvisional(current => current.some(p => p.unit === unit) || current.length >= 8 ? current : [...current, { unit, surface: read.surface }]);
