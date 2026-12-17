@@ -146,3 +146,34 @@ commits, which change no UI component).
    after the migration.
 
 The running commit and health checks are recorded in §8.
+
+## 8. Final status (18 Dec, 23:34 UTC)
+
+**Production:** commit **`aa9bbc4f`** (Coolify webhook deploy, Success, 4 min 00 s; served build id `ijfq0M09ZwjYbj-Xu-qlu`).
+The `57f2ac9b` deploy before it was also Success (4 min 15 s). Both containers started cleanly (Next.js ready in about
+145 ms, no errors in the log).
+
+**Health checks (unauthenticated)**
+- `/`, `/login`, `/privacy`: 200.
+- `/dashboard`, `/dashboard/asistenti`, `/signup`: 307 to sign-in.
+- Assistant APIs (`conversations`, `attention`, `briefing`): 401.
+- POST-only routes: 405.
+
+**Database**
+- `assistant_messages_blocks_check` (1–5) is present and validated. It is the only block-count check.
+- The only migration in `19b28ed5..aa9bbc4f` is `20261231220000`, applied before the deploy.
+- No feature flags or switches changed: no switch files in the diff, and none were written in the database.
+
+**Integrated packages:** Task 2 corrective (with the streamed section), supersession marker, five-block package, the
+analytical review, recovered worktree docs, this register, the telemetry files.
+
+**Remaining**
+- **Migration-dependent work:** none.
+- **Production validation:** the minimal authenticated live check, which the owner runs or authorizes. It covers the
+  streamed section opening, the title reason codes, `citedUnique` / `sourcesOmitted` in `[assistant.planning]`, and a
+  first real 5-block reply.
+- **Backup:** Gazmir reports a Cloudflare backup. Its scope, recency and restore readiness are unverified: no access
+  from this session.
+- **Known failures:** `aib:smoke` (3 stale `cust.*` replays since `f4e20eba`) and `deps:check` (2 findings).
+- **Deployment issues:** none. The `[skip ci]` head was handled by deploying `57f2ac9b`, then a commit without the
+  marker.
