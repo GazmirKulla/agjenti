@@ -56,3 +56,22 @@ export function reconcilePlannerCalls(calls: readonly PlannerCall[], usage: Plan
   const ok = returned.length === usage.calls && TOKEN_FIELDS.every(f => sums[f] === usage[f]);
   return { ok, failed: calls.length - returned.length, unknown };
 }
+
+/**
+ * Fills one call's record from what was sent and, once it returned, what came back. Never throws: telemetry cannot fail
+ * or change a planner call. Called in the call's finally (duration, fingerprints) and again with the response.
+ */
+export function recordCall(call: PlannerCall, sent: { instructions?: unknown; text?: unknown } | undefined, begun: number,
+  response?: { usage?: unknown; model?: unknown; status?: unknown }) {
+  try {
+    if (!response) {
+      call.ms = begun ? Math.round((performance.now() - begun) * 10) / 10 : 0;
+      if (sent) {
+        call.instructions = typeof sent.instructions === "string" ? fingerprint(sent.instructions) : "";
+        call.schema = fingerprint(JSON.stringify((sent.text as { format?: { schema?: unknown } } | undefined)?.format?.schema ?? null));
+      }
+      return;
+    }
+    Object.assign(call, callUsage(response.usage), { model: modelId(response.model), status: response.status === "completed" ? "completed" : "incomplete" });
+  } catch { /* the record stays as it was: unknown, never a failure of the call */ }
+}

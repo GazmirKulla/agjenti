@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from:
   return chain;
 } }) }));
 import { planRequest } from "./service";
-import { callUsage, fingerprint, modelId, reconcilePlannerCalls, type PlannerCall } from "./planner-calls";
+import { callUsage, fingerprint, modelId, reconcilePlannerCalls, recordCall, type PlannerCall } from "./planner-calls";
 import { turnTiming } from "./turn-timing";
 
 /**
@@ -57,6 +57,26 @@ describe("one call's usage", () => {
     expect(reconcilePlannerCalls(calls, { calls: 2, input: 20, output: 10, cached: 4, reasoning: 0 }))
       .toEqual({ ok: true, failed: 1, unknown: { input: 0, cached: 1, output: 0, reasoning: 2 } });
     expect(reconcilePlannerCalls(calls, { calls: 2, input: 21, output: 10, cached: 4, reasoning: 0 }).ok).toBe(false);
+  });
+});
+
+describe("recording never fails or changes a call", () => {
+  it("recordCall swallows anything it cannot read and leaves the record unknown", () => {
+    const call: PlannerCall = { attempt: 0, ms: 0, model: null, status: "failed", schema: "", instructions: "", cache: { key: false, retention: "provider_default" },
+      input: null, cached: null, output: null, reasoning: null };
+    const circular: Record<string, unknown> = {}; circular.self = circular;
+    expect(() => recordCall(call, { instructions: "x", text: { format: { schema: circular } } }, 1)).not.toThrow();
+    expect(() => recordCall(call, undefined, 0, { get usage(): unknown { throw new Error("boom"); } } as never)).not.toThrow();
+    expect(call).toMatchObject({ input: null, cached: null, output: null, reasoning: null, status: "failed" });
+  });
+  it("partially reported usage keeps each missing field unknown, including a malformed details object", () => {
+    expect(callUsage({ input_tokens: 10, input_tokens_details: null, output_tokens_details: {} })).toEqual({ input: 10, cached: null, output: null, reasoning: null });
+    expect(callUsage({ output_tokens: 7, output_tokens_details: { reasoning_tokens: 0 } })).toEqual({ input: null, cached: null, output: 7, reasoning: 0 });
+  });
+  it("a usage figure the turn summed but the call cannot read (e.g. fractional) makes reconciliation fail instead of hiding it", () => {
+    const call = { attempt: 0, ms: 1, model: null, status: "completed" as const, schema: "s", instructions: "i", cache: { key: false, retention: "provider_default" },
+      input: null, cached: null, output: 5, reasoning: null };
+    expect(reconcilePlannerCalls([call], { calls: 1, input: -3, output: 5, cached: 0, reasoning: 0 })).toMatchObject({ ok: false, unknown: { input: 1 } });
   });
 });
 

@@ -32,7 +32,7 @@ import { toActionPlan, type ActionPlan } from "./action-plan";
 import { callFailureKind, failureKindOf, isHarmlessRestriction, withFailureKind } from "./failure-kind";
 import { failureCode } from "@/lib/tracking/failure";
 import { stageOf } from "./failure-stage";
-import { callUsage, fingerprint, modelId, PLANNER_CACHE_SETTINGS, reconcilePlannerCalls, type PlannerCall } from "./planner-calls";
+import { PLANNER_CACHE_SETTINGS, reconcilePlannerCalls, recordCall, type PlannerCall } from "./planner-calls";
 /** Prompt text: prompts/asistenti/pjeset/workflow-rregullat (bashkë me pjesët e workflow-t).md */
 export const workflowInstructions = () => `${workflowPlanningContract()} ${automationInstructions()} ${baseWorkflowInstructions()} ${actionPlanInstructions()} ${prompt("asistenti/pjeset/workflow-rregullat")}`;
 
@@ -555,62 +555,64 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
   planning.offered = offered ? Object.keys(offered) : undefined;
   try {
     planning.modelStarted++;
-    const instructions = OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external");
-    const call: PlannerCall = { attempt, ms: 0, model: null, status: "failed", schema: "", instructions: fingerprint(instructions),
+    // Telemetry (planner-calls.ts) only observes: the request is built and sent inside the same planner_model window as
+    // before, and nothing recorded about it can fail the call (recordCall never throws).
+    const call: PlannerCall = { attempt, ms: 0, model: null, status: "failed", schema: "", instructions: "",
       cache: { ...PLANNER_CACHE_SETTINGS }, input: null, cached: null, output: null, reasoning: null };
     planning.calls.push(call);
-    const begun = performance.now();
-    const request: ResponseCreateParamsNonStreaming = {
-      model: modelFor("assistant"),
-      store: false,
-      max_output_tokens: 9000,
-      instructions,
-      input: JSON.stringify({
-        assistant: { name: readPersonalAssistantName(planning.assistantName) ?? defaultPersonalAssistantName },
-        // The business's own clock (businesses.timezone, as analytics reads it); timezone stays the zone of bookings.
-        now: plannerClock(planning),
-        timezone: planning.timezone,
-        data: context,
-        // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
-        readers: readerCatalog(access, planning.switches ?? null),
-        // The changed view is given as activeView, next to the request, and as the last event of the history, once
-        // verified; its signed query never reaches the model. As a field alone it lost to the earlier answer in the history
-        // and the recovered plan (live at Zana Store, 2026-12-12).
-        uiContext: ui ? {...withoutView(ui), selectedEntity: planning.selectedForModel} : undefined,
-        history: planning.activeView ? [...planning.history, viewNotice(planning.activeView)] : planning.history,
-        ...(planning.activeView ? { activeView: planning.activeView } : {}),
-        request: text,
-        ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),
-          guide: interactionsOn() ? `${PRESENTATION_GUIDE} ${CONTROLS_GUIDE}` : PRESENTATION_GUIDE } } : {}),
-        materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
-        attemptsRemaining: 4 - attempt,
-        // Searches still possible: a repaired attempt costs no search, and the last attempt is kept for the answer.
-        searchesLeft: Math.max(0, Math.min(MAX_SEARCHES - planning.searchKeys.length, 4 - attempt)),
-      }),
-      text: {
-        format: {
-          type: "json_schema",
-          name: "business_action",
-          strict: true,
-          schema: proposalModelSchema(
-            // The actions the model may choose on this attempt; the server's check still knows every action.
-            actions.filter(action =>
-              (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
-              (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
-              !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
-              !(action === "workflow_load" && context.workflow) &&
-              !(attempt >= 4 && ["search","workflow_load"].includes(action)) &&
-              !(planning.searchKeys.length >= MAX_SEARCHES && action === "search")),
-            Boolean(context.workflowRepair),
-            offered ? answerContract(offered) : undefined,
-          ),
+    let sent: ResponseCreateParamsNonStreaming | undefined, begun = 0;
+    const response = await timed(access, "planner_model", () => {
+      const request: ResponseCreateParamsNonStreaming = {
+        model: modelFor("assistant"),
+        store: false,
+        max_output_tokens: 9000,
+        instructions: OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external"),
+        input: JSON.stringify({
+          assistant: { name: readPersonalAssistantName(planning.assistantName) ?? defaultPersonalAssistantName },
+          // The business's own clock (businesses.timezone, as analytics reads it); timezone stays the zone of bookings.
+          now: plannerClock(planning),
+          timezone: planning.timezone,
+          data: context,
+          // The read-only sources this request may search (readers.ts), described from their contracts; none is read yet.
+          readers: readerCatalog(access, planning.switches ?? null),
+          // The changed view is given as activeView, next to the request, and as the last event of the history, once
+          // verified; its signed query never reaches the model. As a field alone it lost to the earlier answer in the history
+          // and the recovered plan (live at Zana Store, 2026-12-12).
+          uiContext: ui ? {...withoutView(ui), selectedEntity: planning.selectedForModel} : undefined,
+          history: planning.activeView ? [...planning.history, viewNotice(planning.activeView)] : planning.history,
+          ...(planning.activeView ? { activeView: planning.activeView } : {}),
+          request: text,
+          ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),
+            guide: interactionsOn() ? `${PRESENTATION_GUIDE} ${CONTROLS_GUIDE}` : PRESENTATION_GUIDE } } : {}),
+          materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
+          attemptsRemaining: 4 - attempt,
+          // Searches still possible: a repaired attempt costs no search, and the last attempt is kept for the answer.
+          searchesLeft: Math.max(0, Math.min(MAX_SEARCHES - planning.searchKeys.length, 4 - attempt)),
+        }),
+        text: {
+          format: {
+            type: "json_schema",
+            name: "business_action",
+            strict: true,
+            schema: proposalModelSchema(
+              // The actions the model may choose on this attempt; the server's check still knows every action.
+              actions.filter(action =>
+                (!context.workflowRepair || action === "workflow_draft" || action === "clarify") &&
+                (!context.configurationRepair || action === "configuration_apply" || action === "clarify") &&
+                !["product_create", "product_update", "service_create", "service_update", "knowledge_create", "knowledge_update", "agent_update"].includes(action) &&
+                !(action === "workflow_load" && context.workflow) &&
+                !(attempt >= 4 && ["search","workflow_load"].includes(action)) &&
+                !(planning.searchKeys.length >= MAX_SEARCHES && action === "search")),
+              Boolean(context.workflowRepair),
+              offered ? answerContract(offered) : undefined,
+            ),
+          },
         },
-      },
-    };
-    call.schema = fingerprint(JSON.stringify((request.text?.format as { schema?: unknown } | undefined)?.schema));
-    const response = await timed(access, "planner_model", () => client.responses.create(request))
-      .finally(() => { call.ms = Math.round((performance.now() - begun) * 10) / 10; });
-    Object.assign(call, callUsage(response.usage), { model: modelId(response.model), status: response.status === "completed" ? "completed" : "incomplete" });
+      };
+      sent = request; begun = performance.now();
+      return client.responses.create(request);
+    }).finally(() => recordCall(call, sent, begun));
+    recordCall(call, sent, begun, response);
     planning.usage.calls++;
     planning.usage.input += response.usage?.input_tokens ?? 0;
     planning.usage.output += response.usage?.output_tokens ?? 0;
