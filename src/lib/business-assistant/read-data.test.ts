@@ -151,12 +151,17 @@ describe("the supplementary section: the answer is kept exactly", () => {
 
   it("F2/F3: drops whole readings from the end until the section validates and fits, then none", () => {
     const big = (key: string): Dataset => ({ shape: "records", provenance: at(), label: `Lista ${key}`, entity: "order", total: 60,
-      fields: [{ key: "note", label: "Shënim", type: "text" }],
-      rows: Array.from({ length: 60 }, (_, i) => ({ handle: `r${i}`, values: { note: `${key} ${i} `.padEnd(390, "x") } })) });
+      fields: [{ key: "note", label: "Shënim", type: "text" }, { key: "more", label: "Më shumë", type: "text" }],
+      // About 40 KB each: one fits the stored-blocks bound (64 KiB), two do not.
+      rows: Array.from({ length: 60 }, (_, i) => ({ handle: `r${i + 1}`, id: `5e7e7e7e-0000-4000-8000-${key === "a" ? "a" : "b"}${String(i).padStart(11, "0")}`,
+        values: { note: `${key} ${i} `.padEnd(290, "x"), more: `${key} ${i} `.padEnd(290, "y") } })) });
     const offer = { ...datasets(), an_big1: big("a"), an_big2: big("b") };
     const answer = answerOf(null);
     const made = withReadData(answer, input([unit(["an_orders"]), unit(["an_big1"]), unit(["an_big2"])], { datasets: offer }));
+    // Each big list is valid on its own (it is shown alone below); together they pass the size bound.
+    expect(withReadData(answer, input([unit(["an_big1"])], { datasets: offer })).outcome.dispositions).toEqual({ an_big1: "sectioned" });
     expect(made.outcome.dispositions.an_orders).toBe("sectioned");
+    expect(made.outcome.dispositions.an_big1).toBe("sectioned");
     expect(made.outcome.dispositions.an_big2).toMatch(/^not_retained:(bytes|invalid)$/);
     expect(new TextEncoder().encode(JSON.stringify(made.reply.blocks)).length).toBeLessThanOrEqual(MAX_BLOCKS_BYTES);
     expect(made.reply.message).toBe(answer.message);

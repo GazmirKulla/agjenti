@@ -606,7 +606,7 @@ describe("M2 · Stop", () => {
 
 describe("Stage 1 · Progressive Verified Data through the route (ASSISTANT_STREAM_DATA)", () => {
   type DataAccess = { session: { timing: TurnTiming; data?: import("@/lib/business-assistant/read-data").ReadDataSession } };
-  const SURFACE = { type: "surface", version: 2, root: "read_unit", components: [], data: {} };
+  const SURFACE = { type: "surface", version: 2, root: "read_unit", components: [], data: {} } as unknown as import("@/lib/presentation/protocol").Surface;
   const previousData = process.env.ASSISTANT_STREAM_DATA;
   afterEach(() => { if (previousData === undefined) delete process.env.ASSISTANT_STREAM_DATA; else process.env.ASSISTANT_STREAM_DATA = previousData; });
   const seen: (DataAccess["session"]["data"] | "absent")[] = [];

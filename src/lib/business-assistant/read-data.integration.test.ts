@@ -7,8 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * off and on, so what the switch changes is exactly what the assertions name.
  */
 const ME = "11111111-1111-4111-8111-111111111111", BUSINESS = "22222222-2222-4222-8222-222222222222";
-const CONVERSATION = (n: number) => `55555555-5555-4555-8555-5555555555${String(n).padStart(2, "0")}`;
-const PRODUCT = (n: number) => `77777777-7777-4777-8777-7777777777${String(n).padStart(2, "0")}`;
 const m = vi.hoisted(() => ({
   model: vi.fn(), events: vi.fn(), writes: [] as string[], tables: {} as Record<string, unknown>,
   analytics: {} as Record<string, unknown>,
