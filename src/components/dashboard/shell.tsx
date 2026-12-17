@@ -222,7 +222,8 @@ export function AppShell({
       t(label).toLocaleLowerCase().includes(search.toLocaleLowerCase()),
     ),
   ).filter((item, index, matches) => matches.findIndex(other => other.path === item.path) === index);
-  if (nativeHost && !admin) return <main className="native-business-content">{children}</main>;
+  // In the native app the page has no dashboard frame; its Assistant page ("Hap versionin web") still shows the Assistant.
+  if (nativeHost && !admin) return <main className="native-business-content">{pathname === `${base}/assistant` && <AssistantWorkspaceSurface/>}{children}</main>;
   return (
     <div
       style={{"--assistant-panel-width": `${assistant?.panelWidth ?? 440}px`} as React.CSSProperties}
