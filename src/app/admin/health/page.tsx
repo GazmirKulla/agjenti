@@ -63,7 +63,7 @@ function DailyChart({ days, value }: { days: string[]; value: (day: string, outc
 function SuggestionRow({ name, summary }: { name: string; summary: OutcomeSummary }) {
   const o = summary.outcomes, c = summary.channels;
   const app = c.instagram_app.exact + c.instagram_app.different + c.whatsapp_app.exact + c.whatsapp_app.different;
-  return <tr><td>{name}</td>{[summary.total, o.exact, o.different, o.no_reply, o.interrupted, o.superseded, o.nothing_suggested, c.agjenti.exact + c.agjenti.different, app]
+  return <tr><td>{name}</td>{[summary.total, o.exact, o.different, o.no_reply, o.window_open, o.interrupted, o.superseded, o.nothing_suggested, c.agjenti.exact + c.agjenti.different, app]
     .map((n, i) => <td key={i} className="text-center">{num(n)}</td>)}
     <td className="text-center">{summary.medianAfterMs === null ? "—" : `${num(Math.round(summary.medianAfterMs / 60_000))} min`}</td></tr>;
 }
@@ -198,7 +198,7 @@ export default async function AgentHealthPage({ searchParams }: { searchParams: 
       {!suggestions.available ? <p role="alert">Matjet nuk u ngarkuan.</p> : !suggestions.summary.total ? <p>Asnjë sugjerim në këtë periudhë.</p> : <>
         {suggestions.truncated && <p role="status" className="muted-copy">U lexua vetëm një pjesë e periudhës: shifrat janë të paplota.</p>}
         <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr>{["Biznesi", "Sugjerime", "Njësoj", "Tjetër", "Pa përgjigje", "Klienti ose Agjenti shkroi para pronarit", "Sugjerim i ri para përgjigjes", "Asgjë për të sugjeruar", "Nga Agjenti.app", "Nga Instagram/WhatsApp", "Koha mediane"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+          <thead><tr>{["Biznesi", "Sugjerime", "Njësoj", "Tjetër", "Pa përgjigje", "Ende pa kaluar 2 orë", "Klienti ose Agjenti shkroi para pronarit", "Sugjerim i ri para përgjigjes", "Asgjë për të sugjeruar", "Nga Agjenti.app", "Nga Instagram/WhatsApp", "Koha mediane"].map(label => <th key={label}>{label}</th>)}</tr></thead>
           <tbody>{[{ businessId: "", summary: suggestions.summary }, ...suggestions.byBusiness].map(({ businessId, summary }) => <SuggestionRow key={businessId || "all"}
             name={businessId ? nameOf.get(businessId) ?? "Biznes" : "Të gjitha"} summary={summary} />)}</tbody>
         </table></div>
