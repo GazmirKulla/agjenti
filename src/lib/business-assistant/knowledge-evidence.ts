@@ -8,6 +8,8 @@
  *   entry, not which parts the owner checked: it is not the owner's statement of the whole entry, nor a verification.
  * - source_declared: it came from another source (website, Instagram, profile, old conversations, instructions, the
  *   Assistant) and the owner has not edited it: what that source said, not the owner's statement.
+ * An entry from the Assistant (kind assistant) is source_declared even when the owner confirmed the Assistant's draft:
+ * that under-claims it, the safe direction, since the stored source does not say what the owner confirmed.
  * These four stay distinct from each other and from customer statements (customer_declared) and records (verified).
  * - null: no source was recorded (entries from before sources were kept): no class is claimed.
  *

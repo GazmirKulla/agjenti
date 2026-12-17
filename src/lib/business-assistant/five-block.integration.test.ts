@@ -204,6 +204,41 @@ describe("P0-4 residual · when the fold steps back, the currency parts and the 
     expect(m.writes).toEqual([]);
   });
 
+  // Seven currencies and the count fill the offer (8 datasets); eight values in one block is covered in sources-capped.test.ts.
+  it("seven currencies, incomplete, every read cited (twice for one): four blocks; every [n] in the text is shown or named", async () => {
+    const codes = ["ALL", "EUR", "USD", "GBP", "CHF", "MKD", "RSD"];
+    m.analytics["orders.value"] = { ...rpc(codes.map((currency, i) => ({ currency, value: 100 + i }))), gaps: { ordersWithoutValue: 2 } };
+    // The answer cites every marker its reads carry, the first one twice (a repeated citation).
+    const cited = (prose: boolean) => async (req: { input: string }) => {
+      const markers = [...new Set([...req.input.matchAll(/"cite":"(c\d+)"/g)].map(x => x[1]))];
+      const reply = await compose(prose)(req);
+      const out = JSON.parse(reply.output_text);
+      out.message = `Porositë këtë muaj janë 57 [${markers[0]}]; vlera sipas monedhës u lexua ${markers.map(c => `[${c}]`).join(" ")}, si edhe [${markers[0]}].`;
+      return { ...reply, output_text: JSON.stringify(out) };
+    };
+    const { result, error } = await turn(() => m.model
+      .mockResolvedValueOnce(search("analytics", { metric: "orders.value", period: "this_month" }))
+      .mockResolvedValueOnce(search("analytics", { metric: "orders.count", period: "this_month" }))
+      .mockResolvedValueOnce(search("product", { query: "fustan" }))
+      .mockImplementationOnce(cited(false)));
+    expect(error).toBeUndefined();
+    const blocks = result!.blocks!;
+    expect(blocks.length).toBe(MAX_BLOCKS);
+    const merged = blocks.at(-1) as { title: string; items: { label: string }[]; note?: string };
+    expect(merged.title).toMatch(/· Burimet/);
+    // Every value kept, each currency apart.
+    const values = merged.items.filter(i => !/^\d+\. /.test(i.label));
+    expect(values.map(i => i.label.split(" · ").at(-1)).sort()).toEqual([...codes].sort());
+    expect(merged.items.length - values.length).toBe(1); // one item left: the first Source
+    // The invariant: each number the text cites is an item of the block or named in its note.
+    const numbers = [...new Set([...result!.message.matchAll(/\[(\d+)\]/g)].map(x => +x[1]))];
+    expect(numbers.length).toBeGreaterThan(0);
+    const shown = new Set(merged.items.flatMap(i => /^(\d+)\. /.exec(i.label)?.[1] ?? []).map(Number));
+    for (const n of numbers) expect(shown.has(n) || new RegExp(`(^|[ :;])${n}\\. |burimet? (\\d+–)?${n}\\b|–${n}\\b`).test(merged.note ?? ""), `[${n}]`).toBe(true);
+    expect(merged.note).toContain("Pa vend si burim");
+    expect(parseBlocks(blocks)).toEqual(blocks);
+  });
+
   it("with the Stage 1 switch on: the same four blocks; the merged values count as shown, so they are never repeated in a section", async () => {
     incomplete();
     const off = await turn(fiveBlocks(false));
