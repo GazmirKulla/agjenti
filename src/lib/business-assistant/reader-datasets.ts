@@ -113,7 +113,7 @@ function findingLabel(f: Output["facts"][number], counts: string) {
 function discoveryDatasets(out: Output, businessId: string, timezone?: string): Record<string, Dataset> {
   const data: Record<string, Dataset> = {};
   const findings = out.facts.filter(f => f.cite?.type === "finding" && f.values?.support).slice(0, FINDINGS_OFFERED);
-  findings.forEach((f, i) => {
+  findings.forEach(f => {
     const s = f.values!.support as { customers?: unknown; exact?: unknown; ofCustomers?: unknown; contradictingQuotes?: unknown };
     const supports = num(s.customers);
     if (supports === null) return;
@@ -126,7 +126,8 @@ function discoveryDatasets(out: Output, businessId: string, timezone?: string): 
     // lower bound, what contradicts it, then the window's customers), whole sentences only: one left out, never cut.
     const note = whole.length <= 160 ? whole : wholeSentences([stale, bound, contra, window], 160);
     // Who supports a finding is the discovery run's reading of the conversations: AI interpretation, never a verified record.
-    data[`finding${i + 1}_support`] = { shape: "scalar", provenance: { ...provenance("discovery", businessId, !out.complete || !exact, timezone), evidence: "ai_interpretation" },
+    // Keyed by the finding's own id (S2), never its place in this read: another read (another filter) cannot shadow it.
+    data[findingSupportId(f.cite!.id)] = { shape: "scalar", provenance: { ...provenance("discovery", businessId, !out.complete || !exact, timezone), evidence: "ai_interpretation" },
       label: findingLabel(f, exact ? " · klientë që e mbështesin" : " · klientë që e mbështesin, të paktën"), unit: "count", value: supports,
       ...(note ? { note } : {}) };
   });
@@ -142,6 +143,34 @@ function wholeSentences(sentences: (string | null)[], max: number) {
     if (next.length <= max) note = next;
   }
   return note;
+}
+
+/** A finding's support dataset id (S2): from the finding's own id, so it is the same in every read and attempt. */
+export const findingSupportId = (findingId: string) => `finding_${idKey(findingId)}_support`;
+
+/** A stable key part from any record id (FNV-1a, 8 hex): the same id always gives the same key, and no text of the record. */
+function idKey(id: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/**
+ * The id a dataset enters the offer under (S2). A dataset's logical identity is its key (the entity it describes: an
+ * order's number, a finding's or a product's id, an analytics query); a reading is one read of it. The same reading again
+ * (equal but for when it was generated) keeps the key and adds nothing; a reading that differs (the record changed, a
+ * cut read then a whole one) is a new reading of it, `<key>_r2`, `_r3`, …, so it is never shown as the earlier one and
+ * never shadowed by it. Null: already offered as this reading.
+ */
+function readingId(key: string, dataset: Dataset, offer: Record<string, Dataset>): string | null {
+  const same = (held: Dataset | undefined) => held !== undefined
+    && JSON.stringify({ ...held, provenance: { ...held.provenance, generatedAt: null } }) === JSON.stringify({ ...dataset, provenance: { ...dataset.provenance, generatedAt: null } });
+  if (!(key in offer)) return key;
+  for (let n = 1; ; n++) {
+    const id = n === 1 ? key : `${key}_r${n}`.slice(0, 48);
+    if (!(id in offer)) return id;
+    if (same(offer[id])) return null;
+  }
 }
 
 /** A stable key part from a record id: its first 8 hex digits. */
@@ -271,7 +300,9 @@ export function collectDatasets(kind: string, out: Output, businessId: string, o
   try {
     // A dataset the protocol cannot hold is left out (the evidence stays); the readers' own are already parsed.
     const built = Object.entries(out.datasets ?? BUILDERS[kind](out, businessId, turn.timezone)).filter(([, d]) => DatasetSchema.safeParse(d).success);
-    const fresh = built.filter(([key]) => !(key in offer));
+    // Analytics ids are already the query's own hash, and a result's parts enter together: first holder kept, as before.
+    const fresh = kind === "analytics" ? built.filter(([key]) => !(key in offer))
+      : built.flatMap(([key, dataset]) => { const id = readingId(key, dataset, offer); return id ? [[id, dataset] as const] : []; });
     const together = kind === "analytics" && built.length > 1;
     if (together && Object.keys(offer).length + fresh.length > LIMITS.datasets) return; // a part alone would misstate the result; the evidence stays
     for (const [key, dataset] of fresh)

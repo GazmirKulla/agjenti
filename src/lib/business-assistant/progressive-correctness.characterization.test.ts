@@ -21,7 +21,7 @@ vi.mock("./learning-service", () => ({ loadLearning: vi.fn() }));
 vi.mock("./proactive-actions-service", () => ({ ownerAccess: m.ownerAccess, actionsEnabled: vi.fn() }));
 
 import { MAX_EVIDENCE_TOKENS, newReaderTurn, runReader } from "./readers";
-import { collectDatasets, describeOffer } from "./reader-datasets";
+import { collectDatasets, describeOffer, findingSupportId } from "./reader-datasets";
 import { defaultComponent } from "@/lib/presentation/composition";
 import { readSurface } from "@/lib/presentation/validate";
 import type { Dataset, Surface } from "@/lib/presentation/protocol";
@@ -49,24 +49,37 @@ describe("S1 (fixed) · no dataset is built for evidence the fitting budget kept
     const result = await runReader(access(), "discovery", {}, turn) as { reason?: string; facts?: { text?: string }[] };
     expect(result.reason).toBe("evidence_budget:1_facts_left_out");
     expect((result.facts ?? []).some(f => f.text?.startsWith("Një deklaratë"))).toBe(false);
-    expect(Object.keys(turn.datasets)).toEqual(["finding1_support"]);
-    expect(describeOffer(turn.datasets).map(d => d.id)).not.toContain("finding2_support");
+    expect(Object.keys(turn.datasets)).toEqual([findingSupportId("f1")]);
+    expect(describeOffer(turn.datasets).map(d => d.id)).not.toContain(findingSupportId("f2"));
     expect(JSON.stringify(describeOffer(turn.datasets))).not.toContain("Një deklaratë");
     // The kept finding's dataset says the reading was cut (partial), so it is never read as the whole result.
-    expect(turn.datasets.finding1_support.provenance.partial).toBe(true);
+    expect(turn.datasets[findingSupportId("f1")].provenance.partial).toBe(true);
   });
 });
 
-describe("S2 · non-analytics dataset keys are positional, so a later read cannot add its own record under a taken key (reader-datasets.ts collectDatasets)", () => {
-  it("a second discovery read adds nothing; finding1_support still holds the first read's finding", async () => {
+describe("S2 (fixed) · dataset keys come from the entity, not its place in a read (reader-datasets.ts collectDatasets)", () => {
+  it("a second discovery read with another filter adds its own finding under its own id; the first keeps its own", async () => {
     const turn = newReaderTurn();
     findings(finding({ id: "a", statement: "Gjetja A" }));
     await runReader(access(), "discovery", {}, turn);
     findings(finding({ id: "b", statement: "Gjetja B" }));
     await runReader(access(), "discovery", { status: "observed" }, turn);
-    expect(Object.keys(turn.datasets)).toEqual(["finding1_support"]);
-    expect(turn.datasets.finding1_support.label).toContain("Gjetja A");
-    expect(turn.datasets.finding1_support.label).not.toContain("Gjetja B");
+    expect(Object.keys(turn.datasets)).toEqual([findingSupportId("a"), findingSupportId("b")]);
+    expect(turn.datasets[findingSupportId("a")].label).toContain("Gjetja A");
+    expect(turn.datasets[findingSupportId("b")].label).toContain("Gjetja B");
+  });
+  it("the same finding read again unchanged adds nothing; changed, it is a new reading (_r2), never the first one", async () => {
+    const turn = newReaderTurn();
+    findings(finding({ id: "a", statement: "Gjetja A" }));
+    await runReader(access(), "discovery", {}, turn);
+    findings(finding({ id: "a", statement: "Gjetja A" }));
+    await runReader(access(), "discovery", { status: "observed" }, turn);
+    expect(Object.keys(turn.datasets)).toEqual([findingSupportId("a")]);
+    findings(finding({ id: "a", statement: "Gjetja A, e rishikuar" }));
+    await runReader(access(), "discovery", {}, turn);
+    expect(Object.keys(turn.datasets)).toEqual([findingSupportId("a"), `${findingSupportId("a")}_r2`]);
+    expect(turn.datasets[`${findingSupportId("a")}_r2`].label).toContain("e rishikuar");
+    expect(turn.datasets[findingSupportId("a")].label).not.toContain("e rishikuar");
   });
 });
 
@@ -83,8 +96,8 @@ describe("S3 (renderer fixed) · a scalar or series drawn by its default compone
     const turn = newReaderTurn();
     findings(finding({ support: support(4, false) }));
     await runReader(access(), "discovery", {}, turn);
-    const markup = html("finding1_support", turn.datasets.finding1_support);
-    expect(turn.datasets.finding1_support.provenance.evidence).toBe("ai_interpretation");
+    const markup = html(findingSupportId("f1"), turn.datasets[findingSupportId("f1")]);
+    expect(turn.datasets[findingSupportId("f1")].provenance.evidence).toBe("ai_interpretation");
     expect(markup).toContain("Interpretim i AI");
     expect(markup).toContain("të paktën");
   });
@@ -105,7 +118,7 @@ describe("S7 (fixed) · a discovery note that does not fit keeps whole sentences
     collectDatasets("discovery", { status: "read", complete: true, facts: [{ class: "recurring_observation", standing: "stale", at: null, text: "Gjetje",
       cite: { type: "finding", id: "f", label: "Zbulim nga bisedat" }, values: { support: { customers: s.customers, exact: s.exact, ofCustomers: s.of, contradictingQuotes: s.contradicting } } }] },
     BUSINESS, offer);
-    return (offer.finding1_support as Extract<Dataset, { shape: "scalar" }>).note ?? "";
+    return (offer[findingSupportId("f")] as Extract<Dataset, { shape: "scalar" }>).note ?? "";
   };
   it("with small counts every sentence is kept, in today's order (a note that fits is unchanged)", () => {
     expect(noteOf(support(4, false, 146, 12))).toBe("Klientë që shkruan në atë lexim: 146. Citime kundër: 12. Disa citime nuk kanë klient të identifikuar, ndaj mund të jenë më shumë. Nuk u pa në leximin e fundit.");
