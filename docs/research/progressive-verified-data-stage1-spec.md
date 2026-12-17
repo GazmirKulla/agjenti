@@ -1,7 +1,7 @@
 # Progressive Verified Data: Stage 1 implementation specification
 
 **Date:** 2026-12-17.
-**Status:** implementation-ready, **not implemented**. Blocked by checkpoint C0 (§0).
+**Status:** approved in principle (owner, 2026-12-17, B2–B6). Implementation-ready, **not implemented**. Blocked by checkpoint C0 (§0). The owner's final clarifications are resolved in §12, which wins over earlier sections where they differ.
 
 **Decision record:** `full-progressive-response-rendering-feasibility.md` Part 3. Part 2 §A1–§A8 is the analysis it
 refines; where this document differs from Part 2, this document wins.
@@ -33,7 +33,7 @@ Until then: no edit to any application file.
 ## 1. Scope
 
 **In scope:**
-1. **Live units.** During a streamed plan turn, each completed **analytics** reading that entered the turn's offer is
+1. **Live units.** During a streamed plan turn, each completed **analytics** reading whose datasets the server collected (§12.1) is
    sent once as a `data` event: a server-built, validated, display-only surface. The panel shows it as "read so far".
 2. **Durable section.** Every answer under the switch (JSON or stream) stores, after its Sources, one closed section
    holding the analytics datasets the turn read but the answer does not show.
@@ -67,7 +67,7 @@ Each class is decided by identity (dataset ids and markers), so no phrase list o
 |---|---|---|
 | **Shown evidence** | datasets bound in the answer's final surface (`Object.keys(surface.data)`, the same set `currencyParts` uses, `service.ts:731–736`), and the currency parts the server added for them | inside the answer |
 | **Cited sources** | records whose markers the shown text references (`citations.ts` `applyCitations`) | the Sources block ("Burimet") |
-| **Read, not shown** | analytics datasets that entered the offer (their facts reached the model) and are not bound in the final surface | the closed section after Sources, and live while the turn runs |
+| **Read, not shown** | analytics datasets **collected** this turn that the answer's final surface does not bind. In a `clarify` reply every collected dataset was provably included in the model request that produced the answer (§12.1) | the closed section after Sources, and live while the turn runs |
 
 The third class makes **no claim** about whether the model's prose relied on those facts. The model received them; the
 code cannot know how it used them without reading meaning. The section's wording therefore states only what is
@@ -114,8 +114,10 @@ and Sources. It is not nested in the model's composed surface. This placement gi
   data: { "<dataset id>": dataset, … } }   // no `narrative`, no `queries`
 ```
 
-**Heading.** `READ_DATA_HEADING` (UI text, digit-free, ≤ 120 characters, in `messages.ts`). Proposed:
-**"Të dhëna të lexuara gjatë kërkesës, që përgjigjja nuk i shfaq"**. The final wording is the owner's (B3).
+**Heading (owner decision B3).** `READ_DATA_HEADING` = **"Të dhëna shtesë të lexuara"**, English **"Additional data read"**.
+- It is UI text, digit-free and ≤ 120 characters, kept in the panel's existing UI text module.
+- The explanation goes in the existing surface footer mechanism (`presentation-surface.tsx:394`, the `presentation-source` line): **"Lexuar gjatë kërkesës; nuk shfaqet në përgjigjen kryesore."** ("Read during the request; not shown in the main answer.").
+- The footer text is selected by the section's position (§12.2), never by a stored flag.
 
 **Shapes.** `scalar` → metric, `series` → line chart, `distribution` → status, `records` → table. Other shapes are never
 included. `defaultComponent` adds no `adjust`, `sort`, `filter`, `queries`, form or calculator.
@@ -152,12 +154,7 @@ the answer exactly as today.
 - `narrativeOf`, `textAppendix` (via `blockReply`), `narrativeReply` and `blockCaption` work on **answer blocks**:
   `blocks.filter(b => !isReadData(b))`. That keeps the stored text, the caption shown above the blocks, and the copied
   text exactly as switch-off (I1, I7).
-- `composition.ts` refuses a **model** composition that uses the reserved id `read_data` (a new issue code
-  `reserved_id`), so a model surface can never be mistaken for the section.
-
-**A stored reply from before that change** whose model surface happened to use `read_data` as its root would only lose
-its caption trimming: the panel shows the content text in full above the cards. That is a cosmetic, read-only effect.
-Gate G1 includes a read-only count of such rows (§9).
+- **Superseded by §12.2:** no reserved id. The section is identified by position (the trailing non-narrative surface after the answer's blocks) only where the caption is derived. `composition.ts` and the planner contract are unchanged.
 
 ### 3.6 Behaviour across surfaces (INFERRED from the code read; to be verified at G1)
 
@@ -185,7 +182,8 @@ Gate G1 includes a read-only count of such rows (§9).
 > Before the terminal event the server sends only:
 > - (a) `ready` and `status` events built from codes;
 > - (b) `data` events, each carrying one server-built, schema-validated, display-only surface of datasets that an
->   allowlisted reader of this turn returned and whose facts reached the model.
+>   allowlisted reader of this turn returned and the server collected (its result fitted into the turn's evidence). A unit
+>   claims only that it was read. It makes no claim that a model request has included it or that the answer uses it.
 >
 > Nothing else is sent before the terminal event. Still only inside `done.result`: messages and any other model output
 > (prose, headings, captions, choices), conclusions, citation numbers, tokens, forms, calculations, previews, tickets,
@@ -206,7 +204,7 @@ Gate G1 includes a read-only count of such rows (§9).
 > - after `begun` and before the terminal event (the writer refuses later writes);
 > - only on a response the data switch admits (separate variable, fails closed), for a business with composed answers
 >   on;
-> - only after the reading returned and its datasets entered the offer;
+> - only after the reader returned and its datasets were collected;
 > - never for a recovered resend, a refused begin, `confirm`, or Stop.
 >
 > **14.5 What a unit is.** A unit is final for its own query: datasets are append-only, so its values cannot change
@@ -282,10 +280,9 @@ section after `done`. That is the first row of the table above. Safe.
 | `ticket.ts` | `Access.session` gains `data?: { on: boolean; kinds: string[]; emit?: (unit: string, surface: Surface) => void }` |
 | `src/app/api/business-assistant/route.ts` | sets `session.data.on` from the switch and the admin flag (`membership.admin`) on **both** paths (`:109`); sets `emit` only inside `answerAsStream` (`:124–126`) |
 | `blocks.ts` | `READ_DATA_ROOT`, `isReadData`, answer-block filtering (§3.5) |
-| `presentation/composition.ts` | issue `reserved_id` for a model component id `read_data` or `read_unit` |
 | `src/components/business-assistant/stream-reader.ts` | `readAnswer(response, onProgress, onData?)`: an explicit `data` branch before the `else` |
-| `panel.tsx` | `provisional` state (`Map<unit, Surface>`); `readStoredSurface` before adding; cleared wherever `setProgress(null)` runs (`:369`, `:379`, `:476`) and at settle; rendered in the `.chat-typing` bubble with `PresentationSurface` under `READ_SO_FAR` |
-| `messages.ts` (UI text) | `READ_SO_FAR`, `READ_DATA_HEADING` |
+| `panel.tsx` | `provisional` state (`Map<unit, Surface>`); `readStoredSurface` before adding (shape, limits, one owning business: the browser cannot check *which* business, exactly as for stored blocks today; the server checks it); cleared wherever `setProgress(null)` runs (`:369`, `:379`, `:476`) and at settle; rendered in the `.chat-typing` bubble with `PresentationSurface` under `READ_SO_FAR` |
+| panel UI text | `READ_SO_FAR` = "Të dhënat e lexuara deri tani"; `READ_DATA_HEADING` = "Të dhëna shtesë të lexuara"; the footer line (§3.2). English equivalents wherever the panel already localizes |
 | `assistant-workspace.css` | one rule for the provisional list (`--ui-*` tokens, no new colours) |
 | `src/lib/tracking/capabilities.ts` | `assistant.read_data` (points `shown`, `sectioned`, `omitted`; `emittedBy` service and route); `assistant.stream` gains `durationMs` |
 | `docs/research/progressive-streaming-m0-contract.md` | §14 as signed |
@@ -370,8 +367,9 @@ blocks.
 - `storableBlocks` with the section ≤ 64 KiB;
 - `modelHistory` content is unchanged.
 
-### 8.3 Composition
-A model composition with id `read_data` or `read_unit` is rejected with `reserved_id`.
+### 8.3 Composition (unchanged behaviour, §12.2)
+- A model composition using the ids `read_data` or `read_unit` is accepted exactly as today.
+- The planner characterization snapshot is byte-identical with the switch off.
 
 ### 8.4 Protocol (`stream-protocol.test.ts`)
 - encode and decode `data`;
@@ -413,7 +411,7 @@ A model composition with id `read_data` or `read_unit` is rejected with `reserve
 |---|---|
 | **C0** | `a7967864` reviewed and in `main`; §11 re-verification done; this spec updated if anything moved |
 | **G0 · local** | all §8 tests and the full suite pass; typecheck; lint; `npm run build` |
-| **G1 · pre-production** | owner signs §14; owner approves the heading (B3); a read-only count of stored surfaces with root `read_data` (expected 0); a local panel walkthrough: live units, done, refresh, copy, 375 px, interrupted, Stop |
+| **G1 · pre-production** | §14 signed (B2 approved in principle); headings per B3; a local panel walkthrough: live units, done, refresh, copy, 375 px, interrupted, Stop |
 | **G2 · production, `ASSISTANT_STREAM_DATA=admins`** | on at least 5 real multi-read analytics turns: M1–M4 recorded (server and DevTools); `firstDataMs` < `totalMs`, with the gain reported as measured; M5 unchanged against comparable switch-off turns; M6 bytes recorded; reload equals live; one interrupted turn recovers with the section; one charge per turn; `omitted` and `trimmed` rare and explained |
 | **G3 · `on`** | after G2 plus about two weeks: no rise in `assistant.presentation` rejected or declined; M6 within expectations; no owner confusion about the section (owner review); M7 follow-up input tokens unchanged |
 
@@ -426,12 +424,13 @@ A model composition with id `read_data` or `read_unit` is rejected with `reserve
 | # | Type | Item | Owner |
 |---|---|---|---|
 | B1 | **Blocker** | C0: review and integration of `a7967864`, then §11 re-verification | Desktop workstream / owner |
-| B2 | Decision | Sign the §14 amendment text (§4) | owner |
-| B3 | Decision | The section heading wording (proposed in §3.2) and the live label `READ_SO_FAR` | owner |
-| B4 | Decision | **I7: the section is excluded from the stored text.** This keeps model context, copy and the native app unchanged, but it is the one stored block whose text is not in `content`. The alternative (include it) grows the next turns' model context and puts unused data where the model reads it as its own earlier answer. Recommended: exclude | owner |
-| B5 | Decision | The native app does not show the section (it renders text only). Accept for stage 1, or plan native rendering of blocks separately | owner |
-| B6 | Decision | Fallback F1 omits the section when an operational search filled the block budget. Accept, rather than raising `MAX_BLOCKS` (which would change a storage limit) | owner |
+| B2 | **Decided** | §14 approved, subject to §12 (wording now structural) | owner, 2026-12-17 |
+| B3 | **Decided** | "Të dhëna shtesë të lexuara" / "Të dhënat e lexuara deri tani" | owner, 2026-12-17 |
+| B4 | **Decided (approved)** | **I7: the section is excluded from the stored text.** This keeps model context, copy and the native app unchanged, but it is the one stored block whose text is not in `content`. The alternative (include it) grows the next turns' model context and puts unused data where the model reads it as its own earlier answer. Recommended: exclude | owner |
+| B5 | **Decided (approved)** | The native app does not show the section (it renders text only). Accept for stage 1, or plan native rendering of blocks separately | owner |
+| B6 | **Decided (approved)** | Fallback F1 omits the section when an operational search filled the block budget. Accept, rather than raising `MAX_BLOCKS` (which would change a storage limit) | owner |
 | B7 | Coordination | `src/lib/agent-report/capabilities.ts` is edited by both workstreams: textual merge | implementer |
+| B8 | **Coordination (open)** | The correctness branch's review handoff (`assistant-routing-correctness-review-handoff.md` §11, requirement 3, written against Part 2) says "the stored reply keeps only the evidence used". The owner has since approved storing the read-not-shown section (B3–B6). The handoff text should be aligned by its author. The section is placed after Sources, labelled as read and not shown, carries no citation numbers, and is absent from text, history and copy, so it is never presented as the answer's evidence | Desktop workstream / owner |
 
 ### 10.1 Pre-existing finding (not caused by this work, not fixed here)
 `parseBlocks` cuts to `MAX_BLOCKS` before filtering (`blocks.ts:110–116`). Today a `clarify` reply can already assemble
@@ -446,7 +445,7 @@ INFERRED from the code; frequency unknown. Stage 1 never makes it worse (F1). It
 ## 11. Re-verification list for C0
 At integration, re-check each against the integrated `main`:
 1. `runSearch`: the `runReader` call site and the `planning.readers.datasets` append; `collectDatasets` still only when
-   facts reached the model.
+   datasets are collected (`fitted.facts.length`), and the context and offer that `askModel` sends.
 2. `finish`: the `formatOwnerReply` call and its block list; whether `currencyParts` or the narrative rule moved.
 3. `askModel`: whether the offer (`planning.readers.datasets` when `surfaces`) is unchanged.
 4. `modelHistory`: still `content` only, still 8 messages × 12,000.
@@ -454,3 +453,129 @@ At integration, re-check each against the integrated `main`:
 6. `persistence.ts`: the stored blocks path unchanged (`storableBlocks`).
 7. The client streaming files unchanged since §4.1, or §4.1 re-run.
 8. Re-run §4.1's compatibility cases against the integrated code.
+
+---
+
+## 12. Final clarifications (owner, 2026-12-17, third round)
+
+**State of C0 on this date:** not met.
+- `fix/assistant-routing-correctness` holds `a7967864` and a review handoff commit `395f342c`, plus uncommitted changes
+  to `reader-datasets.ts`, `reader-contracts.ts`, `persistence-model.ts` and the tests: the discovery lower-bound
+  correction.
+- None of this is in `main` (`153a0a13`).
+- **No application code was written.** The answers below are checked against that worktree's current files, read only.
+
+### 12.1 Collected, offered and sent (structural, VERIFIED)
+
+| Term | Where it is decided | What it establishes |
+|---|---|---|
+| **Collected** | `runReader` (`readers.ts:469`): `collectDatasets` runs only when `fit` kept at least one fact (`fitted.facts.length`), and the reading is appended to `planning.context.searchResult` / `earlierSearchResults` by `runSearch` | the dataset belongs to a reading whose facts are in the turn's planning context |
+| **Offered** | `askModel` (`service.ts:543–545` in the correctness worktree): `planning.offered = keys(planning.readers.datasets)` when surfaces are on, sent as `presentation.datasets` | listed to the planner as composable in **that** request |
+| **Sent** | the same `askModel` call sends `data: context` whole, including every earlier search result (no trimming at this point), after `planning.modelStarted++` | a model request **was started** with the facts and the offer. Not that the model read, weighed or used them |
+
+**Rule for a `clarify` reply.**
+- `finish` builds blocks only under `reply && proposal.action === "clarify"`, and every caller of `finish` runs on the
+  proposal returned by the **latest** model request.
+- `runSearch` always returns `RETRY` before that request.
+- So every dataset collected in such a turn was **sent and offered** in the request that produced the answer. This is
+  structurally established, and the implementation asserts it: each unit records `planning.modelStarted` when it is
+  collected; `withReadData` requires `collectedAt < planning.modelStarted` and otherwise omits the unit
+  (`omitted:unsent`, expected never).
+
+**Last-reader and exhausted-attempt cases (VERIFIED, `planAttempts`, 5 attempts).**
+- A search proposed on the last attempt is still run (`runSearch` checks only `MAX_SEARCHES`). Its datasets are
+  collected, and a live unit may be sent, but **no later model request starts**.
+- `planRequest` then returns its fixed fallback message **without `finish`**, so no section is stored.
+- The same applies when the provider fails after a read (terminal `error`).
+- These units are reconciled as `not_retained:not_answer` or `not_retained:error` (§12.3).
+
+**Wording.**
+- Live units and the contract claim only **"read"**.
+- The durable section claims only **"read, not shown in the main answer"**.
+- Nothing says the model used the data.
+
+### 12.2 Reserved identifiers: none (supersedes §3.5's `reserved_id`)
+A reserved id would change switch-off behaviour: a model surface using it would be rejected. A rejected composition does
+not cause a planner repair (`composeReply` returns null; the reply keeps its text). It would, however, change what the
+owner sees, and the planner contract would gain a rule. Instead:
+- **Writing.** `withReadData` runs **after** `formatOwnerReply`, so the stored `message` is computed without the section.
+  No identification is needed.
+- **Reading.** The only consumer that re-derives text from stored blocks is `blockCaption`, called from
+  `message-blocks.tsx:34`. Verified by a search for `blockCaption`, `blockReply`, `storableBlocks` and
+  `formatOwnerReply` outside tests. `persistence.ts:192` stores `data.message` as given and re-validates the blocks.
+  `blockCaption` gains a **second candidate, tried only after today's**: the answer blocks without a trailing
+  non-narrative surface. Every existing reply matches the first candidate exactly as today.
+- **The footer line** (B3) uses the same position test in `PresentationSurface`'s caller: the last block, a
+  non-narrative surface, after at least one other block. It is UI text only.
+- **Result:**
+  - `composition.ts`, the planner prompt and schema, `describeOffer` and the characterization snapshot are unchanged;
+  - stored surfaces are untouched;
+  - no new repair path exists.
+  - **Residual:** a legacy reply whose content matched neither candidate before still matches neither, so it is shown
+    as today. Tests: stored fixtures of every block combination give the same caption with the switch off.
+
+### 12.3 Reconciliation of live units
+Every enqueued unit ends in exactly one disposition, recorded per turn:
+
+| Disposition | When | Owner sees at `done` |
+|---|---|---|
+| `bound` | all its datasets are in the answer's surface | the data inside the answer |
+| `sectioned` | in the stored section | the closed "Të dhëna shtesë të lexuara" section |
+| `not_retained:blocks`, `:bytes`, `:invalid`, `:parity`, `:partial_unit`, `:unsent` | the fallback ladder (§3.4) or the guards (§12.1) omitted it | the answer as switch-off; the unit is cleared |
+| `not_retained:not_answer` | the outcome is not a `clarify` reply (plan, preview, form, automation, configuration, exhausted attempts) | the result as today; the unit is cleared. Matches the handoff requirement that reads in such turns are never stored |
+| `not_retained:error` | terminal `error` | today's error; the unit is cleared |
+| `not_retained:disconnected` | the client left; the server finishes and stores as usual | on return: the history, with or without the section, decided by the same rules |
+
+**Tracking.** The codes describe **presentation**, never the reading. No code says or implies that a value was wrong.
+The panel shows nothing about omitted units; the progress area is cleared as for statuses.
+
+### 12.4 Coverage, currency, tenant and provenance across the three renderings
+
+| Property | Live unit | Final answer / section | History recovery |
+|---|---|---|---|
+| Partial coverage | the dataset's own `provenance.partial` and notes, drawn by the same components (`presentation-surface.tsx:37–38`, `:70–71` "të paktën", `:78`, footer `:394` "Të dhëna të paplota") | same objects, same renderer | stored datasets re-read by `parseBlocks`, same renderer |
+| Currency separation | a unit is a whole reading: every currency part, one component per part, never summed | `completeParts` for the answer; whole units in the section; `currencyParts` sees the section's ids as shown | stored as is |
+| Tenant | server `readSurface(S, businessId)` before enqueue; browser `readStoredSurface` (one owning business, not *which*) | server `readSurface` in `withReadData`, then `storableBlocks(…, businessId)` in persistence | browser `readStoredSurface`, as for every stored surface today |
+| Provenance | `reader`, `generatedAt`, `timezone`, `evidence` unchanged (`defaultComponent` copies nothing and adds nothing) | unchanged | unchanged |
+
+**Discovery lower bound (the correctness branch, compatibility review).**
+- Stage 1's allowlist is `analytics` only, so the discovery `finding*_support` datasets are never live units and never
+  sectioned.
+- The analytics lower-bound rendering ("të paktën" when `provenance.partial`) is the same component code path in all
+  three renderings.
+- When stage 2 adds discovery, the handoff's requirement 1 is an acceptance test for it: a label with "të paktën",
+  `partial`, `ai_interpretation`, no derived share.
+
+### 12.5 The pre-existing five-block omission
+Recorded separately: `docs/research/assistant-five-block-reply-omission.md`. It is not fixed in Stage 1, and the F1
+check ensures Stage 1 never triggers it.
+
+### 12.6 Telemetry: attempted, enqueued, dropped; never "received"
+Per turn, on `session.data` (codes and numbers only):
+- `attempted`: units built;
+- `invalid`: failed `readSurface` or the shape allowlist, so not sent;
+- `enqueued`: `writer.data` returned true, meaning the bytes were handed to the response stream;
+- `dropped`: the writer refused (closed, after the terminal event, over 64 KiB, or the client gone);
+- the §12.3 dispositions.
+
+**Events:**
+- `[assistant.timing]` gains `stream.data = { attempted, invalid, enqueued, dropped, firstEnqueuedMs }`, plus
+  `firstStatusMs`.
+- `assistant.read_data` point `stored` is emitted by `finish` on **any** transport, with reason
+  `sectioned:<n>:bytes:<b>`, `omitted:<code>` or `none`.
+- `assistant.read_data` point `live` is emitted once by the route's `ended` callback:
+  - `durationMs = firstEnqueuedMs`;
+  - reason `enq:<n>:drop:<n>:bound:<n>:sec:<n>:kept_not:<n>:<terminal>`, within the 80-character code alphabet.
+
+**"Enqueued" is server emission and is never called delivery or receipt.** Browser receipt is measured only by hand at
+the gates (DevTools EventStream), as approved.
+
+### 12.7 After C0 (unchanged sequence)
+1. Re-verify the eight checks of §11, including this §12 against the integrated `main` and the final discovery
+   lower-bound code.
+2. Update this spec.
+3. If every invariant still holds, implement in an isolated branch.
+4. Run the full deterministic suite and the local gates G0–G1.
+5. Report the changed files, measured overhead, limitations and readiness.
+
+If an invariant cannot be kept, stop and report the conflict.
