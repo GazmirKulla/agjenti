@@ -107,7 +107,7 @@ The five-block package (`package/five-blocks-20261218` @ `aa56d577`) was checked
 ## 7. Final integration (18 Dec, owner GO including the five-block package)
 
 **Five-block migration `20261231220000`**
-- Applied in production at **23:22:29 UTC**. The owner explicitly accepted the risk, with the platform in testing.
+- Applied in production at **23:22:29 UTC on 17 Dec** (00:22 on 18 Dec, Tirana time). The earlier text said 18 Dec UTC, which was wrong. The owner explicitly accepted the risk, with the platform in testing.
 - **Preflight:**
   - exactly one check, `assistant_messages_check1`, bounded blocks to 1–4;
   - 379 of 1,903 rows had blocks, at most 4.
@@ -147,7 +147,7 @@ commits, which change no UI component).
 
 The running commit and health checks are recorded in §8.
 
-## 8. Final status (18 Dec, 23:34 UTC)
+## 8. Final status (17 Dec 23:34 UTC, 18 Dec 00:34 Tirana time)
 
 **Production:** commit **`aa9bbc4f`** (Coolify webhook deploy, Success, 4 min 00 s; served build id `ijfq0M09ZwjYbj-Xu-qlu`).
 The `57f2ac9b` deploy before it was also Success (4 min 15 s). Both containers started cleanly (Next.js ready in about
@@ -177,3 +177,23 @@ analytical review, recovered worktree docs, this register, the telemetry files.
 - **Known failures:** `aib:smoke` (3 stale `cust.*` replays since `f4e20eba`) and `deps:check` (2 findings).
 - **Deployment issues:** none. The `[skip ci]` head was handled by deploying `57f2ac9b`, then a commit without the
   marker.
+
+## 9. Cycle closed (18 Dec 2026)
+
+**Production acceptance** (`assistant-final-ui-acceptance-2026-12-18.md`):
+- 2 live questions at Zana, $0.0343, no functional defects.
+- Streaming, section opening and collapse, the composed answer, Sources omission (`citedUnique` / `sourcesOmitted`),
+  titles, billing and persistence: PASS.
+
+**Not exercised:**
+- a natural five-block reply;
+- a superseded reading;
+- title failure codes;
+- light theme and 375 px in the authenticated session.
+
+**Open minor finding:** the follow-up prose may omit that the list is partial.
+
+**Backup:** unverified.
+
+The owner marked the Business Assistant implementation and consolidation cycle **completed**, with these limits. No new
+implementation cycle is opened for them.
