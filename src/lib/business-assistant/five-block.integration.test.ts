@@ -177,3 +177,55 @@ describe("P0-4 · the Sources and every currency part are kept within four block
     for (const block of result!.blocks!) for (const line of blockText(block).split("\n").filter(Boolean).slice(0, 2)) expect(result!.message).toContain(line);
   });
 });
+
+describe("P0-4 residual · when the fold steps back, the currency parts and the Sources become one block", () => {
+  /** The value reading is incomplete (orders without a value), so the fold declines (review #2). */
+  const incomplete = () => { m.analytics["orders.value"] = { ...rpc([{ currency: "EUR", value: 363 }, { currency: "ALL", value: 56950 }]), gaps: { ordersWithoutValue: 2 } }; };
+
+  it("before: the fold declines on an incomplete reading; after: four blocks, the Sources kept, every value and the incomplete note kept", async () => {
+    incomplete();
+    const { result, error } = await turn(fiveBlocks(false));
+    expect(error).toBeUndefined();
+    const blocks = result!.blocks!;
+    expect(blocks.length).toBe(MAX_BLOCKS);
+    expect(titles(blocks)).toEqual(["table:Produktet sipas statusit", "table:Produktet", expect.stringMatching(/^surface:/),
+      expect.stringMatching(/^metrics:Vlerat sipas monedhës · Burimet/)]);
+    const merged = blocks[3] as { items: { label: string; note?: string; href?: string }[]; note?: string };
+    // Values first (each currency apart, never summed), then the numbered Sources with their links.
+    expect(merged.items.slice(0, 2).map(i => i.label.split(" · ").at(-1)).sort()).toEqual(["ALL", "EUR"]);
+    expect(merged.items.slice(2).every(i => /^\d+\. /.test(i.label) && i.href)).toBe(true);
+    expect(merged.note).toContain("Të dhëna të paplota");
+    const text = result!.message;
+    expect(text).toContain("Burimet");
+    expect(text).toMatch(/363/);
+    expect(text).toMatch(/56[\s  .,]?950/);
+    // The stored blocks round-trip unchanged (an old client's parseBlocks keeps all four).
+    expect(parseBlocks(result!.blocks)).toEqual(result!.blocks);
+    expect(m.writes).toEqual([]);
+  });
+
+  it("with the Stage 1 switch on: the same four blocks; the merged values count as shown, so they are never repeated in a section", async () => {
+    incomplete();
+    const off = await turn(fiveBlocks(false));
+    incomplete();
+    const on = await turn(fiveBlocks(false), readDataSession(true, "sq"));
+    expect(on.result!.blocks).toEqual(off.result!.blocks);
+    expect(on.result!.message).toBe(off.result!.message);
+  });
+});
+
+describe("P0-4 guard on a P0-3 partial reply (no surface; four blocks at most today, not a reproduction)", () => {
+  it("value read, a product search with two tables, then three contract refusals: every block of the partial reply is kept with its Sources", async () => {
+    const refused = (metric: string) => search("analytics", { metric, period: "this_month", group_by: "product" });
+    const script = () => m.model
+      .mockResolvedValueOnce(search("analytics", { metric: "orders.value", period: "this_month" }))
+      .mockResolvedValueOnce(search("product", { query: "fustan" }))
+      .mockResolvedValueOnce(refused("orders.value")).mockResolvedValueOnce(refused("orders.count")).mockResolvedValueOnce(refused("orders.value"));
+    const { result, error } = await turn(script);
+    expect(error).toBeUndefined();
+    expect(result!.blocks!.length).toBeLessThanOrEqual(MAX_BLOCKS);
+    expect(titles(result!.blocks).some(t => t.includes("Burimet"))).toBe(true);
+    expect(result!.message).toMatch(/363/);
+    expect(parseBlocks(result!.blocks)).toEqual(result!.blocks);
+  });
+});

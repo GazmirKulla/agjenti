@@ -67,7 +67,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyParts, currencyPartsInSurface, referencedEvidence } from "./citations";
+import { applyCitations, currencyParts, currencyPartsInSurface, partsWithSources, referencedEvidence } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -736,11 +736,20 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
     const folded = currencyPartsInSurface(planning.readers, surface, planning.access.businessId);
     if (folded && (!folded.narrative || narrativeFits(folded))) { surface = folded; parts = currencyPartsOf(planning, surface); }
   }
+  // P0-4 residual: when the fold stepped back (an incomplete reading, a part outside the offer, a surface that would not
+  // validate) or there is no surface (a partial reply), the currency parts and the Sources become one block, so neither
+  // is the one cut. Only when the reply would overflow and both fit one block whole; any other reply is as before.
+  let sources = cited?.block ?? null;
+  if (parts.block && sources && planning.resultBlocks.length + (surface ? 1 : 0) + 2 > MAX_BLOCKS) {
+    const merged = partsWithSources(parts.block, sources);
+    // As the parts block: what the supplementary section counts as shown (withSupplementaryData) is then still bound.
+    if (merged) { parts = { ...parts, block: merged }; sources = null; }
+  }
   return {
     ...result,
     ...(reply
       ? withSupplementaryData(planning, proposal, formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
-        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(parts.block ? [parts.block] : []), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId, shortened), parts) : {}),
+        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(parts.block ? [parts.block] : []), ...(sources ? [sources] : [])] : [], planning.access.businessId, shortened), parts) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
     ...(reply && proposal.action === "clarify" ? signedCalculations(planning) : {}),
   };

@@ -88,6 +88,20 @@ export function currencyParts(turn: Pick<ReaderTurn, "readings">, bound: Readonl
 const PARTS_TITLE = "Vlerat sipas monedhës", PARTS_NOTE = "Monedhat mbahen veç dhe nuk mblidhen.";
 
 /**
+ * P0-4 residual: the currency parts and the Sources as one metrics block, for a reply that would otherwise have more
+ * blocks than are stored (MAX_BLOCKS) and lose its last one (the Sources) when the fold into the surface steps back.
+ * Same items, labels, links and notes, in the same order (values first, then the numbered Sources the text's [n] refer
+ * to); nothing is summed, dropped or relabelled. Null when the two do not fit one block whole (MAX_METRICS items, the
+ * note length): the caller then keeps the blocks as they were.
+ */
+export function partsWithSources(parts: MetricsBlock, sources: MetricsBlock): MetricsBlock | null {
+  const items = [...parts.items, ...sources.items];
+  const note = [parts.note, sources.note].filter(Boolean).join(" ");
+  if (items.length > MAX_METRICS || note.length > 400) return null;
+  return { type: "metrics", version: 1, title: `${parts.title} · ${sources.title}`.slice(0, 200), items, ...(note ? { note } : {}) };
+}
+
+/**
  * P0-4: the same currency parts inside the answer's own surface instead of a block of their own, for a reply that would
  * otherwise have more blocks than are stored (MAX_BLOCKS) and lose its last one (the Sources). Same content: each part
  * of each reading the surface does not show, as its own dataset (value, currency, label, partial footer), under one
