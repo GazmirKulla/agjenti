@@ -4,6 +4,7 @@ import { memo, useMemo } from "react";
 import { DataChart } from "@/components/charts/data-chart";
 import { blockCaption, parseBlocks, type MetricsBlock } from "@/lib/business-assistant/blocks";
 import { PresentationSurface } from "./presentation-surface";
+import type { StreamedSections } from "./streamed-sections";
 import { InteractionProvider } from "./interaction-adapter";
 import { Results } from "./results-table";
 import { richTextPlain } from "@/lib/business-assistant/rich-text";
@@ -25,10 +26,11 @@ function Metrics({ block, slug }: { block: MetricsBlock; slug: string }) {
   </section>;
 }
 
-export const AssistantMessageBody = memo(function AssistantMessageBody({ content, blocks, slug, shown }: {
+export const AssistantMessageBody = memo(function AssistantMessageBody({ content, blocks, slug, streamed }: {
   content: string; blocks?: unknown; slug: string;
-  /** Dataset ids shown while this reply streamed, in this session only (panel.tsx): their closed section starts open. */
-  shown?: ReadonlySet<string>;
+  /** This reply's streamed sections, in this session only (streamed-sections.ts): a closed section holding data shown
+   * while it streamed starts open; the owner's choice is kept. */
+  streamed?: StreamedSections;
 }) {
   const valid = useMemo(() => parseBlocks(blocks), [blocks]);
   const rich = valid.find(block => block.type === "rich_text");
@@ -52,7 +54,7 @@ export const AssistantMessageBody = memo(function AssistantMessageBody({ content
     {dataBlocks.map((block, i) => block.type === "metrics"
       ? <Metrics key={i} block={block} slug={slug} />
       : block.type === "chart" ? <div className="assistant-block" key={i}><DataChart data={block.chart} /></div>
-      : block.type === "surface" ? <InteractionProvider key={i} slug={slug}><PresentationSurface surface={block} shown={shown} /></InteractionProvider>
+      : block.type === "surface" ? <InteractionProvider key={i} slug={slug}><PresentationSurface surface={block} streamed={streamed} /></InteractionProvider>
       : <Results key={i} block={block} />)}
   </>;
 });

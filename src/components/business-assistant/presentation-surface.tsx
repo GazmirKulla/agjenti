@@ -6,6 +6,7 @@ import { COMPARE_CHOICES, LIMIT_CHOICES, PERIOD_CHOICES, type QueryChange } from
 import { latestOnly, useInteraction, useViewReport } from "./interaction-adapter";
 import { formattedCaption } from "@/lib/business-assistant/parse-reply";
 import { paragraphs } from "./rich-prose";
+import type { StreamedSections } from "./streamed-sections";
 import { DataChart } from "@/components/charts/data-chart";
 import { Results } from "./results-table";
 import type { TableBlock } from "@/lib/business-assistant/blocks";
@@ -387,15 +388,11 @@ function Node({ id, s, byId }: { id: string; s: Surface; byId: Map<string, Compo
   }
 }
 
-/**
- * Dataset ids the owner already saw in this session's streamed turn for this reply (panel.tsx, from the waiting bubble's
- * readings). Only a hint for this screen: a closed section holding one of them starts open, so data the owner just saw
- * does not seem to vanish when the answer arrives. The stored reply, its text, history and reload are unchanged.
- */
-const ShownWhileStreaming = createContext<ReadonlySet<string> | null>(null);
+/** This reply's streamed sections (streamed-sections.ts): what was shown while it streamed, and the owner's choices. */
+const Streamed = createContext<StreamedSections | null>(null);
 
 /** Whether a section binds a dataset shown while streaming (by dataset id, the surface's own data keys). */
-function holdsShown(shown: ReadonlySet<string> | null, id: string, s: Surface, byId: Map<string, Component>) {
+function holdsShown(shown: ReadonlySet<string> | undefined, id: string, s: Surface, byId: Map<string, Component>) {
   if (!shown?.size) return false;
   const visit = (cid: string, depth: number): boolean => {
     const c = byId.get(cid);
@@ -406,16 +403,21 @@ function holdsShown(shown: ReadonlySet<string> | null, id: string, s: Surface, b
   return visit(id, 0);
 }
 
-/** Opens by itself only on first render, when it holds data just shown; after that it is the owner's to open or close. */
+/**
+ * A closed section of secondary detail, opened in place. It starts open only when it holds data shown while this reply
+ * streamed (this session); the owner's own choice, once made, wins from then on, also after a remount.
+ */
 function Collapsible({ heading, id, s, byId, children }: { heading: string; id: string; s: Surface; byId: Map<string, Component>; children: ReactNode }) {
-  const shown = useContext(ShownWhileStreaming);
-  const [open, setOpen] = useState(() => holdsShown(shown, id, s, byId));
-  return <details className="presentation-section presentation-collapsible" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
+  const streamed = useContext(Streamed);
+  const key = `${s.root}/${id}`;
+  const [open, setOpen] = useState(() => streamed?.open[key] ?? holdsShown(streamed?.shown, id, s, byId));
+  return <details className="presentation-section presentation-collapsible" open={open}
+    onToggle={e => { const now = e.currentTarget.open; setOpen(now); streamed?.remember(key, now); }}>
     <summary><h3>{heading}</h3></summary><div className="presentation-stack" data-direction="vertical">{children}</div></details>;
 }
 
-export function PresentationSurface({ surface, shown }: { surface: Surface; shown?: ReadonlySet<string> }) {
-  return <ShownWhileStreaming.Provider value={shown ?? null}><SurfaceBody surface={surface} /></ShownWhileStreaming.Provider>;
+export function PresentationSurface({ surface, streamed }: { surface: Surface; streamed?: StreamedSections }) {
+  return <Streamed.Provider value={streamed ?? null}><SurfaceBody surface={surface} /></Streamed.Provider>;
 }
 
 function SurfaceBody({ surface }: { surface: Surface }) {

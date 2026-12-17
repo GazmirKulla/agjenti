@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { readAnswer } from "@/components/business-assistant/stream-reader";
 import { WaitingBubble, type ProvisionalUnit } from "@/components/business-assistant/waiting-bubble";
 import { AssistantMessageBody } from "@/components/business-assistant/message-blocks";
+import { useStreamedSections } from "@/components/business-assistant/streamed-sections";
 import { readStoredSurface } from "@/lib/presentation/validate";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import "@/components/dashboard/workspace-standard.css";
@@ -27,6 +28,12 @@ export function ProgressiveLab({ frames, end, skipped, message, blocks, disposit
   const t = useDashboardTranslator();
   const [provisional, setProvisional] = useState<ProvisionalUnit[]>([]);
   const [state, setState] = useState<"waiting" | End>("waiting");
+  // As the panel: what the waiting bubble showed opens the reply's closed section that holds it (this session only).
+  // view: "session" is the reply right after it streamed; "reload" is the same stored reply as history or a reload
+  // shows it (no session state). mount: a remount, as a history refresh does.
+  const streamed = useStreamedSections();
+  const [view, setView] = useState<"session" | "reload">("session");
+  const [mount, setMount] = useState(0);
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -56,26 +63,31 @@ export function ProgressiveLab({ frames, end, skipped, message, blocks, disposit
     if (log.current) observer.observe(log.current, { subtree: true, childList: true });
     void readAnswer(new Response(body, { headers: { "Content-Type": "text/event-stream" } }), () => {}, (unit, raw) => {
       const read = readStoredSurface(raw);
+      if (live && read.ok) streamed.saw(read.surface);
       if (live && read.ok) setProvisional(current => current.some(p => p.unit === unit) || current.length >= 8 ? current : [...current, { unit, surface: read.surface }]);
     }).then(answer => {
       if (!live) return;
       // The panel clears the provisional cards at every end; only a done answer shows a reply (from the stored rows).
       setProvisional([]);
       const ended: End = answer.kind === "done" ? "done" : answer.kind === "error" ? "error" : "interrupted";
+      streamed.settle(ended === "done" ? "lab" : undefined);
       setState(ended); window.__labState = ended;
     });
     return () => { live = false; observer.disconnect(); };
-  }, [frames]);
+  }, [frames]); // eslint-disable-line react-hooks/exhaustive-deps -- the stream runs once per page; streamed is stable
   return <main className="presentation-lab progressive-lab">
     <p className="presentation-lab-banner">SINTETIKE · laborator i izoluar: asnjë model, asnjë lidhje, asnjë shkrim. Pritet: {end}.</p>
     <div ref={log} className="assistant-conversation" role="log" aria-label="Biseda sintetike" data-state={state}>
       <div className="assistant-message assistant-message-user"><p>Ku është porosia dhe çfarë kam për të ndjekur?</p></div>
       {state === "waiting" && <WaitingBubble step="Po lexoj të dhënat" provisional={provisional} slug="lab" t={t} />}
-      {state === "done" && <div className="assistant-message assistant-message-assistant">
-        <AssistantMessageBody content={message} blocks={blocks} slug="lab" />
+      {state === "done" && <div className="assistant-message assistant-message-assistant" data-view={view}>
+        <AssistantMessageBody key={`${view}-${mount}`} content={message} blocks={blocks} slug="lab" streamed={view === "session" ? streamed.forReply("lab") : undefined} />
       </div>}
       {(state === "error" || state === "interrupted") && <p className="presentation-lab-banner" data-testid="ended">SINTETIKE · {state === "error" ? "Gabim përfundimtar" : "Rrjedha u ndërpre"}: asnjë të dhënë e përkohshme nuk mbetet.</p>}
     </div>
+    {state === "done" && <p className="presentation-lab-banner">
+      <button type="button" className="btn" data-testid="as-reload" onClick={() => setView("reload")}>Si pas rifreskimit</button>{" "}
+      <button type="button" className="btn" data-testid="remount" onClick={() => setMount(n => n + 1)}>Rimonto</button></p>}
     <details><summary>Teksti i ruajtur, disponimet, të refuzuarat</summary>
       <pre data-testid="stored-text">{message}</pre><pre data-testid="dispositions">{JSON.stringify(dispositions, null, 1)}</pre>
       <pre data-testid="skipped">{JSON.stringify(skipped)}</pre></details>
