@@ -132,9 +132,10 @@ html[data-resolved="dark"] .dashboard-shell :is(.assistant-home-workspace,.assis
   }
   .unified-composer .assistant-prompt > button,
   .unified-composer .assistant-prompt .assistant-prompt-actions > button {
-    width: 34px;
-    height: 34px;
-    min-height: 34px;
+    /* Phones keep 44px touch targets (workspace-standard.css: --ui-control-h is 44px under 760px). */
+    width: var(--ui-control-h, 44px);
+    height: var(--ui-control-h, 44px);
+    min-height: var(--ui-control-h, 44px);
     background: transparent;
     color: var(--ink-muted);
   }
