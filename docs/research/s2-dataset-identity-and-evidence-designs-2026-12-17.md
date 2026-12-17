@@ -265,9 +265,15 @@ On `d1bddf71` (before rebase):
 - `tsc`: clean;
 - eslint: 0 errors (17 existing warnings);
 - streaming runtime: 3/3;
-- build: BUILD2.
+- build: passed.
 
-After the rebase on `8da5c176`: REBASE_GATES.
+After the rebase on `8da5c176` (`e5a5e47f`, plus the test and report commit):
+- vitest `src/`: 637 files / 5,176 passed, 0 failed (165 skipped, 16 todo);
+- replays: 23 passed;
+- `tsc`: clean;
+- eslint: 0 errors (17 existing warnings);
+- streaming runtime: 3/3;
+- `npm run build`: passed.
 
 ## 8. GO / NO-GO
 
