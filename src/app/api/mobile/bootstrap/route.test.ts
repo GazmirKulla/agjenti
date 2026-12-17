@@ -111,3 +111,41 @@ it("passes each business's logo to the app, and null when it has none", async ()
   const data = await (await GET(new Request("https://app.test/api/mobile/bootstrap"))).json();
   expect(data.businesses.map((b: { logo_url: string | null }) => b.logo_url)).toEqual(["https://x.supabase.co/storage/v1/object/public/business-logos/b1/instagram-1.jpg", null]);
 });
+const three = [{ id: "b1", slug: "one", name: "One" }, { id: "b2", slug: "two", name: "Two" }, { id: "b3", slug: "three", name: "Three" }];
+it("loads only the business the app opens, by slug or id; the others are the picker list", async () => {
+  mocks.memberships.mockResolvedValue({ businesses: three });
+  for (const name of ["two", "b2"]) {
+    vi.clearAllMocks();
+    const data = await (await GET(new Request(`https://app.test/api/mobile/bootstrap?business=${name}`))).json();
+    expect(mocks.profile).toHaveBeenCalledTimes(1);
+    expect(mocks.profile).toHaveBeenCalledWith("b2");
+    expect(mocks.billing).toHaveBeenCalledTimes(1);
+    expect(data.businesses.map((b: { id: string; loaded: boolean }) => [b.id, b.loaded])).toEqual([["b1", false], ["b2", true], ["b3", false]]);
+    expect(data.businesses[1].navigation.length).toBeGreaterThan(0);
+    expect(data.businesses[0].navigation).toBeUndefined();
+    expect(data.businesses[0].messagesAvailable).toBeUndefined();
+  }
+});
+it("opens the first business when the named one is not the user's own", async () => {
+  mocks.memberships.mockResolvedValue({ businesses: three });
+  const data = await (await GET(new Request("https://app.test/api/mobile/bootstrap?business=someone-elses"))).json();
+  expect(mocks.profile).toHaveBeenCalledTimes(1);
+  expect(mocks.profile).toHaveBeenCalledWith("b1");
+  expect(data.businesses.map((b: { loaded: boolean }) => b.loaded)).toEqual([true, false, false]);
+});
+it("still loads every business for apps that do not name one, at most four at a time", async () => {
+  const many = Array.from({ length: 10 }, (_, i) => ({ id: `b${i}`, slug: `s${i}`, name: `N${i}` }));
+  mocks.memberships.mockResolvedValue({ businesses: many });
+  let running = 0, most = 0;
+  mocks.profile.mockImplementation(async () => {
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    running--;
+    return { enabledModules: ["products"], navigationItems: ["products"] };
+  });
+  const data = await (await GET(new Request("https://app.test/api/mobile/bootstrap"))).json();
+  expect(mocks.profile).toHaveBeenCalledTimes(10);
+  expect(most).toBeLessThanOrEqual(4);
+  expect(data.businesses.map((b: { id: string }) => b.id)).toEqual(many.map((b) => b.id));
+  expect(data.businesses.every((b: { navigation?: unknown[]; loaded?: boolean }) => b.navigation && b.loaded === undefined)).toBe(true);
+});

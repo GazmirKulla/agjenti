@@ -32,6 +32,19 @@ function mobileNavigation(slug: string, enabled: string[], t: (text: string) => 
       path: `${base}/${agentBusinessLink.path}`,
     }] : []), ...agent];
 }
+/** `work` for every item, at most `limit` at once, results in the items' order. */
+async function mapLimited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await work(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
 export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-store", Vary: "X-Agjenti-Language" };
   const t = translator(dashboardLanguage(request.headers.get("x-agjenti-language")));
@@ -43,30 +56,40 @@ export async function GET(request: Request) {
         { status: 401, headers },
       );
     const membership = await listMembershipsWithLogos(user.id);
-    const businesses = await Promise.all(
-      membership.businesses.map(async (business) => {
-        const [profile, aiUsage, billing, readiness] = await Promise.all([
-          loadNavigationProfile(business.id),
-          // Tokens are a platform cost statistic: only platform administrators see them.
-          membership.admin ? loadAiUsage(user.id, business.id, true) : null,
-          loadBillingUsage(business.id).catch(() => null),
-          loadReadiness(business),
-        ]);
-        return {
-          ...business,
-          aiUsage: aiUsage && aiUsageSummary(aiUsage),
-          messagesAvailable: billing?.available,
-          messagesUsed: billing ? billing.used + billing.reserved : undefined,
-          messagesLimit: billing?.limit,
-          sharedPlan: billing?.scope === "account",
-          planName: billing ? plans[billing.plan]?.name : undefined,
-          // "Gati për klientët": what is left before the agent answers customers.
-          readiness: readinessSummary(readiness),
-          modules: profile.enabledModules,
-          navigation: mobileNavigation(business.slug, profile.navigationItems, t),
-        };
-      }),
-    );
+    type Membership = (typeof membership.businesses)[number];
+    const details = async (business: Membership) => {
+      const [profile, aiUsage, billing, readiness] = await Promise.all([
+        loadNavigationProfile(business.id),
+        // Tokens are a platform cost statistic: only platform administrators see them.
+        membership.admin ? loadAiUsage(user.id, business.id, true) : null,
+        loadBillingUsage(business.id).catch(() => null),
+        loadReadiness(business),
+      ]);
+      return {
+        ...business,
+        aiUsage: aiUsage && aiUsageSummary(aiUsage),
+        messagesAvailable: billing?.available,
+        messagesUsed: billing ? billing.used + billing.reserved : undefined,
+        messagesLimit: billing?.limit,
+        sharedPlan: billing?.scope === "account",
+        planName: billing ? plans[billing.plan]?.name : undefined,
+        // "Gati për klientët": what is left before the agent answers customers.
+        readiness: readinessSummary(readiness),
+        modules: profile.enabledModules,
+        navigation: mobileNavigation(business.slug, profile.navigationItems, t),
+      };
+    };
+    // The app names the business it opens (`?business=` id or slug): only that one is loaded in full, the others
+    // are the list for the business picker. One of the user's own, else the first; a name never widens access.
+    const requested = new URL(request.url).searchParams.get("business");
+    const open = requested == null ? null
+      : membership.businesses.find((business) => business.id === requested || business.slug === requested) ?? membership.businesses[0];
+    const businesses = requested == null
+      // Apps without `?business=` still get every business in full, a few at a time so that an account with many
+      // businesses does not open hundreds of database connections at once.
+      ? await mapLimited(membership.businesses, 4, details)
+      : await Promise.all(membership.businesses.map(async (business) =>
+        business === open ? { ...(await details(business)), loaded: true } : { ...business, loaded: false }));
     return Response.json(
       {
         user: { id: user.id, email: user.email, canDeleteAccount: !membership.admin },
