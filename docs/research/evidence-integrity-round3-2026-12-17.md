@@ -301,3 +301,72 @@ No rating was raised to "po".
 | owner_edited | An edit is not presented as the owner's statement or a check | Under-claims Assistant drafts |
 | Stale-tab fallback | A value an old client does not know degrades to text, never to loss | Repeated text on stale tabs |
 | Streamed sections | Data the owner saw does not vanish; the owner's choice is respected | Live panel behaviour unverified |
+
+## Integration checkpoint (17 December, evening)
+
+**Branch heads verified before integration** (all local, none pushed):
+
+| Branch | Head | Outcome |
+|---|---|---|
+| `feat/evidence-integrity-round3` | `7811290c` | Merged: all 13 commits replayed onto `main` `f5b9d603` without conflicts, as `integration/round3` |
+| `feat/s2-supersession-marker` | `731c367a` | Parked. Only the A-B-A fix was taken (below) |
+| `feat/assistant-five-blocks` | `8d62453e` | Parked: migration not applied; backups unverified |
+| `feat/streamed-section-open` | `33bb9e05` | Parked until the authenticated validation (task 2) decides R-a |
+
+**Review.**
+- A and D (with `cc8615d6`) had already been accepted.
+- B (`e63f4fec`) and C1–C3 (`dd7b158f`, `6e8b419a`, `806fa163`, `bdc7344b`, `8cdd9479`) were reviewed in this pass:
+  - classes come from storage metadata only (`source.kind`, `owner_edited_at`, `notFoundAt`), never from text;
+  - partial-reply scalars reuse the existing metrics block and stay out of any surface;
+  - the stored-evidence gate filters surfaces only.
+- The added runtime lines contain no phrase or regex interpretation (AGENTS.md check). Two list or prefix checks were
+  found, and both are presentation or field filters:
+  - `label.startsWith`, which removes a repeated label;
+  - a list of excluded storage keys.
+
+**Added on top of the round.**
+- `07ec63f6`, the **A-B-A fix**, separated from the marker:
+  - `readingId` compares a changed reading with the latest reading only, so a record that changes back gets `_r3`
+    instead of being dropped as the first reading;
+  - no label, standing, offer, planner text or instructions-fingerprint change;
+  - the new test in `reading-id.test.ts` fails on the previous code and passes now.
+- `3c7ed15c`, the **`owner_declared` release**:
+  - `STORED_EVIDENCE` now lists `owner_declared`;
+  - legacy behaviour was confirmed before the release. An older tab rejects the value, so it leaves out the surface and
+    shows the reply's stored text whole (`parseBlocks` and `blockCaption`, present since `44649ed7`). This is pinned by
+    `owner-declared-compat.test.ts`, which was inverted to the released state;
+  - no reader emits `owner_declared` as a surface value yet, so stored replies do not change until one does. The owner
+    label "Deklaruar nga ti" already reaches Sources text through `CLASS_LABEL`;
+  - the capability report entry is updated; its rating is unchanged.
+
+**Gates** (on `integration/round3` `3c7ed15c`):
+
+| Gate | Result |
+|---|---|
+| vitest | 647 files, 5,253 passed, 0 failed (165 skipped, 16 todo) |
+| `tsc` | clean |
+| eslint, changed files | clean |
+| Planner replays | 23 passed |
+| Streaming runtime | 3/3 |
+| `next build` | passed |
+| `deps:check` | fails, but not from this round. `main` already fails it: `service-client-in-lib` (mobile notification-preferences route), module pairs `lib/ai <-> lib/tracking` and `lib/integrations <-> lib/products`. A second depcruise error (`transcription.ts → openai`) appears only through the worktree's linked `node_modules` path |
+
+**Pre-push production reads** (read only):
+- `knowledge_entries.source` and `owner_edited_at` exist.
+- There were no `assistant.*` capability events in the previous 3 hours, so the redeploy lost no planner telemetry.
+
+**Merge and deploy.**
+- Backup of `main`: `backup/main-before-round3-20261217` = `f5b9d603`.
+- Merge `19b28ed5` (`--no-ff`), pushed to `origin/main`.
+- Deployment: production's Next build id changed from `X7PlqNKCGOWSqXJGUjTdx` to `d6gqnLR10rbywdL2ulx5q` at
+  21:49:52 UTC, about 4 minutes after the push. This is the only push since `f5b9d603`.
+- Routes after the deploy, all as before:
+  - `/` and `/login` return 200;
+  - `/dashboard`, `/admin/health` and `/lab/progressive` redirect to login (307);
+  - `/api/business-assistant` returns GET 405 and POST 403 without a session.
+- The Coolify status page and container log were not opened, so the running commit is inferred from the build id
+  change, not read from the container.
+
+**Not done.** No migration, flag change, paid model call or production write was made. Nothing here has been exercised by
+a real Assistant turn: B (partial values), the C class labels in Sources, the D omission note and the A-B-A path are
+deterministic-test evidence only. Task 2 (authenticated validation) was not started.
