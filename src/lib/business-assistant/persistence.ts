@@ -17,6 +17,7 @@ import { loadSelectedContext, openTicket, type Access, type PlanResult } from ".
 import { parseUIContext, type AssistantUIContext } from "./context";
 import { PersistenceError } from "./persistence-error";
 import { timed } from "./turn-timing";
+import { after } from "next/server";
 import { OperationError } from "@/lib/actions/operations/error";
 import { AssistantError } from "./model";
 
@@ -189,23 +190,18 @@ export async function persistedTurn(
       configuration: data.configuration, visualDraft: data.workflow?.proposed ? { graph: data.workflow.proposed, revision: data.workflow.workspace.revision } : undefined },
       input.content, data.recoveryContext ?? context, target);
     const blocks = data.saved || data.onboarding?.question ? [] : storableBlocks(data.blocks, access.businessId);
-    const title = view.conversation.title_generated === false
-      ? await timed(access, "title", () => semanticConversationTitle(access.businessId, [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }])) : null;
     const write = writeConversation(access, id, "finish", null, requestId, {
-      ...(title ? { title } : {}),
       content: (data.message || "Kontrollo propozimin.").slice(0, 12000),
       ...(blocks.length ? { blocks } : {}),
       ...(!informational ? { snapshot, preferences: retained ? view.plan?.preferences ?? {} : {} } : {}),
       ...(data.onboarding?.question ? { question: data.onboarding.question } : {}),
       ...(data.saved ? { outcome: data.outcome } : {}),
     });
-    const trackedWrite = write.catch(async error => {
-      if (title) await recordSystem("assistant.conversation_title", "failed", { businessId: access.businessId, reason: "storage:failed", ref: id });
-      throw error;
-    });
+    // The title is generated beside the reply's storage, never before it: the answer does not wait for it.
+    if (view.conversation.title_generated === false)
+      titleAfterReply(access, id, requestId, [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }], write);
     const { finished, persistence } = await timed(access, "persist", async () => {
-      const finished = blocks.length ? await trackBlockStorage(access.businessId, requestId, trackedWrite, Boolean(data.reportChart) || blocks.some(b => b.type === "chart")) : await trackedWrite;
-      if (title) await recordSystem("assistant.conversation_title", finished.title === title ? "stored" : "deferred", { businessId: access.businessId, ref: id, ...(finished.title !== title ? { reason: "storage:existing_title_preserved" } : {}) });
+      const finished = blocks.length ? await trackBlockStorage(access.businessId, requestId, write, Boolean(data.reportChart) || blocks.some(b => b.type === "chart")) : await write;
       return { finished, persistence: await readConversation(access, id) };
     });
     if (persistence.conversation.revision !== finished.revision)
@@ -243,4 +239,35 @@ export async function persistedTurn(
     await recordSystem("assistant.turn", point, { businessId: access.businessId, reason, ref: requestId });
     throw error;
   }
+}
+
+/** Conversations whose title is being generated in this process: one generation at a time per conversation. */
+const titling = new Map<string, Promise<void>>();
+
+/**
+ * A new conversation's title, off the request's critical path: generated while the reply is stored, then written with
+ * the `title` operation once the reply is stored (no revision bump, never over a rename or an earlier title; the row
+ * update reaches the panel's list through the realtime invalidation). No reply stored: no title, and the next turn
+ * tries again (the existing deferred recovery: title_generated stays false). One generation per conversation at a time
+ * in this process, so a quick second turn does not ask for another title. It runs whether or not the request is still
+ * connected; after() keeps it alive where the platform would otherwise stop work once the response is sent, and is not
+ * relied on (it may refuse a late registration).
+ */
+export function titleAfterReply(access: Access, id: string, requestId: string, messages: { role: string; content: string }[], reply: Promise<unknown>): Promise<void> | null {
+  if (titling.has(id)) return null;
+  const task = (async () => {
+    const title = await semanticConversationTitle(access.businessId, messages).catch(() => null);
+    try { await reply; } catch { return; }
+    if (!title) return;
+    try {
+      const stored = await writeConversation(access, id, "title", null, requestId, { title }) as { title?: string };
+      await recordSystem("assistant.conversation_title", stored.title === title ? "stored" : "deferred", { businessId: access.businessId, ref: id,
+        ...(stored.title !== title ? { reason: "storage:existing_title_preserved" } : {}) });
+    } catch {
+      await recordSystem("assistant.conversation_title", "failed", { businessId: access.businessId, reason: "storage:failed", ref: id });
+    }
+  })().catch(() => undefined).finally(() => titling.delete(id));
+  titling.set(id, task);
+  try { after(task); } catch { /* Outside a request, or registered too late: the promise completes on its own. */ }
+  return task;
 }

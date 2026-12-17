@@ -22,16 +22,24 @@ it("stores chart blocks and records their outcome only after saving, without cha
  expect(m.write.mock.invocationCallOrder.at(-1)).toBeLessThan(m.events.mock.invocationCallOrder[0]);
 });
 
-it("commits the semantic title with the reply and records it after storage", async () => {
- m.write.mockClear();m.events.mockClear();m.revision=1;m.titleGenerated=false;m.title.mockResolvedValue("Transporti jashtë qytetit");
- await persistedTurn({businessId:"b",userId:"u",modules:["knowledge"],catalogSource:"internal"},
+it("stores the reply without waiting for the title, then the title with its own operation (no revision bump)", async () => {
+ m.write.mockClear();m.events.mockClear();m.revision=1;m.titleGenerated=false;
+ let release!:(title:string)=>void;
+ m.title.mockReturnValue(new Promise<string>(resolve=>{release=resolve;}));
+ const reply=await persistedTurn({businessId:"b",userId:"u",modules:["knowledge"],catalogSource:"internal"},
  {conversationId:"00000000-0000-4000-8000-000000000001",requestId:"00000000-0000-4000-8000-000000000002",revision:1},
  {mode:"plan",content:"Po për dërgesat jashtë?"},async()=>({message:"Të sqarojmë tarifat e transportit."}));
+ // Critical path: the turn returned while the title is still being generated, and the reply was stored without it.
+ expect(reply).toMatchObject({message:"Të sqarojmë tarifat e transportit."});
  const finish=m.write.mock.calls.find(([args])=>args.p_operation==="finish")![0];
- expect(finish.p_payload.title).toBe("Transporti jashtë qytetit");
+ expect(finish.p_payload).not.toHaveProperty("title");
+ expect(m.write.mock.calls.some(([args])=>args.p_operation==="title")).toBe(false);
  expect(m.title).toHaveBeenCalledWith("b",expect.arrayContaining([{role:"user",content:"Po për dërgesat jashtë?"},{role:"assistant",content:"Të sqarojmë tarifat e transportit."}]));
- expect(m.events).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({capability:"assistant.conversation_title",point:"stored"})]));
- expect(m.write.mock.invocationCallOrder.at(-1)).toBeLessThan(m.events.mock.invocationCallOrder.at(-1)!);
+ release("Transporti jashtë qytetit");
+ await vi.waitFor(()=>expect(m.events).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({capability:"assistant.conversation_title",point:"stored"})])));
+ const title=m.write.mock.calls.find(([args])=>args.p_operation==="title")![0];
+ expect(title).toMatchObject({p_operation:"title",p_revision:null,p_request:"00000000-0000-4000-8000-000000000002",p_payload:{title:"Transporti jashtë qytetit"}});
+ expect(m.write.mock.calls.findIndex(([args])=>args.p_operation==="finish")).toBeLessThan(m.write.mock.calls.findIndex(([args])=>args.p_operation==="title"));
  m.titleGenerated=undefined;
 });
 

@@ -14,6 +14,7 @@ import { configurationOperations } from "@/lib/actions/operations/configuration-
 const reviewed: Record<string, string> = {
   "src/app/api/business-assistant/route.ts": "mobile notification callback, registered before the turn starts",
   "src/lib/ai/usage.ts": "after(promise) only: usage recording, safe after a disconnect",
+  "src/lib/business-assistant/persistence.ts": "after(promise) only: the conversation title, already running; a refused registration is caught and the promise completes on its own",
   "src/lib/actions/operations/service.ts": "callbacks for knowledge.answer_request and conversations.learn; a plan turn executes operations only through configuration plans, which exclude both (checked below); the rest run on confirm, as JSON",
   "src/lib/knowledge/commands.ts": "readSavedSource: only for a form carrying live_source_ticket (Knowledge UI); not used by the Assistant route",
   "src/lib/knowledge/request-actions.ts": "server action of the Knowledge UI (answer-question)",
