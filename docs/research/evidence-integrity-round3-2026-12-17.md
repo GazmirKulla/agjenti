@@ -353,7 +353,10 @@ No rating was raised to "po".
 
 **Pre-push production reads** (read only):
 - `knowledge_entries.source` and `owner_edited_at` exist.
-- There were no `assistant.*` capability events in the previous 3 hours, so the redeploy lost no planner telemetry.
+- **Correction, made during the Task 2 preparation:** the pre-push check filtered `point` instead of `capability`, so it
+  wrongly reported no Assistant activity. In fact 6 Zana turns ran between 20:30 and 21:39 UTC, on `f5b9d603`. The
+  redeploy at 21:49 dropped their `[assistant.planning]` and `[assistant.timing]` log lines. Their capability events,
+  stored replies and `ai_usage_attributed` rows are kept in the database.
 
 **Merge and deploy.**
 - Backup of `main`: `backup/main-before-round3-20261217` = `f5b9d603`.
@@ -364,8 +367,9 @@ No rating was raised to "po".
   - `/` and `/login` return 200;
   - `/dashboard`, `/admin/health` and `/lab/progressive` redirect to login (307);
   - `/api/business-assistant` returns GET 405 and POST 403 without a session.
-- The Coolify status page and container log were not opened, so the running commit is inferred from the build id
-  change, not read from the container.
+- Coolify, checked later (read-only): deployment of commit `19b28ed5c13a…` by webhook, Finished, 21:46:05–21:49:39 UTC
+  (3 min 36 s). The new container started and the rolling update completed. No deployment was started for the `[skip ci]`
+  docs commit.
 
 **Not done.** No migration, flag change, paid model call or production write was made. Nothing here has been exercised by
 a real Assistant turn: B (partial values), the C class labels in Sources, the D omission note and the A-B-A path are
