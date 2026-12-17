@@ -373,3 +373,266 @@ as a verbatim-evidence check, not as interpretation. Nothing in this report adds
 - `benchmark/assistant-context/turns.eval.ts`: R1–R4 and the per-call anatomy (outside `npm test`, like the rest of the
   benchmark).
 - This report.
+
+---
+
+# Part II: second batch (17 December, after the owner's review of 2e9d5c21)
+
+Scope approved by the owner: implement P0-1, P0-2 and P0-6 only, in separate commits; research the shared intelligence
+core across both agents; revisit P0-3, P0-4, P0-5, batched reads, stable schema and intent/coverage before asking for
+the next implementation approval. No paid model calls, production reads or writes, migrations, switch changes, merge,
+push or deployment. Branch `research/intelligence-context-2026-12-17` (local only).
+
+| Commit | What |
+|---|---|
+| `6f1f9b58` | P0-1 per-call planner telemetry |
+| `cd0a8278` | P0-2 Agent Health failure classification |
+| `bbce261c` | P0-6 capability report corrections |
+| `3a4d92b5` | R5–R7 deterministic characterizations (harness only) |
+
+## 11. What was implemented
+
+### 11.1 P0-1: per-call planner telemetry (`planner-calls.ts`, `service.ts` askModel/trackPlanning)
+
+`[assistant.planning]` gains, per planner call, in order: attempt index, duration (ms, measured around
+`responses.create` only), completed/incomplete/failed, the model id the provider returned (validated as a code, else
+null), a 12-hex sha256 fingerprint of the response schema and of the instructions, and the call's own `input`,
+`cached`, `output`, `reasoning` tokens. Also `cache` (the settings sent: `{key: false, retention: "provider_default"}`,
+which is what is sent today) and `usage` = reconciliation with the turn sums.
+
+| Requirement | How it holds | Test |
+|---|---|---|
+| Unknown usage stays unknown | `callUsage` returns `null` per missing/non-numeric field; a thrown call is `failed` with all four null | `planner-calls.test.ts` (unit + throw path) |
+| Reconcile with turn metering | `reconcilePlannerCalls` sums the per-call values (null adds 0, as the turn sums already do) and reports `ok`, `failed`, `unknown` per field; the turn sums and `turnTiming().planner` are unchanged | read→answer path: per-call sums = `tokens` = timing; failure path: `usageUnknown: 1` = 1 failed call |
+| Billing and timing semantics unchanged | No change to `planning.usage`, `modelStarted`, `timed(...)`, `turn-timing.ts`, `ai/usage.ts` | Full suite; `response-contract.test.ts` timing assertions unchanged |
+| No prompt/answer/business data | Only codes, numbers and hashes; test asserts the request and answer text are absent | `planner-calls.test.ts` |
+| Prompt, schema, model, cache configuration unchanged | The request object is the same literal, now typed `ResponseCreateParamsNonStreaming`; the planner-input characterization snapshot passes unchanged | `business-assistant` suite (1,014 tests) |
+
+What it does **not** give yet: a measured cache hit per call in production (needs a deploy and real turns), and the
+same telemetry for the Customer Agent or other Model Port callers (see §12, item 1).
+
+### 11.2 P0-2: Agent Health failure classification (`failure-kind.ts` and its throw sites)
+
+Kinds, set by the code that throws (a non-enumerable mark; the first, innermost mark wins):
+`restriction`, `model_contract`, `provider`, `infrastructure`.
+
+| Throw site | Kind | assistant.planning | assistant.turn |
+|---|---|---|---|
+| `assertEnabled`: module not in package / external catalog (pre-write; now also `withOutcome(…,"failed")`) | restriction | **refused** (neutral), `module_off` / `external_catalog` | **refused** (neutral) |
+| `OperationError` `check_failed` / `unauthorized` / `limit` with outcome `failed` (e.g. V10, catalog managed outside) | restriction | **refused** (neutral), code | **refused** (neutral) |
+| Same codes with outcome `uncertain`, or after a possible change without `failed` | — | gave_up | interrupted |
+| Repairs exhausted (`repairProposal`, `repairWorkflow`), unreadable JSON | model_contract | gave_up, code unchanged | read_failed/interrupted, `model_contract:<code>` |
+| Response not `completed`; provider status / timeout | provider | gave_up `model_incomplete` / `model_call_failed:provider_503` | `provider:<code>` |
+| Missing API key; any other throw in the planner | infrastructure | gave_up `<stage>:<code>` (was `error`) | `infrastructure:<code>` |
+| Unmarked errors elsewhere | — | unchanged | unchanged (`code` or `stage:code`) |
+
+Operation preparations (`assistant.<operation>`) gain the neutral exit `restricted`, decided by a classifier the
+Assistant passes to `trackAssistantPreparation` (tracking/ keeps no domain import; dependency rules unchanged).
+
+Safety argument: `isHarmlessRestriction(error, effectPossible)` returns false for any `uncertain` outcome, and when an
+effect was possible it requires the throw site's explicit `failed` outcome. `turnFailureEvent` uses `!readOnly` (the
+existing `markPossibleEffect` state) as `effectPossible`. Nothing reads HTTP status or message text. The HTTP response,
+the stored reply, billing, the stream event and execution paths are not touched (the functions only choose the
+tracking point and reason).
+
+Tests (`failure-kind.test.ts`, 13): the exits' outcomes; restriction refused with/without possible effect; same code
+after a possible change → interrupted; uncertain never refused (even when marked); non-restriction codes stay
+failures; kinds in the reason; unmarked errors keep today's codes; through the real planner: V10-shaped refusal →
+planning `refused` + operation `restricted`, exhausted repairs, provider 503, unknown throw, incomplete, unreadable.
+Registry snapshot updated only by the new neutral exits.
+
+Not covered: the Customer Agent's failure reasons (§12, item 11), and the `assistant.stream` `failed` exit (already
+neutral, kept). Health dashboards read existing exits generically; the new points get labels in `tracking/labels.ts`.
+
+### 11.3 P0-6: capability report
+
+Streaming line `jo` → `pjes` (live for every owner since 16 Dec 23:10 UTC; no text streaming, no server Stop; reload,
+disconnect, mobile, VoiceOver open). New Progressive Verified Data line (`pjes`, admins only since 17 Dec 01:18 UTC,
+5 production turns, median first data enqueued at 4.75 s server-side, browser delivery not measured, G1 not run, G2
+partial). Analytics and Step 1c: migrations `20261219120000` and `20261219130000` are applied (per
+`assistant-generative-ui-audit.md`, production list before §19.23). Known limitation of multi-part requests added.
+`mainProblems`: incomplete multi-part analysis; Health counting restrictions as failures (kept as a problem because
+P0-2 is local only). Nothing raised for proposed or deterministically characterized work.
+
+## 12. Shared intelligence core: what exists, what is duplicated, what can be shared
+
+Production paths inspected. **Customer Agent**: Meta/WhatsApp webhook → `handleInboundMessage` → queue
+(`enqueueWorkflowMessage`, `claim_workflow_transport`, 5–15 s coalescing) → `processConversation`
+(`orchestration/conversation.ts`): parallel context reads → `interpretCustomer` (one structured observation, direct
+OpenAI call) → deterministic `transition`/`execute` → optional `reread` → `composeProcessReply` (one structured reply,
+direct OpenAI call) with one recomposition when refused and time remains → send. **Business Assistant**: route →
+`planRequest` → up to 5 planner calls, one model-chosen read per call → `finish` → persistence/stream.
+
+Classification: **BA** Business Assistant specific; **CA** Customer Agent specific; **SP** existing shared platform
+intelligence; **RS** potentially reusable shared intelligence.
+
+| # | Area | Business Assistant today | Customer Agent today | Shared today | Class of the improvement | Benefit to both? |
+|---|---|---|---|---|---|---|
+| 1 | Model Port and per-call telemetry | Planner calls `responses.create` directly (known `model-through-port` violation); P0-1 per-call log | `interpret.ts`, `respond.ts`, `selection.ts`, `catalogs/retrieval.ts` direct (known violations); trace keeps input/output only, no cached/reasoning | `ai/model.ts` port (`structured`/`text`, used by request-relation, reflection, reply-suggestion…); `meteredFetch` meters every call into `ai_usage_daily` incl. cached | **RS**: move per-call fields (attempt, fingerprints, cached, reasoning, model, status) into the port or `meteredFetch`, keyed by role. Requires separate integration per caller | Yes, directly (observability for both). Platform change → separate approval (Stage 2 spec F1 reaches the same conclusion for streaming metering) |
+| 2 | Prompt caching and context engineering | ~49k static instructions; `now.utc` at input char ~176; schema varies per read; no `prompt_cache_key` | `respond.ts` puts the static core first on purpose ("every business shares that prefix"); owner policy/training follow; no key | None | **RS** for the mechanism (cache key policy per role+business, retention, measuring via item 1); **BA**/**CA** for layout (each prompt's own order) | Yes, but measured per agent; customer replies are higher-volume, so the absolute saving is likely larger there |
+| 3 | Sequential vs parallel tool execution | Model picks one read per call; sequential by construction | No model tool loop: server prefetches context in parallel (`Promise.all` for business, domains, training/documents, grounding) and executes transitions deterministically | Grounding `project()` returns `status: partial` + reason per source | **BA** (batching model-requested reads); the CA pattern (parallel prefetch with per-source partial status) is **RS** as a convention, not an executor | No executor to reuse; the partial-status convention benefits both |
+| 4 | Tool contracts, validation, repair budgets | Zod contracts, 5 attempts, 2 proposal + 2 workflow repairs, refusals as codes | Zod contracts (`observation`, `replyModelSchema(spec)`), deadline-based: one recompose (`RECOMPOSE_BUDGET_MS`), one reread | `model-schema.ts` (strict JSON schema from Zod), `ReplyUnavailable`/`AssistantError` contract codes | **SP** for schemas; budgets stay **BA**/**CA** (count-based vs deadline-based for a reason: the owner waits; the customer channel has a window) | Schema tooling yes; budgets no |
+| 5 | Intent resolution | Planner proposal + `request-relation` (utility role, `message.includes(evidence)`) | `process_observation` with handles resolved by the server; asks with dispositions | Both use "model reads, server validates identities" | **BA**/**CA**; the rule (structured reading + server identity check + quote provenance) is **SP** policy (AGENTS.md) | No shared code to extract; shared tests of the principle (R6) |
+| 6 | Evidence and fact classification | `EVIDENCE_CLASSES` on reader facts; citation/fabrication counters; no owner-declared class (A3) | Facts carry quotes checked by `quotes()` (fold marks/case); live values and catalog slots rendered by the server | Two evidence-quote helpers: `quotes()` (CA) and `includes` (BA request-relation) | **RS**: one provenance helper (folded quote match) used by both; the evidence class vocabulary stays BA | Yes (consistency); behavior change for BA request-relation → separate approval |
+| 7 | Knowledge retrieval | `readRecords` of knowledge (raw records) | `business-grounding` + `processGroundingContext` (semantic ranking, pinning, bounded lists, partial on failure) | `selectSemanticCandidates` (port bypass) | **RS**: the Assistant could read knowledge through the same grounding read; separate integration | Mostly BA gains; CA unchanged |
+| 8 | Conversation memory | Last 8 stored turns (`modelHistory`), `uiContext`, recovered plans | Last 12 messages, `profileMemory`, open asks, request history, resume | None | **BA**/**CA** (different subjects: owner workspace vs customer conversation) | No |
+| 9 | Capability awareness | `capabilityDefinitions`, `assessBusinessCapabilities`, `assertEnabled` | Module checks (`CapabilityEnforcementError`), handoff policy, selling policy | `registry/business-capabilities`, `capabilities/assessment` | **SP** already | — |
+| 10 | Learning from business outcomes | Reflection, `measured_outcome`/`lesson` (proactive phases) | Training examples, conversation-training analysis, conversation-learning (Instagram history) | None between them | **RS** in the long run (lessons from customer outcomes informing replies); no code to share today | Yes, later; needs a design of its own |
+| 11 | Failure classification and Agent Health | P0-2 kinds (local) | `InterpretationUnavailable` reasons (`budget`, `configuration`, `incomplete`, `invalid_output`, `provider`), `ReplyUnavailable` codes, `customer.reply` exits incl. `recomposed` | `failureCode`, `withOutcome/outcomeOf`, `tracking/capabilities.ts`, labels | **RS**: the four kinds map 1:1 onto CA's reasons (configuration→infrastructure, provider/budget→provider, invalid_output→model_contract); a shared vocabulary in `tracking/` (codes only) would let Health compare agents | Yes; CA mapping is a separate change (CA behavior untouched now) |
+
+Conclusions:
+- **Benefit both directly, one platform change each**: per-call telemetry in the port/meter (1), cache-key policy and
+  its measurement (2), failure-kind vocabulary in tracking (11), one quote-provenance helper (6). Each needs owner
+  approval as shared infrastructure and parity tests over every caller.
+- **Separate integration per agent**: prompt layout (2), knowledge retrieval for the Assistant (7), CA failure mapping (11).
+- **Must stay domain-specific**: planner loop and budgets (4), memory (8), intent contracts (5), evidence classes (6).
+- No unified planner is proposed. The two agents' loops differ for real reasons (model-chosen reads vs server-driven
+  transitions; owner waits vs customer window).
+
+## 13. Part C: the proposed fixes, revisited
+
+### 13.1 P0-3 repair exhaustion (R5)
+
+Current behavior (`turns.eval.ts` R5, fixture business, scripted model):
+
+| Case | Calls | Result today | Readings used |
+|---|---|---|---|
+| Three refusals, nothing read | 3 | throws AssistantError (`unsupported_search`) | — |
+| One read, then three refusals | 4 | throws; the read is discarded | no |
+| Three reads, refusal, refusal on the 5th (last) call | 5 | **no throw**: generic "Nuk arrita ta përcaktoj veprimin…", `answered: false` | no |
+| Repeated identical search | 4 | throws (`repeated_search`) | no |
+| Non-read action refused thrice (possible effect marked) | 3 | throws (`unregistered_operation`), no write | — |
+
+Budget proof for the proposed fallback. `askModel` is called only from `planAttempts`' loop (`attempt < 5`), once per
+iteration; the fallback is placed **after** the loop/at the exhaustion throw and composes from data already collected
+**without** a model call. Therefore calls ≤ 5 always; R5 "ceiling" asserts ≤ 5. Eligibility, all deterministic:
+1. `planning.readUnits`/reader datasets non-empty (no readings → today's refusal, unchanged);
+2. no possible effect in the turn (`markPossibleEffect` not called: only `search` and plain `clarify` were handled);
+   otherwise today's refusal/uncertain path, never an answer;
+3. the reply says which parts were not completed (codes → owner text from the server, not the model) and is stored
+   with `answered: false` and its own Health reason (`gave_up` with `partial_from_readings`), never as `answered`.
+Case "refusal on the final attempt" then returns the readings instead of the generic text; case "no remaining model
+calls" is the same path. An execution failure is never converted: condition 2 excludes it. Still open: the server
+text for "what was not completed" must not interpret the request (it lists the refused reads by their codes).
+
+### 13.2 P0-4 Sources omission
+
+R4 shows `parseBlocks` cuts to `MAX_BLOCKS` (4) before filtering. Preserving Sources by ordering alone would push out
+another requested block (e.g. currency split or a table). Requirements for the fix, to be tested on the real `finish`
+path with real block types (table, chart/surface, currency parts, metrics "Burimet", Stage 1 supplementary section):
+- never drop a requested data block silently: when over the limit, the Sources content folds into the text appendix
+  (already rendered for history/copy) or the lowest-priority block reports `not_retained:*` as Stage 1 does;
+- currency separation, provenance, history (`storableBlocks`), copy and the native app parse must see the same set;
+- Stage 1 supplementary dispositions (`bound`/`sectioned`/`not_retained`) unchanged.
+Owner/Claude CLI coordination needed: `research/full-progressive-rendering` (5b039844) documents the same cut and that
+it removes the sources from the stored text; Stage 2 spec keeps `MAX_BLOCKS` 4. **Not implemented**; proposal is to
+let Claude CLI own `blocks.ts`/`finish` changes with this branch providing the test cases.
+
+### 13.3 P0-5 static-first context
+
+Moving fields, not changing them: move `now` (and other per-call fields: `attemptsRemaining`, `searchesLeft`,
+`uiContext`, `history`, `request`) after the static `data`/`readers` parts, with the same names and values;
+**keep `now.utc` to the second** (no demonstrated reason to round). Preconditions: P0-1 deployed and a baseline of
+per-call `cached` measured from production logs; the planner-input snapshot then changes by order only (a test can
+assert key-set and values equal). Expected effect is unproven until measured (§3 B2); the stable prefix length is
+not evidence of savings.
+
+### 13.4 Batched reads (high-priority P1 candidate)
+
+Findings:
+- **Independent vs dependent**: analytics reads with distinct metric/period/compare are independent; `order_detail`
+  after `orders` search depends on ids from the first; `follow_up`/`understanding` reads are independent of
+  analytics. A batch must be declared by the model as a list in one proposal; the server accepts it only when no
+  item references an id not already in context (deterministic check on args), otherwise only the first item runs.
+- **Partial acceptance**: each item passes `readerArgs`/contract separately; refused items return their codes in the
+  same repair message without consuming an extra attempt per item; accepted items run.
+- **Deterministic ordering**: results are merged in the model's declared order regardless of completion order;
+  `searchKeys` dedupe within the batch and against earlier reads (same `repeated_search` rule).
+- **Concurrency/budgets**: cap the batch at the remaining `MAX_SEARCHES` (no increase); bounded concurrency (≤3),
+  each read under the existing reader timeout; evidence budget applied once over the merged facts in declared order.
+- **Tenant isolation**: unchanged; every reader already takes `access.businessId` from the ticket, never from args.
+- **Progressive Verified Data / Stage 2**: `readDataCollected` is called per read today (`service.ts` ~:995); with a
+  batch it must be called per item in declared order after all complete, or per item on completion with a stable
+  sequence id. Stage 2's hook signature change (`searched`, kinds before this read) must define "before" for a batch:
+  proposed = items earlier in the declared order. Needs Claude CLI's agreement before either lands.
+- **Customer Agent reuse**: no executor to reuse (CA has no model-driven tool loop); its parallel prefetch with
+  per-source `partial` status is the convention to copy.
+Not every group can run in parallel; the check above is what decides, not the model.
+
+### 13.5 Stable schema (R7)
+
+R1's five calls produce **3 distinct schemas**: 1,621 chars (no presentation), 3,346 (presentation offer: 1,694
+chars, 14 enum/const values naming datasets/fields), 3,321 (attempt 4: 19 actions, search removed). Stabilizing:
+- Action enum: keeping all 21 actions and enforcing "no search on the last attempt" server-side loses only a
+  schema-level guarantee that the server already checks (`search_limit` repair) → cheap, but a refusal on the last
+  attempt costs the turn (R5 "final") unless P0-3 lands first. Keep the enum filter until P0-3 is in.
+- Presentation: replacing the 14 enum values by free strings validated after the fact removes the model's
+  constrained decoding to real dataset ids; the server check (`answerContract` parse) would refuse instead, i.e. more
+  repairs. Not proposed: the validation loss is real and the cache gain is unmeasured. Revisit with per-call `cached`
+  data (P0-1) showing the schema change actually breaks the cached prefix (placement is undocumented, §3 B2).
+
+### 13.6 Intent and request coverage (R6)
+
+Deterministic guarantees vs model-dependent behavior:
+- A verbatim (or folded) quote guarantees **provenance** only: R6 shows a negated sentence, a rejected earlier option,
+  an ambiguous "atë" and a continuation "vazhdo" all pass `quotes()`; only fabrication fails. So a quote cannot be
+  proof of semantic intent, for either agent.
+- A model-declared coverage list is checked only against itself. The server can guarantee: every declared part is
+  answered or explicitly marked not read/unavailable (with codes); the declared metric ids exist and their status is
+  known (`METRICS[...].status`); a part declared "unavailable" while `available` is refused. It cannot guarantee the
+  list is complete; that is model-dependent and needs live evaluation with paraphrases, negations, ambiguous
+  references and continuations (AGENTS.md test rule).
+- No keyword routing or extra model call is proposed.
+
+## 14. Revised implementation sequence (for approval)
+
+1. Deploy P0-1/P0-2/P0-6 (after review). Measure 3–7 days of per-call `cached` and Health reasons. Gate for 5 and 6.
+2. **P0-3** partial answer from readings (13.1), with R5 turned into regression tests (calls ≤ 5, no answer after
+   possible effect, `answered: false`).
+3. **Coverage contract** (13.6): declared parts must each be answered or explained with codes; server refuses
+   "unavailable" for available metrics. Live eval required.
+4. **P0-4** with Claude CLI (13.2), on the real `finish` path.
+5. **P0-5** move-only reorder (13.3), only if step 1 shows misses after the instructions.
+6. **Batched reads** (13.4) after Stage 2's hook lands, with the batch semantics agreed.
+7. Shared core (each a separate owner approval): per-call telemetry in port/meter (§12-1); failure-kind vocabulary
+   in tracking + CA mapping (§12-11); one provenance helper (§12-6); Assistant knowledge through grounding (§12-7).
+Not proposed: stable presentation schema (13.5), larger MAX_SEARCHES/attempts, keyword routing, extra model calls.
+
+## 15. Verification (this batch, local)
+
+| Check | Result |
+|---|---|
+| `vitest run` (whole repo) | 627 files passed, 19 skipped; 5,061 tests passed, 165 skipped, 16 todo |
+| `tsc --noEmit` | clean |
+| `eslint` | 0 errors; 17 warnings, none in changed files |
+| `depcruise --ignore-known` | 1 error in an untouched file (`business-intelligence/transcription.ts`, already a known violation; resolved differently through this worktree's symlinked `node_modules`) |
+| `aib:smoke` | 1 failed / 93 passed: the known failure since f4e20eba (stale replays), unrelated |
+| Replays `turns.eval.ts` | 13 passed (R1–R7) |
+| `next build` | succeeded |
+
+No paid model calls, no production reads or writes, no migrations, no switch changes, nothing pushed.
+
+## 16. Unresolved risks and live-evaluation requirements
+
+- P0-1: the `cached` figures per call are only as good as the provider's reporting; whether the schema is part of
+  the cached prefix remains undocumented (needs production per-call data after deploy).
+- P0-2: Health dashboards may group by exit; `refused`/`restricted` are new neutral points. Check the Shëndeti view
+  after deploy. Customer Agent failures are still unclassified by kind.
+- P0-2 relies on throw sites marking outcome `failed`; a future restriction thrown after a write without the mark is
+  (correctly) counted as a failure, so restrictions added later must mark at the right site.
+- P0-3/coverage/intent: model-dependent; needs live runs with paraphrases, negations, ambiguous references,
+  continuations and expired proposals before any claim (≈$1–2 budget, owner approval).
+- P0-4 and batched reads overlap Claude CLI's Stage 2 (files below).
+- Capability report reflects 17 Dec facts; Progressive Verified Data and streaming G2 items remain open.
+
+## 17. File overlap and integration with Claude CLI
+
+| File | This branch | Claude CLI (`research/progressive-tool-results`, `research/full-progressive-rendering`, uncommitted panel work) | Plan |
+|---|---|---|---|
+| `business-assistant/service.ts` | askModel request/telemetry (~550–620), repair throws (~486–512), planRequest catch (~1193), trackPlanning, prepareProposal classifier (~1285) | Stage 2: `readDataCollected` (~:739) and its call (~:995) | Disjoint hunks; Stage 2 spec already says land its `service.ts` hook last. Merge this branch first, rebase Stage 2, re-run the characterization snapshot |
+| `business-assistant/ticket.ts`, `persistence.ts`, `failure-kind.ts`, `planner-calls.ts` | changed/new | untouched | none |
+| `tracking/assistant-events.ts`, `tracking/capabilities.ts`, `tracking/labels.ts`, registry snapshot | new neutral exits | untouched (Stage 2 says no tracking changes) | none; registry snapshot regenerates on rebase |
+| `agent-report/capabilities.ts` | P0-6 | likely to edit the same streaming/PVD lines when Stage 2 ships | whoever lands second rebases the two lines |
+| `blocks.ts`, `finish` (P0-4) | tests only (R4) | owns the five-block analysis | Claude CLI implements; this branch supplies cases |
+| `read-data.ts` | untouched | Stage 2 allowlist | batched reads wait for it |
+| `panel.tsx`, `globals.css`, `waiting-bubble.tsx` | untouched | uncommitted UI work | none |
