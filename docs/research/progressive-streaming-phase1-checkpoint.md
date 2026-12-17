@@ -7,6 +7,11 @@ since 17:51 UTC (runtime only, applied by a restart). The production results are
 - `progressive-streaming-m0-rebase-verification.md`: status mapping §5, M1 scope §8, assumptions §11, label rules §12;
 - `progressive-streaming-m1-implementation.md`: what M1 is, its evidence, lifecycle §4, tracking §5, verdict §6.
 
+> **Update 2026-12-17.** The deployment workstream reports that production now runs **`ASSISTANT_STREAM=on`**: status
+> streaming reaches every owner, not only platform admins. This document was not re-verified against Coolify by the
+> research that records this note. Gate 3 results (real panel turns) are still not recorded here. See
+> `full-progressive-response-rendering-feasibility.md`, addendum §A6.
+
 ## 1. State
 
 | Milestone | State |

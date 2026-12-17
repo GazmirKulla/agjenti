@@ -219,11 +219,18 @@ export function blockReply(summary: string, raw: unknown, businessId?: string, r
 /** Hide only the exact text already displayed by the validated cards or table. A stored narrative reply is wholly
  * the narrative's text form, so nothing of it is a caption; a reply stored before that keeps its content. */
 export function blockCaption(content: string, blocks: MessageBlock[]) {
-  const data = blocks.filter(block => block.type !== "rich_text");
-  const narrative = narrativeOf(data);
-  if (narrative) return content === narrativeReply(narrative, data) ? "" : content;
-  // A reply with the short-answer notice stored a shorter appendix (blockReply reserve).
-  for (const appendix of [textAppendix(data), textAppendix(data, APPENDIX_TEXT - NOTICE_RESERVE)])
-    if (appendix && content.endsWith(appendix)) return content.slice(0, -appendix.length);
+  const all = blocks.filter(block => block.type !== "rich_text");
+  const last = all.at(-1);
+  // A reply stored with a supplementary section after its blocks (read-data.ts) has the text of the blocks before it
+  // only. That form is tried after today's, so a reply whose text matches today's form is shown exactly as before; the
+  // position test only decides which text is the caption, never how any block is labelled.
+  const forms = [all, ...(last?.type === "surface" && !last.narrative ? [all.slice(0, -1)] : [])];
+  for (const data of forms) {
+    const narrative = narrativeOf(data);
+    if (narrative) { if (content === narrativeReply(narrative, data)) return ""; continue; }
+    // A reply with the short-answer notice stored a shorter appendix (blockReply reserve).
+    for (const appendix of [textAppendix(data), textAppendix(data, APPENDIX_TEXT - NOTICE_RESERVE)])
+      if (appendix && content.endsWith(appendix)) return content.slice(0, -appendix.length);
+  }
   return content;
 }

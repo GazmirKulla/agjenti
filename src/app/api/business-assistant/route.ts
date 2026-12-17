@@ -13,7 +13,10 @@ import { BriefingError } from "@/lib/business-assistant/briefing";
 import { answerAssistantRequest } from "@/lib/business-assistant/request";
 import { meteredRoute } from "@/lib/ai/usage";
 import { turnTiming, type TurnTiming } from "@/lib/business-assistant/turn-timing";
-import { streamEligible, streamRollout } from "@/lib/business-assistant/stream-policy";
+import { dataAdmitted, streamEligible, streamRollout } from "@/lib/business-assistant/stream-policy";
+import { dispositionCounts, readDataSession, type ReadDataSession } from "@/lib/business-assistant/read-data";
+import { dashboardLanguage } from "@/lib/dashboard/language/core";
+import type { Access } from "@/lib/business-assistant/ticket";
 import { answerAsStream, type StreamOutcome } from "@/lib/business-assistant/stream-response";
 import type { ErrorBody } from "@/lib/business-assistant/stream-protocol";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
@@ -66,12 +69,17 @@ function errorResponse(error: unknown) {
 }
 const MODES = new Set(["plan", "confirm", "workflow_test"]);
 /** What the request was, as codes, for its timing line. */
-type Seen = { mode?: string; business?: string; request?: string; streamed?: boolean };
+type Seen = { mode?: string; business?: string; request?: string; streamed?: boolean;
+  /** Handler start (performance.now), the first status of a stream, and Stage 1's per-request state. */
+  started?: number; firstStatusMs?: number; data?: ReadDataSession };
 
 /** Codes and numbers only; the request id matches the panel's own request for comparison. */
 function logTiming(timing: TurnTiming, seen: Seen, status: number, stream?: StreamOutcome["point"]) {
+  // Server-side moments only: `enqueued` is handed to the response stream, never a claim that the browser received it.
+  const data = seen.data?.on && seen.data.emit ? { data: { ...seen.data.transport, collected: seen.data.collected } } : {};
+  const first = stream && seen.firstStatusMs !== undefined ? { firstStatusMs: seen.firstStatusMs } : {};
   if (seen.mode) try {
-    console.info("[assistant.timing]", JSON.stringify({ business: seen.business, request: seen.request, ...timing.summary({ mode: seen.mode, status }), ...(stream ? { stream } : {}) }));
+    console.info("[assistant.timing]", JSON.stringify({ business: seen.business, request: seen.request, ...timing.summary({ mode: seen.mode, status }), ...(stream ? { stream } : {}), ...first, ...data }));
   } catch { /* Timing never affects the response. */ }
 }
 
@@ -79,7 +87,7 @@ async function handlePOST(request: Request) {
   if (!permittedWrite(request))
     return json({ error: "Kërkesë e palejuar." }, 403);
   const timing = turnTiming();
-  const seen: Seen = {};
+  const seen: Seen = { started: performance.now() };
   const response = await respond(request, timing, seen);
   // Server time only, from the handler's start to its response (the client also waits for the network, Next's routing
   // and rendering). A streamed answer writes its line at its terminal event instead, so totalMs covers the whole turn.
@@ -100,7 +108,7 @@ async function respond(request: Request, timing: TurnTiming, seen: Seen) {
     });
     seen.business = membership.business.id;
     const profile = await timing.measure("profile", () => loadDashboardProfile(membership.business.id));
-    const access = {
+    const access: Access = {
       accessToken: bearerToken(request),
       userId: user.id,
       businessId: membership.business.id,
@@ -116,6 +124,11 @@ async function respond(request: Request, timing: TurnTiming, seen: Seen) {
     const body = await timing.measure("body", () => readJson(request));
     seen.mode = typeof body?.mode === "string" && MODES.has(body.mode) ? body.mode : "other";
     if (isUuid(body?.requestId)) seen.request = body.requestId;
+    // Stage 1 (read-data.ts): decided here for JSON and streamed requests alike, so both store the same reply.
+    const readData = readDataSession(dataAdmitted(streamRollout(process.env.ASSISTANT_STREAM_DATA), membership.admin),
+      dashboardLanguage(body?.language), seen.started);
+    // Attached only when admitted: with the switch off the request's `access` is exactly today's.
+    if (readData.on) { access.session!.data = readData; seen.data = readData; }
     if (streamEligible({ rollout: streamRollout(process.env.ASSISTANT_STREAM), admin: membership.admin, accept: request.headers.get("accept"),
       contentType: request.headers.get("content-type"), body })) {
       // Phase 1 (M1): statuses of the turn's real steps, then today's answer as the terminal event. Only this request's
@@ -123,14 +136,28 @@ async function respond(request: Request, timing: TurnTiming, seen: Seen) {
       const businessId = membership.business.id;
       return await answerAsStream({
         timing,
-        run: observed => answerAssistantRequest({ slug, request, access: { ...access, session: { ...access.session, timing: observed } } }, body),
+        run: (observed, data) => {
+          // Data events only on a streamed answer, only through this request's own writer (explicit carrier, R1).
+          if (readData.on) readData.emit = (unit, surface) => data(unit, surface);
+          return answerAssistantRequest({ slug, request, access: { ...access, session: { ...access.session!, timing: observed } } }, body);
+        },
         failure: errorAnswer,
         plain: ({ status, body: answer }) => json(answer, status),
-        opened: () => { seen.streamed = true; },
+        opened: () => { seen.streamed = true; seen.firstStatusMs = Math.round(performance.now() - (seen.started ?? 0)); },
         ended: ({ status, point }) => {
           logTiming(timing, seen, status, point);
           void recordCapabilityEvents([{ businessId, capability: "assistant.stream", point, mode: "live",
             ...(point === "completed" ? {} : { reason: `status_${status}` }), ...(seen.request ? { ref: seen.request } : {}) }]);
+          const reads = readData.on && readData.collected ? readData : null;
+          if (reads) {
+            // Transport (built, invalid, enqueued, refused) apart from the reply's dispositions, which hold only for a reply
+            // the server returned (200): a client that left still has its stored reply. Never delivery.
+            const t = reads.transport, final = status === 200 ? dispositionCounts(reads.dispositions) : { bound: 0, sectioned: 0, notRetained: 0 };
+            const notRetained = reads.collected - final.bound - final.sectioned;
+            void recordCapabilityEvents([{ businessId, capability: "assistant.read_data", point: "streamed", mode: "live",
+              ...(t.firstEnqueuedMs !== undefined ? { durationMs: t.firstEnqueuedMs } : {}), ...(seen.request ? { ref: seen.request } : {}),
+              reason: `att:${t.attempted}:inv:${t.invalid}:enq:${t.enqueued}:drop:${t.dropped}:b:${final.bound}:s:${final.sectioned}:nr:${notRetained}:${point}` }]);
+          }
         },
       });
     }

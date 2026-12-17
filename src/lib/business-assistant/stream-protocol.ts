@@ -4,7 +4,9 @@
  *
  * One response carries real execution statuses as codes, then exactly one terminal event: `done` with the very JSON body
  * the route returns today, or `error` with today's status code and error body. Nothing before the terminal event carries
- * text, prompts, reasoning, reader arguments, tokens, forms, previews or any other action control.
+ * text, prompts, reasoning, reader arguments, tokens, forms, previews or any other action control. The one exception
+ * (amendment 2, progressive-streaming-m0-contract.md §14): a `data` event carries one reading's datasets as a server-built,
+ * validated, display-only surface, never model text, citation numbers or a control.
  *
  * Wire format (Server-Sent Events): `event: <type>`, `id: <seq>`, `data: {"v":1,...}`, a blank line. `: hb` comments keep
  * idle proxies open. A reader ignores comments, unknown event types and unknown fields (forward compatible), refuses a
@@ -24,6 +26,11 @@ export const HEARTBEAT_MS = 15_000;
 export const HEARTBEAT = ": hb\n\n";
 /** Larger than any reply the route returns; beyond it the stream counts as broken, never as a partial answer. */
 export const MAX_EVENT_BYTES = 8 * 1024 * 1024;
+/** One `data` event, encoded, at most the size of a stored reply's blocks (blocks.ts MAX_BLOCKS_BYTES). */
+export const MAX_DATA_EVENT_BYTES = 65_536;
+/** A unit: the sorted dataset ids of one reading (protocol keys), joined by ",", at most 8 (presentation LIMITS.datasets). */
+const UNIT = /^[a-z][a-z0-9_]{0,47}(,[a-z][a-z0-9_]{0,47}){0,7}$/;
+export const isDataUnit = (value: unknown): value is string => typeof value === "string" && UNIT.test(value);
 
 /**
  * Real steps of a turn, each emitted when the server enters it. `begun`: the turn is durably recorded (its requestId is
@@ -38,7 +45,10 @@ export type StreamEvent =
   | { type: "ready"; protocol: number }
   | { type: "status"; stage: StatusStage; reader?: string }
   | { type: "done"; result: unknown }
-  | { type: "error"; status: number; body: ErrorBody };
+  | { type: "error"; status: number; body: ErrorBody }
+  /** Not terminal: one reading's verified datasets. `surface` is checked by the server before it is sent and again by
+   * the panel before it is shown (this module imports nothing, so it only checks that it is an object). */
+  | { type: "data"; unit: string; surface: unknown };
 export type TerminalEvent = Extract<StreamEvent, { type: "done" | "error" }>;
 export const isTerminal = (event: StreamEvent): event is TerminalEvent => event.type === "done" || event.type === "error";
 
@@ -55,6 +65,7 @@ function payload(event: StreamEvent): Record<string, unknown> {
     case "status": return { stage: event.stage, ...(event.reader !== undefined ? { reader: event.reader } : {}) };
     case "done": return { result: event.result };
     case "error": return { status: event.status, body: event.body };
+    case "data": return { unit: event.unit, surface: event.surface };
   }
 }
 
@@ -70,6 +81,9 @@ export type StreamWriter = {
   status(stage: StatusStage, reader?: string): void;
   done(result: unknown): void;
   error(status: number, body: ErrorBody): void;
+  /** True only when the event was handed to the response stream (enqueued): never a claim that the browser received it.
+   * False after the terminal event, when the connection refused the write, or when the event is invalid or too large. */
+  data(unit: string, surface: unknown): boolean;
   heartbeat(): void;
   /** True once a terminal event was written or the connection refused a write: everything later is dropped. */
   readonly closed: boolean;
@@ -90,13 +104,16 @@ export function createStreamWriter(enqueue: (text: string) => void): StreamWrite
     try { enqueue(text); counts.written++; return true; }
     catch { closed = true; counts.dropped++; return false; }
   };
-  const send = (event: StreamEvent | null) => {
-    if (!event || terminal) { counts.dropped++; return; }
+  const send = (event: StreamEvent | null, maxBytes = Infinity): boolean => {
+    if (!event || terminal) { counts.dropped++; return false; }
     if (isTerminal(event)) terminal = true;
     let text: string;
-    try { text = encodeEvent(event, ++seq); } catch { counts.dropped++; if (terminal) closed = true; return; }
-    write(text);
+    try { text = encodeEvent(event, seq + 1); } catch { counts.dropped++; if (terminal) closed = true; return false; }
+    if (maxBytes !== Infinity && new TextEncoder().encode(text).length > maxBytes) { counts.dropped++; return false; }
+    seq++;
+    const written = write(text);
     if (terminal) closed = true;
+    return written;
   };
   write(encodeEvent({ type: "ready", protocol: STREAM_PROTOCOL }, ++seq));
   return {
@@ -104,6 +121,8 @@ export function createStreamWriter(enqueue: (text: string) => void): StreamWrite
     done: result => send({ type: "done", result }),
     error: (status, body) => send(Number.isInteger(status) && status >= 400 && status < 600 && body && typeof body.error === "string"
       ? { type: "error", status, body } : { type: "error", status: 500, body: { error: "Veprimi nuk përfundoi. Provo përsëri pas pak." } }),
+    data: (unit, surface) => send(isDataUnit(unit) && !!surface && typeof surface === "object" && !Array.isArray(surface)
+      ? { type: "data", unit, surface } : null, MAX_DATA_EVENT_BYTES),
     heartbeat: () => { if (!terminal) write(HEARTBEAT); },
     get closed() { return closed; },
     counts,
@@ -210,6 +229,9 @@ function read(type: string, value: Record<string, unknown>): StreamEvent | null 
       return statusEvent(value.stage, value.reader);
     case "done":
       return "result" in value ? { type: "done", result: value.result } : null;
+    case "data":
+      return isDataUnit(value.unit) && !!value.surface && typeof value.surface === "object" && !Array.isArray(value.surface)
+        ? { type: "data", unit: value.unit, surface: value.surface } : null;
     case "error": {
       const body = value.body as ErrorBody | undefined;
       return typeof value.status === "number" && Number.isInteger(value.status) && value.status >= 400 && value.status < 600

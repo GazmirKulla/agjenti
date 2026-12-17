@@ -22,7 +22,9 @@ export type StreamOutcome = { status: number; point: "completed" | "failed" | "d
  */
 export function answerAsStream(options: {
   timing: TurnTiming;
-  run: (timing: TurnTiming) => Promise<unknown>;
+  /** `data`: sends one data event (amendment 2). True only when it was enqueued on the response stream; false before
+   * `begun` (no stream yet), after the terminal event, or when the writer refused it. Never a claim of delivery. */
+  run: (timing: TurnTiming, data: (unit: string, surface: unknown) => boolean) => Promise<unknown>;
   failure: (error: unknown) => { status: number; body: ErrorBody };
   plain: (answer: PlainAnswer) => Response;
   /** The answer became a stream (called once, before the Response is returned). */
@@ -79,7 +81,8 @@ export function answerAsStream(options: {
     };
 
     let turn: Promise<unknown>;
-    try { turn = run(observed); } catch (error) { turn = Promise.reject(error); }
+    const data = (unit: string, surface: unknown) => !settled && !!writer && writer.data(unit, surface);
+    try { turn = run(observed, data); } catch (error) { turn = Promise.reject(error); }
     turn.then(result => settle({ ok: true, result }), error => settle({ ok: false, error }));
   });
 }

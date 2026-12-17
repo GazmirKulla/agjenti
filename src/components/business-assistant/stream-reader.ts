@@ -37,14 +37,18 @@ export const STREAM_ACCEPT = `${STREAM_MEDIA_TYPE}, application/json`;
  * fails before any response rejects as today. This sends exactly one request, whatever happens after.
  */
 export async function postAnswer(url: string, body: FormData | string, options: { signal: AbortSignal; stream: boolean },
-  onProgress: (progress: Progress) => void, send: typeof fetch = fetch): Promise<Answer> {
+  onProgress: (progress: Progress) => void, send: typeof fetch = fetch, onData?: OnData): Promise<Answer> {
   const response = await send(url, { method: "POST", signal: options.signal, ...(typeof body === "string"
     ? { headers: { "Content-Type": "application/json", ...(options.stream ? { Accept: STREAM_ACCEPT } : {}) }, body } : { body }) });
-  return readAnswer(response, onProgress);
+  return readAnswer(response, onProgress, onData);
 }
 
+/** A verified reading the server sent before the end (amendment 2): its unit and its surface, still unchecked here. The
+ * panel validates the surface before it shows it, and shows it only as data read so far, never as the answer. */
+export type OnData = (unit: string, surface: unknown) => void;
+
 /** Reads one answer. `onProgress` receives step codes only, never server text. A broken connection is `interrupted`. */
-export async function readAnswer(response: Response, onProgress: (progress: Progress) => void): Promise<Answer> {
+export async function readAnswer(response: Response, onProgress: (progress: Progress) => void, onData?: OnData): Promise<Answer> {
   const type = response.headers.get("Content-Type") ?? "";
   const reader = type.toLowerCase().startsWith(STREAM_MEDIA_TYPE) ? response.body?.getReader() : undefined;
   if (!reader) return { kind: "json", ok: response.ok, status: response.status, data: await response.json() };
@@ -58,6 +62,8 @@ export async function readAnswer(response: Response, onProgress: (progress: Prog
       for (const event of decoder.push(chunk.value)) {
         if (event.type === "ready") onProgress("ready");
         else if (event.type === "status") onProgress(event.stage);
+        // Never an end: a reader that let a data event fall through to `error` would end a good answer as a failure.
+        else if (event.type === "data") onData?.(event.unit, event.surface);
         else if (event.type === "done") return { kind: "done", data: event.result };
         else return { kind: "error", status: event.status, data: event.body };
       }

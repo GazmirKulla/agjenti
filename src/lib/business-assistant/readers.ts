@@ -436,7 +436,7 @@ export type ReaderTurn = { tokens: number; reads: { kind: string; status: Reader
   /** The business's time zone, for the dates and read times of the datasets built here (set by the service). */
   timezone?: string;
   /** Analytics readings whose result is split by currency: their dataset ids and the server's totals, so a reply that does
-   * not show every part (text only, or a surface that left one out) still carries each one (currencyPartsBlock). */
+   * not show every part (text only, or a surface that left one out) still carries each one (citations.ts currencyParts). */
   readings: { ids: string[]; label: string; totals: { currency: string; value: number | null }[]; complete: boolean }[];
   /** Searches refused as the same as an earlier one, or past the limit; and the reply's references (citations.ts). */
   repeated: number; limited: number; cited: number; fabricated: number; quoted: number;

@@ -41,8 +41,9 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
-import { narrativeFits, narrativeProseLength, type DataBlock, type MessageBlock } from "./blocks";
+import { narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
+import { dispositionCounts, emitUnit, READ_DATA_READERS, withReadData, type ReadUnit } from "./read-data";
 import OpenAI from "@/lib/ai/openai";
 import { randomUUID } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
@@ -61,7 +62,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyPartsBlock, referencedEvidence } from "./citations";
+import { applyCitations, currencyParts, referencedEvidence } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -263,6 +264,8 @@ type Planning = {
   readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number; reasoning: number };
   /** Planner model calls begun (usage.calls counts those that returned a response). */
   modelStarted: number;
+  /** Progressive Verified Data (read-data.ts): the allowlisted readings whose datasets this request collected, in order. */
+  readUnits: ReadUnit[];
   /** Why planning stopped without an answer, as a code (never text): set where it gives up, recorded by trackPlanning. */
   failure?: { reason: string; issues?: ContractIssue[] };
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
@@ -698,11 +701,12 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   // than the screen. The joined prose is the summary only if the blocks are not stored. The model's separate message
   // is only the answer when there is no surface.
   const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
+  const parts = reply && proposal.action === "clarify" ? currencyPartsOf(planning, surface) : { block: null, listed: [] };
   return {
     ...result,
     ...(reply
-      ? formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
-        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...currencyParts(planning, surface), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId, shortened) : {}),
+      ? withSupplementaryData(planning, proposal, formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
+        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(parts.block ? [parts.block] : []), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId, shortened), parts) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
     ...(reply && proposal.action === "clarify" ? signedCalculations(planning) : {}),
   };
@@ -727,12 +731,54 @@ function signedCalculations(planning: Planning): Pick<PlanResult, "calculations"
  * then keeps its text and sources). Cite markers are resolved later with the message, so the check here runs on the
  * prose as written; any marker left unresolved is dropped by applyCitations, never shown.
  */
-/** The currency parts a reply would otherwise not show (citations.ts currencyPartsBlock). */
-function currencyParts(planning: Planning, surface: Surface | null) {
+/**
+ * Progressive Verified Data, Stage 1: a reading of an allowlisted reader whose datasets this search collected becomes a
+ * unit. It is sent at once when this request streams (a data event, display only), and offered to the stored answer's
+ * supplementary section in `finish`. Reads nothing and calls nothing: the datasets are the reader's own.
+ */
+function readDataCollected(planning: Planning, kind: string | null, before: ReadonlySet<string>) {
+  const session = planning.access.session?.data;
+  if (!session?.on || !planning.surfaces || !kind || !READ_DATA_READERS.includes(kind)) return;
+  const ids = Object.keys(planning.readers.datasets).filter(id => !before.has(id));
+  if (!ids.length) return;
+  planning.readUnits.push({ ids, at: planning.modelStarted });
+  session.collected++;
+  emitUnit(session, ids, planning.readers.datasets, planning.access.businessId);
+}
+
+/**
+ * The stored answer with its supplementary section (read-data.ts withReadData): only for a `clarify` answer under the
+ * switch. Its message and blocks are kept exactly; the section is added after them or not at all, and every unit's
+ * disposition is recorded. Any other outcome stores no section.
+ */
+function withSupplementaryData(planning: Planning, proposal: Proposal, reply: { message: string; blocks?: MessageBlock[] },
+  parts: ReturnType<typeof currencyPartsOf>) {
+  const session = planning.access.session?.data;
+  if (!session?.on || !planning.surfaces || proposal.action !== "clarify" || !planning.readUnits.length) return reply;
+  try {
+    // The currency block's readings count as shown only if the block is in the stored reply (storing may leave blocks out).
+    const stored = parts.block && JSON.stringify(storableBlocks([parts.block])[0]);
+    const shown = stored && reply.blocks?.some(b => JSON.stringify(b) === stored) ? parts.listed : [];
+    const made = withReadData(reply, { units: planning.readUnits, datasets: planning.readers.datasets, businessId: planning.access.businessId,
+      modelStarted: planning.modelStarted, language: session.language, shown });
+    session.dispositions = made.outcome.dispositions;
+    const counts = dispositionCounts(made.outcome.dispositions);
+    const reasons = [...new Set(Object.values(made.outcome.dispositions).filter(d => d.startsWith("not_retained:")).map(d => d.slice(13)))].sort().join("_");
+    void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.read_data", mode: "live",
+      point: made.outcome.sectioned ? "sectioned" : "not_sectioned",
+      reason: `b:${counts.bound}:s:${counts.sectioned}:nr:${counts.notRetained}:bytes:${made.outcome.bytes}${reasons ? `:${reasons}` : ""}`.slice(0, 80) }]);
+    return made.reply;
+  } catch {
+    // The answer never depends on the supplementary section.
+    return reply;
+  }
+}
+
+/** The currency parts a reply would otherwise not show, and the readings they show whole (citations.ts currencyParts). */
+function currencyPartsOf(planning: Planning, surface: Surface | null) {
   // A surface whose prose the references emptied is dropped when stored: then nothing of it counts as shown.
   const kept = surface && surface.components.every(c => c.type !== "prose" || c.text);
-  const block = currencyPartsBlock(planning.readers, new Set(kept ? Object.keys(surface.data) : []));
-  return block ? [block] : [];
+  return currencyParts(planning.readers, new Set(kept ? Object.keys(surface.data) : []));
 }
 
 function composeReply(planning: Planning, proposal: Proposal): { surface: Surface; completed?: string } | null {
@@ -934,6 +980,7 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
   planning.searchKeys.push(searchKey);
   planning.readers.kinds.push(String(search.kind ?? "unknown").slice(0, 40));
   let searched: Awaited<ReturnType<typeof searchContext>> | Awaited<ReturnType<typeof runReader>>;
+  const collectedBefore = new Set(Object.keys(planning.readers.datasets));
   try {
     searched = checked?.ok
       ? await atStage("search", () => timed(planning.access, "reader", () => runReader(planning.access, search.kind, checked.args, planning.readers)))
@@ -945,6 +992,7 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
     repairProposal(planning, `unsupported_search: ${error.message}`, proposal);
     return RETRY;
   }
+  readDataCollected(planning, checked?.ok ? String(search.kind) : null, collectedBefore);
   planning.resultBlocks = searchBlocks(searched, planning.productSetup ?? unknownProductSetup());
   // Phase 4: a product, customer or order search is also an entity collection a composition may bind (never sent to the model).
   if (!checked?.ok) for (const [key, dataset] of Object.entries(searchDatasets(searched as Record<string, unknown>, planning.access.businessId, planning.readers.timezone))) {
@@ -1103,7 +1151,7 @@ export async function planRequest(
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
   const read = await atStage("context", () => timed(access, "context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences)));
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
-    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, modelStarted: 0, // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, modelStarted: 0, readUnits: [], // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
     // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
     surfaces: false };
   const display = await timed(access, "context", () => assistantDisplay(createServiceSupabase(), access.businessId));
