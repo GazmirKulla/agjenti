@@ -1,4 +1,4 @@
-# Review handoff: `fix/assistant-routing-correctness` (a7967864)
+# Review handoff: `fix/assistant-routing-correctness` (a7967864, handoff 395f342c, review corrections after it)
 
 **State.**
 - Branch `fix/assistant-routing-correctness`, commit `a7967864`, based on main `fd1d81fa`.
@@ -51,7 +51,7 @@
 | **P1.1** | The definition of `automation_plan` covered "advice or planning about what the customer-facing agent should do", so a sales plan whose actions involve customers fit it. The `planAutomation` path replaces the model's text with a fixed sentence and skips `finish`: the reads and citations were dropped. A second production case exists: conversation `2439c483` on 9 December ("Si t'ja bëjmë me i rrit shitjet…" became an action plan). | Instructions only. Advice, business changes, agent configuration and execution are told apart by who acts, not by words; an unclear case gets a question. There is no server conversion (it would need to interpret meaning, and would turn explicit agent requests into advice). |
 | **P1.2** | Each finding's stored `customers` list holds one `null` for its unidentified quotes. The experience summed the list lengths: 3+4+3 = 10, which includes 3 nulls (7 identified), and labelled the sum `verified`. The panel's per-finding support also counted the null as a customer. | One count (`customer-count.ts`) for the panel, the discovery reader and the experience. Each identified customer counts once. A null is never another person. A null or a capped list makes the count a lower bound. The findings fact becomes `ai_interpretation`. |
 | **P2.1** | The planner's `now` was a UTC instant. Its `timezone` came from the booking calendar, or a fixed Tirana default when bookings were off. At 00:26 local the model wrote 16 December over analytics that ran to the 17th. | `now` = `businessClock(businesses.timezone)`: local date, time, ISO weekday, zone, offset and the UTC instant. The zone was already read with the turn's display row. `timezone` (bookings) is unchanged. |
-| **P2.2** | A retained snapshot kept its request and action plan, but took each later reply as its `message`. The final turn's `recoveredPlan` paired the seven-day request with the one-hour advice. | `nextPlanSnapshot`: a retained plan keeps its own message, and a reply with plan content of its own stores its own. One instruction says how to ground "the plan above". |
+| **P2.2** | A retained snapshot kept its request and action plan, but took each later reply as its `message`. The final turn's `recoveredPlan` paired the seven-day request with the one-hour advice. | `modelPlanContext` gives the model a stored plan's request and work, never a message (review correction, §6). `nextPlanSnapshot` keeps the plan's own message for the panel. One instruction says how to ground "the plan above". |
 
 ## 3. Deterministic guarantees vs. unverified model behaviour
 
@@ -63,7 +63,7 @@
 | The planner is given the boundary text, the grounding sentence and the business clock (asserted in the input) | That the model writes dates from `now.date` rather than `now.utc` |
 | Clock: the production instant, New York, Tokyo, the Kolkata half-hour midnight, both 2026 DST changes in Tirana, an unknown zone throws | That the model says "at least" when `exact` is false |
 | The customer count: overlap, null entries, capped lists, the stored production shape (10 lists → 7, lower bound), experience keys | That the model refuses to attribute other advice to a referenced plan (P2.2 instruction) |
-| P2.2: the exact production sequence leaves the plan's own message in `recoveredPlan` | |
+| P2.2: in the exact production sequence, `recoveredPlan` holds the plan's request and work and no reply's text; stored legacy snapshots reach the model without their message | |
 
 **Language heuristics.**
 - None added to runtime code. The two `includes` in the diff are a moved list of record kinds and a test helper.
@@ -99,13 +99,37 @@
 | **Different windows** | Discovery: `readingsSpan` and a basis saying it is no count for any one period (unchanged). Experience: the basis says "findings of the last 90 days". |
 | **Identities** | Only counts leave the server. The experience input carries ids into `summarizeExperience`, which emits counts only; the reflection model sees facts, not the input. |
 
-**Open gap (found while preparing this handoff, not fixed).**
-- The discovery support chart in `reader-datasets.ts:105–115` uses `support.customers` without `exact`.
-- So a lower bound is drawn as an exact "E mbështesin" bar, and the remainder of `of − supports − contradicting` lands in
-  the "neither" bar.
-- At Zana the bars change from 3/43 to 2/44 without saying "at least".
-- Fix: carry `exact` into the dataset as a part note or `provenance.partial`. Small, inside P1.2's scope. It waits for
-  the reviewer's decision.
+**Discovery support card (resolved in the final review).**
+
+*What was wrong.* The card was a `distribution` built by subtraction (`of − supports − contradicting`), and none of the
+three numbers shares a population:
+- supporters are identified customers (a lower bound when a quote has no customer or the evidence is capped);
+- `of` (`run.customers`, `denominators()`) counts every unidentified writer in the window as one;
+- `contradicting` counts quotes, not customers.
+
+So "Të tjerë" (others) mixed uncertain supporters, units and an inexact denominator.
+
+*What it is now.* A `scalar` (the existing metric component):
+- the supporters, with "· klientë që e mbështesin" in the label, and ", të paktën" whenever the count is a lower bound;
+- `provenance.partial` set for a lower bound, and the evidence class `ai_interpretation`;
+- a note giving "Klientë që shkruan në atë lexim: N", "Citime kundër: N" and the staleness, each in its own unit and
+  never subtracted.
+
+The label, the renderer, the stored surface text form and the copy all carry the bound. For the model, `support`
+carries `exact`, and `contradicting` is renamed `contradictingQuotes` (with the discovery contract wording corrected),
+so its unit is explicit.
+
+*Old answers.* Stored answers with the old distribution are not rewritten; they still render as stored.
+
+*Tests.* `finding-supporters.test.ts` "a finding's support card" covers exact, anonymous, anonymous-only, capped and
+overlapping evidence, the Zana shape and a stale finding. Each case goes from evidence through the shared count, the
+dataset, surface validation and the text form.
+
+**Remaining risk (recorded, not fixed).**
+- `run.customers` ("që shkruan", who wrote) may undercount when the window had unidentified writers, and the stored data
+  does not say whether it had any.
+- The card states it without deriving a share from it.
+- The findings panel still writes "N klientë nga M që shkruan", as it did before this branch.
 
 ## 6. Plan snapshots stored before this fix
 
@@ -119,11 +143,28 @@
 | `2439c483` | 9 Dec | Sales question that became an action plan |
 | `c35b5080` | 14 Nov | Blocked configuration |
 
-**What the fix does with them.**
-- The fix does not rewrite stored snapshots.
-- Because a retained plan now keeps the message it holds, these three keep the wrong message until a new plan replaces
-  theirs, or the model marks a new objective (`planRelation: new`).
-- No migration is proposed: the impact is limited to `recoveredPlan` context in three old conversations.
+**What could they affect?** Configuration execution, confirmation and authorization never read a snapshot's
+message:
+- An action plan cannot be executed: `ticket.ts:37` refuses it.
+- A configuration resume loads its plan by id for that business and user (`loadConfigurationPlan`), and reviews it
+  against the request stored with the plan (`plan.steps[0].authority.request`).
+- Confirmations use signed tickets.
+- The panel shows a snapshot's message only for a saved result.
+
+**Blocker found in review, and resolved.** As committed in `a7967864`, a kept plan kept its message, and the model
+received it as `recoveredPlan.message`. A stale assistant question could therefore outlive the history. Production
+`c35b5080` holds "to continue the saved configuration, decide this policy… choose one" beside a blocked configuration,
+whose resume runs after a server-side review with no separate confirmation. A later, unrelated "yes" could be read
+against that frozen question: model context reaching beyond advice.
+
+**Resolution.** `modelPlanContext` no longer gives the model any message.
+- The plan reaches the model as its request and its stored work only; replies come from the history.
+- The old code's message was always the previous reply, which the history already holds, so nothing is lost.
+- The three stored snapshots are neutralized at read time, without a migration or rewrite.
+- Tests: legacy action-plan and blocked-configuration shapes reach the model without their text, and the configuration
+  stays resumable by its plan id.
+
+`nextPlanSnapshot` still stores the plan's own message, for the panel only.
 
 ## 7. Follow-ups to ordinary advisory plans
 
@@ -131,7 +172,7 @@ An advisory plan is an answer, not stored plan work, so it is **not** carried as
 
 - **Which snapshot reaches the planner.** Every turn stores a snapshot with no work (`{request, message, context}`), and
   the next turn receives that latest one as `prior` / `recoveredPlan`. So after an advisory plan and two other answers,
-  `recoveredPlan` is the most recent answer.
+  `recoveredPlan` is the most recent answer, without its text (§6).
 - **Where the plan text is.** It reaches the model only through history: the last 8 messages (4 turns), each cut at
   12,000 characters (`modelHistory`).
 - **What this means.**
@@ -139,7 +180,7 @@ An advisory plan is an answer, not stored plan work, so it is **not** carried as
   - Asked after 4 or more later turns, the plan is no longer in the model's input. The model can only say it does not
     have it, and that depends on the P2.2 instruction (unverified).
 - **Not changed here.** Keeping advisory plans as retrievable plan context would be a new memory mechanism, which the
-  brief excludes. This is a known limit.
+  brief excludes. Recorded as the research item `conversation-memory-advisory-plan-continuity.md`.
 - **The relation check.** It compares the new request with `prior.request`, the latest turn's request. A reference back
   to an older advisory plan is judged against the wrong request; the outcome is only whether `prior` is kept, which is
   harmless for an answer snapshot.
@@ -193,11 +234,15 @@ only when the hash is unchanged.
 | `c8b62e8d` P1.3 | 16 Dec | 47,380 | 17,421 |
 | `d0964109` P1.2/P2 | 16 Dec | 47,865 | 17,421 |
 | `fd1d81fa` main | 17 Dec | 47,865 | 17,665 |
-| **`a7967864`** | 17 Dec | **49,052** | **17,725** |
+| `a7967864` | 17 Dec | 49,052 | 17,725 |
+| **final (review)** | 17 Dec | **49,052** | **17,745** |
 
-- **This branch:** instructions +1,187 characters (+2.5 %); reader contracts +60.
+- **This branch, final:** instructions +1,187 characters (+2.5 %); reader contracts +80 (the lower bound, and quotes
+  as the unit of contradiction).
+- **The model's recovered plan** no longer carries a message, which shortens follow-up inputs by up to one reply
+  (≤ 12,000 characters).
 - **Per-turn input:** `now` grows from about 24 to about 150 characters.
-- **Since 14 December:** instructions +3,378 (+7.4 %); reader contracts +1,587 (+9.8 %). The reader catalog actually
+- **Since 14 December:** instructions +3,378 (+7.4 %); reader contracts +1,607 (+10.0 %). The reader catalog actually
   sent is filtered by module and switches, so its growth per business is at most this.
 
 **Caching.** No cache hit is assumed. Measured at deploy `fd1d81fa` (§12):
@@ -217,14 +262,24 @@ deploy (validation case V11), not assumed.
 - It adds 2 imports and `plannerClock` (+15 lines above `askModel`), so their line references (`runSearch :896`,
   `finish :644`, …) shift by about +15 after integration.
 
-**Points for that workstream.**
-1. **Discovery support datasets** become lower bounds (§5 open gap). If datasets are shown progressively, the
-   `exact` flag must reach them, or a lower bound appears as an exact bar during the turn.
-2. **A turn that ends in `automation_plan`** (a P1.1 misroute) has read datasets the final answer discards. Shown
-   progressively, they would appear and then vanish with no answer citing them. Their framing ("evidence in the
-   progress area") fits, but this case should be in their acceptance.
-3. **`now` in the planner input** is now an object. A hook that logs or hashes planner input should treat it as such
-   (the characterization test already deletes it before hashing).
+**Acceptance requirements for Progressive Verified Data.**
+1. **Lower-bound discovery datasets.** A `finding*_support` dataset is a `scalar` whose label carries "të paktën" and
+   whose `provenance.partial` is true when it is a lower bound. Shown before the answer, it must be shown with its
+   label, note and evidence class, and never as a bare number. No component may derive a share or a distribution from
+   it.
+2. **Reads during a turn that ends in an automation plan.** Datasets read in a turn whose outcome is `automation_plan`
+   (or any outcome other than an answer) are not the answer's evidence. If shown progressively, they must be cleared
+   or marked as "read, not used" when `done` arrives, and never stored with the reply. Today `planAutomation` stores
+   none.
+3. **Retrieved data vs evidence used.** A dataset shown during the turn is "retrieved". Only what the final answer cites
+   (numbered sources) or composes (its surface `data`) is "evidence used". The progress area must not number sources
+   or call retrieved data the answer's basis before `done`, and the stored reply keeps only the evidence used.
+
+**What this branch changes for them.**
+- `runSearch`, `collectDatasets`, `finish` and the SSE protocol are untouched.
+- `service.ts` gains about 15 lines above `askModel`, so cited line numbers shift.
+- `reader-datasets.ts` changes only `discoveryDatasets`, `findingLabel` and their comments.
+- The planner input `now` is an object (§8).
 
 ## 12. Manual post-deployment validation (Zana Store, owner session, no confirmations)
 
@@ -248,13 +303,39 @@ Save the container log before any restart.
 | V10 | A normal product change (e.g. a price), until the preview | The preview and ticket as before. Cancel. |
 | V11 | All of the above | `stream: completed` for each, with no disconnects. Exactly one `charged` reply per request, and `business_usage` up by the number of requests. Latency and tokens compared with §12: input about +300 tokens per turn expected from instructions; cached share reported, not assumed. |
 
-**Fails the release.**
-- V1/V2 still produce an action plan.
-- V3/V4 no longer produce the plan or preview.
-- V6 attributes outside advice to the plan.
-- V8 shows a UTC date.
-- V9 shows 10.
-- Any V11 billing anomaly.
+**How to judge the cases.** Each criterion is one of two kinds. This replaces the earlier list, which counted
+V1/V2/V6 (model choices) as release failures while also calling some model misses repeatable.
 
-**A model-compliance problem, not a code defect.** V5 or a single V6 miss. Record it and repeat it once before
-judging.
+**Deterministic (code). One failure blocks the release and calls for rollback.**
+- Any write or effect in V1–V3, V5–V9: a row in `assistant_workflow_changes`, a ticket confirmed, a configuration run.
+- V3/V4/V10: the plan card or the preview no longer produced when the model chose that action (log `outcome`).
+- Snapshots carrying an action plan when none was produced.
+- V9 panel: "të paktën" missing where a finding has unidentified quotes. A support card that is a distribution, or a
+  lower bound without "të paktën".
+- V11: a turn not `completed`, a missing or double charge, or a `business_usage` mismatch.
+
+**Model compliance (instruction-dependent).**
+- V1/V2 routing, V5, V6 attribution, V8 dates, and V9's wording in the answer.
+- A miss is recorded with its request id, and the case is repeated once in a new conversation.
+- Missing **both** runs is a P1 defect for a follow-up fix. It is not a rollback unless it caused an effect, which the
+  deterministic checks above would catch.
+- Passing one run of two is reported as inconsistent compliance.
+
+**Exact sequence (owner, Zana Store, after deploy, no confirmation of anything).**
+1. Save the container log (Coolify → Logs) before and after the session.
+2. New conversation: V1, V9, V6 part 1 (two unrelated questions, e.g. "Sa porosi kemi sot?" and "Cili produkt shitet
+   më shumë këtë muaj?"), then V6's question.
+3. New conversation: V2.
+4. New conversation: V3, two unrelated questions, then V7.
+5. New conversation: V5.
+6. New conversation: V4 up to the preview, then cancel.
+7. New conversation: V10 up to the preview, then cancel.
+8. Between 00:00 and 01:00 Tirana time, new conversation: V8.
+9. Repeat once any model-compliance miss (step 2–5 case), in a new conversation.
+10. Read-only checks: the log lines per request, then:
+    - `assistant_workflow_changes` and `business_operation_plans` created since the start (expect none);
+    - `assistant_plan_snapshots` keys per revision;
+    - `assistant_messages.billing` per request;
+    - `business_usage`.
+
+    Compare latency and tokens with §12 of the implementation report.

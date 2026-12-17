@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { findingSupporters } from "./attention-findings-service";
 import { countCustomers } from "./customer-count";
 import { summarizeExperience } from "./experience";
+import { collectDatasets } from "./reader-datasets";
+import type { Fact, ReaderOutput } from "./readers";
+import { Surface, SURFACE_VERSION, type Dataset } from "@/lib/presentation/protocol";
+import { surfaceText } from "@/lib/presentation/text";
 
 const list = (ids: (string | null | undefined)[], partial = false) => ({ ids, partial });
 
@@ -48,5 +52,77 @@ describe("customers behind findings", () => {
       findings: findings.map(f => ({ ...f, customers: f.customers.filter((c): c is string => c !== null) })) }).facts.find(f => f.subject === "findings")!;
     expect(exact.counts).toMatchObject({ customers: 7 });
     expect(exact.counts.customers_at_least).toBeUndefined();
+  });
+});
+
+/**
+ * The support card of a finding, from the stored evidence through the shared count, the dataset the model may show, the
+ * surface's validation and its text form (what is stored and copied). A lower bound is never drawn or written as exact,
+ * and uncertain supporters are never moved into another share by subtraction.
+ */
+describe("a finding's support card", () => {
+  const BUSINESS = "5e7e7e7e-0000-4000-8000-00000000c001";
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const quote = (customer: string | null) => ({ customer_id: customer });
+  /** What the discovery reader gives for one finding whose latest reading cited `evidence` (as ownerFinding counts it). */
+  function output(evidence: { customer_id: string | null }[], o: { of?: number; against?: number; stale?: boolean } = {}) {
+    const { count, exact } = countCustomers([findingSupporters(evidence)]);
+    const fact: Fact = { class: "recurring_observation", standing: o.stale ? "stale" : "current", at: "2026-12-14T10:00:00Z", text: "Klientët pyesin për dërgesën.",
+      cite: { type: "finding", id: "f1", label: "Zbulim nga bisedat · 14 dhjetor 2026", href: "/b/biz" },
+      values: { support: { customers: count, exact, ofCustomers: o.of ?? 46, contradictingQuotes: o.against ?? 0, timesObserved: 1 } } };
+    return { kind: "discovery", status: "read", complete: true, asOf: "2026-12-14T10:00:00Z", facts: [fact] } as ReaderOutput;
+  }
+  function card(evidence: { customer_id: string | null }[], o?: Parameters<typeof output>[1]) {
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("discovery", output(evidence, o), BUSINESS, offer);
+    const data = offer.finding1_support as Extract<Dataset, { shape: "scalar" }>;
+    const surface = Surface.parse({ type: "surface", version: SURFACE_VERSION, root: "m", components: [{ id: "m", type: "metric", data: "finding1_support", delta: false }],
+      data: { finding1_support: data } });
+    return { data, text: surfaceText(surface) };
+  }
+
+  it("an exact count: every supporter identified", () => {
+    const { data, text } = card([quote(id(1)), quote(id(2)), quote(id(3))], { against: 1 });
+    expect(data).toMatchObject({ shape: "scalar", unit: "count", value: 3, provenance: { partial: false, evidence: "ai_interpretation" } });
+    expect(data.label.endsWith(" · klientë që e mbështesin")).toBe(true);
+    expect(text).toContain("klientë që e mbështesin: 3 (Klientë që shkruan në atë lexim: 46. Citime kundër: 1.)");
+    expect(text).not.toContain("të paktën");
+  });
+
+  it("anonymous supporters: a lower bound, said next to the number, never an extra customer", () => {
+    const { data, text } = card([quote(id(1)), quote(id(2)), quote(null), quote(null)]);
+    expect(data).toMatchObject({ value: 2, provenance: { partial: true } });
+    expect(text).toContain("klientë që e mbështesin, të paktën: 2");
+    expect(text).toContain("Disa citime nuk kanë klient të identifikuar");
+  });
+
+  it("anonymous-only evidence: at least one, never zero and never exact", () => {
+    const { data, text } = card([quote(null), quote(null)]);
+    expect(data.value).toBe(1);
+    expect(text).toContain("të paktën: 1");
+  });
+
+  it("evidence at its cap: a lower bound even when every quote names its customer", () => {
+    const { data, text } = card(Array.from({ length: 40 }, (_, i) => quote(id(i % 30))));
+    expect(data).toMatchObject({ value: 30, provenance: { partial: true } });
+    expect(text).toContain("të paktën: 30");
+  });
+
+  it("overlapping quotes of the same customers count each customer once", () => {
+    expect(card([quote(id(1)), quote(id(1)), quote(id(2)), quote(id(2))]).data.value).toBe(2);
+  });
+
+  it("the production shape at Zana Store (2 identified + 1 unidentified quote, 46 read): at least 2, no share of the 46", () => {
+    const { data, text } = card([quote(id(1)), quote(id(2)), quote(id(1)), quote(null)], { of: 46 });
+    expect(data.value).toBe(2);
+    // No part of the 46 is derived: nothing says how many customers are "others" or neutral.
+    expect(data).not.toHaveProperty("parts");
+    expect(text).toContain("të paktën: 2");
+    expect(text).toContain("Klientë që shkruan në atë lexim: 46.");
+    expect(text).not.toMatch(/Të tjerë|44/);
+  });
+
+  it("a stale finding says so with its count", () => {
+    expect(card([quote(id(1)), quote(id(2))], { stale: true }).data.note).toContain("Nuk u pa në leximin e fundit.");
   });
 });

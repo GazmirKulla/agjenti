@@ -138,7 +138,7 @@ const discoveries: Reader<{ status?: "observed" | "unobserved" | "not_observed" 
       const cite: Citation = { type: "finding", id: f.id, label: dated(f.level === "hypothesis" ? "Hipotezë nga bisedat" : "Zbulim nga bisedat", f.newestSupportAt), href: home(scope.slug) };
       facts.push({ class: f.level === "hypothesis" ? "hypothesis" : "recurring_observation", standing: f.status === "observed" ? "current" : "stale",
         at: f.newestSupportAt, text: cut(f.statement, TEXT), cite, values: {
-          level: f.level, observation: f.status, support: { customers: f.support.customers, exact: f.support.exact, ofCustomers: f.support.of, contradicting: f.support.contradicting, timesObserved: f.support.timesObserved },
+          level: f.level, observation: f.status, support: { customers: f.support.customers, exact: f.support.exact, ofCustomers: f.support.of, contradictingQuotes: f.support.contradicting, timesObserved: f.support.timesObserved },
           window: f.window, firstSeenAt: f.firstSeenAt, ...(f.safety ? { safety: true } : {}),
           ...(f.hypothesis ? { wouldContradict: cut(f.hypothesis.wouldContradict, 160), test: cut(f.hypothesis.test, 160) } : {}),
           ...(f.recommendation ? { recommendation: cut(f.recommendation, 160) } : {}) } });

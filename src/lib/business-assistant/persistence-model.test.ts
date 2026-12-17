@@ -69,10 +69,29 @@ describe("a plan referred to later is the plan as it was given (production, 16 D
     expect(later.request).toBe(sevenDays);
     expect(later.actionPlan?.id).toBe(actionPlan.id);
     expect(later.message).toBe(planMessage);
-    // What the model reads as recoveredPlan for "Nga plani shtatëditor…, cilat dy veprime…?": the plan, not the advice.
+    // What the model reads as recoveredPlan for "Nga plani shtatëditor…, cilat dy veprime…?": the plan's request and
+    // its work, never a reply's text (the history carries the replies).
     const context = modelPlanContext(later);
     expect(JSON.stringify(context)).not.toContain("një orë");
-    expect(context.message).toBe(planMessage);
+    expect(context).not.toHaveProperty("message");
+    expect(context).toMatchObject({ request: sevenDays, actionPlan: { id: actionPlan.id } });
+  });
+
+  it("a snapshot stored before this fix (a plan paired with a later reply or an old question) reaches the model without that text", () => {
+    // The stored shapes found in production on 17 December: an action plan with a later product list, and a blocked
+    // configuration with a policy question from a later turn. Not rewritten; read without the message.
+    const legacy: RecoverablePlan[] = [
+      { version: 1, request: sevenDays, message: "A dëshironi të autorizoni veçmas kufizimin…?", actionPlan },
+      { version: 1, request: "Konfiguro agjentin", message: "Për të vazhduar konfigurimin e ruajtur, duhet të përcaktojmë këtë politikë…",
+        configuration: { planId: "a5cfe06f-071d-406d-bcf1-e5ac72ca62ed", state: "blocked", completed: ["Hapi 1"], total: 5 } },
+    ];
+    for (const stored of legacy) {
+      const context = modelPlanContext(stored);
+      expect(context).not.toHaveProperty("message");
+      expect(JSON.stringify(context)).not.toMatch(/autorizoni|politikë/);
+    }
+    // The blocked configuration stays resumable: its plan id is what a resume loads and checks on the server.
+    expect(modelPlanContext(legacy[1]).configuration).toMatchObject({ planId: "a5cfe06f-071d-406d-bcf1-e5ac72ca62ed", state: "blocked" });
   });
 
   it("stores a reply's own message once it makes plan content of its own, or when nothing is kept", () => {

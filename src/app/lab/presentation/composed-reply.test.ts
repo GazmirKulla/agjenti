@@ -119,7 +119,7 @@ describe("Step 1a reader datasets", () => {
     expect(offer).toEqual({});
   });
 
-  it("groups follow-ups by their kind's server label, and a finding's support by the customers read", () => {
+  it("groups follow-ups by their kind's server label, and gives a finding's support as one count with its bound", () => {
     const offer: Record<string, Dataset> = {};
     collectDatasets("follow_up", { status: "read", complete: false, facts: [
       { class: "verified", at: null, cite: { type: "follow_up", id: "a", label: "Porosia #1002" }, values: { kind: "stalled_order" } },
@@ -128,9 +128,12 @@ describe("Step 1a reader datasets", () => {
     expect(offer.follow_ups).toMatchObject({ shape: "distribution", provenance: { partial: true },
       parts: [{ label: "Porosi pa ndryshim", value: 2 }, { label: "Klient pa përgjigje", value: 1 }] });
     collectDatasets("discovery", { status: "read", complete: true, facts: [
-      { class: "recurring_observation", at: null, cite: { type: "finding", id: "f", label: "Zbulim nga bisedat · 5 dhjetor 2026" }, values: { support: { customers: 3, ofCustomers: 23, contradicting: 9 } } }] }, LAB_BUSINESS, offer);
-    expect(offer.finding1_support).toMatchObject({ label: "Zbulim nga bisedat · 5 dhjetor 2026 · klientët e lexuar",
-      parts: [{ key: "supports", value: 3 }, { key: "contradicts", value: 9 }, { key: "other", value: 11 }] });
+      { class: "recurring_observation", at: null, cite: { type: "finding", id: "f", label: "Zbulim nga bisedat · 5 dhjetor 2026" }, values: { support: { customers: 3, ofCustomers: 23, contradictingQuotes: 9 } } }] }, LAB_BUSINESS, offer);
+    // One count of supporters, never a split of the customers read: quotes against are not customers, and a count not
+    // marked exact is a lower bound, said in the label.
+    expect(offer.finding1_support).toMatchObject({ shape: "scalar", label: "Zbulim nga bisedat · 5 dhjetor 2026 · klientë që e mbështesin, të paktën", value: 3,
+      provenance: { partial: true, evidence: "ai_interpretation" } });
+    expect((offer.finding1_support as { note?: string }).note).toContain("Klientë që shkruan në atë lexim: 23. Citime kundër: 9.");
   });
 });
 

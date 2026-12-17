@@ -131,7 +131,7 @@ it("keeps what a finding is: a hypothesis or a pattern from AI, with its support
   const result = await runReader(access(), "discovery", {}, newReaderTurn());
   const classes = result.facts!.map(f => [f.class, f.standing]);
   expect(classes).toEqual([["verified", "current"], ["recurring_observation", "current"], ["customer_declared", "current"], ["hypothesis", "stale"], ["customer_declared", "current"]]);
-  expect(result.facts![1].values).toMatchObject({ support: { customers: 4, ofCustomers: 30, contradicting: 1 } });
+  expect(result.facts![1].values).toMatchObject({ support: { customers: 4, ofCustomers: 30, contradictingQuotes: 1 } });
 });
 
 describe("customers across findings (three findings of 3, 4 and 3 customers were described as ten customers)", () => {

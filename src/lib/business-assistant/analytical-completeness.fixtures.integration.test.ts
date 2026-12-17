@@ -96,7 +96,7 @@ const finding = (id: string, statement: string, o: { hypothesis?: boolean; stale
   id, level: o.hypothesis ? "hypothesis" : "pattern", statement, safety: false, recommendation: null, records: null,
   hypothesis: o.hypothesis ? { wouldContradict: "Placeholder: what would contradict it.", test: "Placeholder: how to test it." } : null,
   evidence: (o.quotes ?? []).map((quote, i) => ({ conversationId: CONVERSATION(Number(id.slice(1)) * 10 + i), at: "2026-12-10T10:00:00Z", quote })),
-  support: { customers: o.supports, of: o.of, contradicting: o.contradicting ?? 0, unrelated: 0, allRuns: 1, timesObserved: 1 },
+  support: { customers: o.supports, exact: true, of: o.of, contradicting: o.contradicting ?? 0, unrelated: 0, allRuns: 1, allRunsExact: true, timesObserved: 1 },
   window: { from: "2026-11-30", to: "2026-12-14", coverage: 1 }, newestSupportAt: "2026-12-12T10:00:00Z", firstSeenAt: "2026-12-01T10:00:00Z",
   status: o.stale ? "unobserved" : "observed", feedback: null });
 const findingsView = (findings: unknown[], run: "completed" | "failed" = "completed") => ({ enabled: true, canRate: true,
@@ -139,7 +139,7 @@ describe("F-A: main obstacles, facts separated from hypotheses", () => {
     const cards = (input.presentation?.datasets ?? []).filter(d => d.id.startsWith("finding")).map(d => d.id);
     return { message: prose.map(p => p.text).join("\n") + `\n${missing.text}`, presentation: { root: "root", components: [
       { id: "root", type: "stack", direction: "vertical", children: [...prose.flatMap((p, i) => [p.id, ...(cards[i] ? [`s${i}`] : [])]), "pm"] },
-      ...prose, ...cards.map((id, i) => ({ id: `s${i}`, type: "status", data: id })), missing] } };
+      ...prose, ...cards.map((id, i) => ({ id: `s${i}`, type: "metric", data: id, delta: false, adjust: null })), missing] } };
   });
 
   it("offers every finding with what was found and its AI evidence, and stores the complete answer whole", async () => {
@@ -147,7 +147,7 @@ describe("F-A: main obstacles, facts separated from hypotheses", () => {
     const result = await planRequest(access(), ask(3), []);
     // Deterministic: three findings offered as cards, titled by their statements, marked as AI interpretation.
     const offered = inputOf(1).presentation!.datasets.filter(d => d.id.startsWith("finding"));
-    expect(offered.map(d => d.label)).toEqual(OBSERVED.map(f => `Zbulim nga bisedat · 12 dhjetor 2026: ${f.statement}`));
+    expect(offered.map(d => d.label)).toEqual(OBSERVED.map(f => `Zbulim nga bisedat · 12 dhjetor 2026: ${f.statement} · klientë që e mbështesin`));
     expect(offered.every(d => d.evidence === "ai_interpretation")).toBe(true);
     // The answer: narrative kept (its prose carries all the message's evidence), every finding cited, numbers grounded.
     const surface = result.blocks!.find(b => b.type === "surface") as { narrative?: boolean };
@@ -171,7 +171,7 @@ describe("F-A: main obstacles, facts separated from hypotheses", () => {
       const found = facts.filter(f => f.class === "recurring_observation");
       return { message: found.map(f => `${f.text} [${f.cite}]`).join("\n"), presentation: { root: "root", components: [
         { id: "root", type: "stack", direction: "vertical", children: ["p", "s"] },
-        { id: "p", type: "prose", text: `Two recurring observations [${found[0].cite}].` }, { id: "s", type: "status", data: "finding1_support" }] } };
+        { id: "p", type: "prose", text: `Two recurring observations [${found[0].cite}].` }, { id: "s", type: "metric", data: "finding1_support", delta: false, adjust: null }] } };
     }));
     const result = await planRequest(access(), ask(3), []);
     expect((result.blocks!.find(b => b.type === "surface") as { narrative?: boolean }).narrative).toBeUndefined();
@@ -324,7 +324,7 @@ describe("F-D: concrete explanations of two discoveries (the case that worked)",
     const cards = (input.presentation?.datasets ?? []).filter(d => d.id.startsWith("finding")).slice(0, 2).map(d => d.id);
     return { message: prose.map(p => p.text).join("\n"), presentation: { root: "root", components: [
       { id: "root", type: "stack", direction: "vertical", children: prose.flatMap((p, i) => [p.id, `s${i}`]) },
-      ...prose, ...cards.map((id, i) => ({ id: `s${i}`, type: "status", data: id }))] } };
+      ...prose, ...cards.map((id, i) => ({ id: `s${i}`, type: "metric", data: id, delta: false, adjust: null }))] } };
   });
 
   it.each([["Albanian", "Vëzhgim nga bisedat:"], ["English", "Observation from conversations:"]])("%s: prose carries every quote and source; the narrative replaces the message", async (_, lead) => {

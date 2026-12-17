@@ -918,3 +918,25 @@ reader):
 
 **What is proven.** The fixtures use a scripted model: they prove the server's handling of each choice and what the
 planner is told, not that the real model now answers the seven-day request as advice. That needs a live run.
+
+### 13.6 Final review corrections (same branch)
+
+**Discovery support card.**
+- **Before:** a distribution drawn by subtraction, mixing a lower bound, a denominator that counts unidentified
+  writers as one, and quotes against.
+- **Now:** a single count of supporters, "të paktën" in its label when a lower bound, with the window's customers and
+  the contradicting quotes in the note, each in its own unit.
+- `support.contradicting` reaches the model as `contradictingQuotes`.
+
+**The model's recovered plan carries no message.**
+- As committed in `a7967864`, a kept plan's frozen message could keep an old question alive beyond the history. In
+  production `c35b5080` that question sat beside a blocked configuration.
+- The model now reads only a stored plan's request and work, which also neutralizes the three snapshots stored before
+  the fix, with no rewrite.
+
+**Recorded, not fixed.**
+- Research item `conversation-memory-advisory-plan-continuity.md`.
+- The "që shkruan" denominator may undercount unidentified writers.
+
+**Final sizes.** Instructions 49,052 characters; reader contracts 17,745. Details:
+`assistant-routing-correctness-review-handoff.md`.
