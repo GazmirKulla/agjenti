@@ -9,6 +9,8 @@ import { loadAttention, loadAttentionFeedback, loadCapabilityHealth, loadRecentF
 import { capabilityName, exitLabel, failureKind, failureKindLabels, groupOf, moduleLabels } from "@/lib/tracking/labels";
 import { capabilities } from "@/lib/tracking/capabilities";
 import type { AgentKind } from "@/lib/tracking/capabilities";
+import { loadSuggestionOutcomes } from "@/lib/conversations/suggestion-outcomes-service";
+import type { OutcomeSummary } from "@/lib/conversations/suggestion-outcomes";
 import { HealthTabs } from "./tabs";
 import s from "./health.module.css";
 
@@ -57,6 +59,15 @@ function DailyChart({ days, value }: { days: string[]; value: (day: string, outc
  * per module the capabilities with their outcomes, reasons and example conversations; then the capabilities
  * that recorded nothing and the ones not tracked at all.
  */
+/** One row of the suggestion outcomes: counts only, never message text. */
+function SuggestionRow({ name, summary }: { name: string; summary: OutcomeSummary }) {
+  const o = summary.outcomes, c = summary.channels;
+  const app = c.instagram_app.exact + c.instagram_app.different + c.whatsapp_app.exact + c.whatsapp_app.different;
+  return <tr><td>{name}</td>{[summary.total, o.exact, o.different, o.no_reply, o.interrupted, o.superseded, o.nothing_suggested, c.agjenti.exact + c.agjenti.different, app]
+    .map((n, i) => <td key={i} className="text-center">{num(n)}</td>)}
+    <td className="text-center">{summary.medianAfterMs === null ? "—" : `${num(Math.round(summary.medianAfterMs / 60_000))} min`}</td></tr>;
+}
+
 export default async function AgentHealthPage({ searchParams }: { searchParams: Promise<{ days?: string; business?: string; outcome?: string }> }) {
   const user = await getSessionUser();
   if (!user || !(await isPlatformAdmin(user.id))) redirect("/auth/continue");
@@ -65,7 +76,7 @@ export default async function AgentHealthPage({ searchParams }: { searchParams: 
   const days = periods.find(p => String(p) === query.days) ?? 7;
   const { data: businesses } = await createServiceSupabase().from("businesses").select("id,name,slug").order("name").limit(500);
   const business = businesses?.find(b => b.id === query.business) ?? null;
-  const [report, failures, attention, pilot] = await Promise.all([loadCapabilityHealth(days, business?.id ?? null), loadRecentFailures(days, business?.id ?? null), loadAttention(business?.id ?? null), loadAttentionFeedback(days, business?.id ?? null)]);
+  const [report, failures, attention, pilot, suggestions] = await Promise.all([loadCapabilityHealth(days, business?.id ?? null), loadRecentFailures(days, business?.id ?? null), loadAttention(business?.id ?? null), loadAttentionFeedback(days, business?.id ?? null), loadSuggestionOutcomes(days, business?.id ?? null)]);
   const nameOf = new Map((businesses ?? []).map(b => [b.id, b.name]));
   const slugOf = new Map((businesses ?? []).map(b => [b.id, b.slug]));
   const link = (params: Record<string, string | undefined>) => `/admin/health?${new URLSearchParams(Object.entries({ days: String(days), business: business?.id, outcome: failuresOnly ? "failure" : undefined, ...params }).filter((e): e is [string, string] => Boolean(e[1])))}`;
@@ -179,6 +190,19 @@ export default async function AgentHealthPage({ searchParams }: { searchParams: 
       {pilot?.daily.length ? <details><summary>Njoftime ditore për pronar (UTC)</summary><table className="w-full text-sm">
         <thead><tr><th>Dita</th><th>Pronari</th><th>Njoftime</th></tr></thead><tbody>{pilot.daily.map(row =>
           <tr key={row.day + row.user_id}><td>{row.day}</td><td>{row.user_id}</td><td>{row.notices}</td></tr>)}</tbody></table></details> : null}
+    </section>}
+
+    {!failuresOnly && <section className="panel section-pad grid gap-3" aria-labelledby="suggestion-outcomes">
+      <h2 id="suggestion-outcomes">Sugjerimet e Agjentit: çfarë ndodhi pas tyre</h2>
+      <p className="muted-copy">Për çdo “Sugjerim nga Agjenti”, mesazhi i parë pas tij në atë bisedë, brenda 2 orëve ose deri te sugjerimi tjetër. “Njësoj” do të thotë që pronari dërgoi të njëjtin tekst; nuk tregon që sugjerimi ishte i saktë. “Tjetër” do të thotë që pronari shkroi diçka tjetër; nuk tregon ndryshim, refuzim apo gabim. Një mesazh i pronarit i llogaritet vetëm një sugjerimi.</p>
+      {!suggestions.available ? <p role="alert">Matjet nuk u ngarkuan.</p> : !suggestions.summary.total ? <p>Asnjë sugjerim në këtë periudhë.</p> : <>
+        {suggestions.truncated && <p role="status" className="muted-copy">U lexua vetëm një pjesë e periudhës: shifrat janë të paplota.</p>}
+        <div className="overflow-x-auto"><table className="w-full text-sm">
+          <thead><tr>{["Biznesi", "Sugjerime", "Njësoj", "Tjetër", "Pa përgjigje", "Klienti ose Agjenti shkroi para pronarit", "Sugjerim i ri para përgjigjes", "Asgjë për të sugjeruar", "Nga Agjenti.app", "Nga Instagram/WhatsApp", "Koha mediane"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+          <tbody>{[{ businessId: "", summary: suggestions.summary }, ...suggestions.byBusiness].map(({ businessId, summary }) => <SuggestionRow key={businessId || "all"}
+            name={businessId ? nameOf.get(businessId) ?? "Biznes" : "Të gjitha"} summary={summary} />)}</tbody>
+        </table></div>
+      </>}
     </section>}
 
     <section className="panel section-pad grid gap-3" aria-labelledby="failures">
