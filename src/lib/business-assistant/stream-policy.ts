@@ -44,3 +44,12 @@ export function streamEligible({ rollout, admin, accept, contentType, body }: St
   return request.mode === "plan" && isUuid(request.conversationId) && isUuid(request.requestId)
     && Number.isInteger(request.revision) && Number(request.revision) >= 0;
 }
+
+/**
+ * Progressive Verified Data, Stage 1 (read-data.ts): ASSISTANT_STREAM_DATA, read at each request, with the same values
+ * and the same closed default as ASSISTANT_STREAM. It decides the supplementary section of a stored answer for JSON and
+ * streamed requests alike, and the data events of a streamed one. Independent of ASSISTANT_STREAM.
+ */
+export function dataAdmitted(rollout: StreamRollout, admin: boolean): boolean {
+  return rollout === "on" || (rollout === "admins" && admin);
+}

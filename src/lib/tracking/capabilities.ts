@@ -252,6 +252,13 @@ export const capabilities: Record<string, CapabilitySpec> = {
     // leaving (or the proxy cutting; the server cannot tell), so neither counts as a failure here. Read `disconnected` as a share.
     exits: { completed: "success", failed: "neutral", disconnected: "neutral" },
     emittedBy: ["src/app/api/business-assistant/route.ts", "src/lib/business-assistant/stream-response.ts"] },
+  "assistant.read_data": { agent: "assistant", module: "assistant", label: "Të dhëna të lexuara para përgjigjes dhe seksioni shtesë i përgjigjes së ruajtur", entry: null,
+    // Progressive Verified Data, Stage 1 (read-data.ts). sectioned / not_sectioned: the stored answer's supplementary section
+    // (any transport; reason: bound, sectioned and not-retained counts, the bytes added, why units were left out). streamed:
+    // one streamed request's transport counts (built, invalid, enqueued on the response, refused) and the reply's
+    // dispositions, with its end; durationMs is the first enqueued unit, server time, never browser receipt.
+    exits: { sectioned: "success", not_sectioned: "neutral", streamed: "neutral" },
+    emittedBy: ["src/lib/business-assistant/service.ts", "src/app/api/business-assistant/route.ts"] },
   "assistant.configuration_review": { agent: "assistant", module: "assistant", label: "Kontrolli i pavarur para një ndryshimi konfigurimi", entry: null,
     exits: { passed: "success", clarified: "neutral", failed: "failure" }, emittedBy: ["src/lib/business-assistant/configuration-review.ts"] },
   "assistant.attention_understanding": { agent: "assistant", module: "assistant", label: "Kuptimi i një rasti te Aktiviteti me kërkesë të pronarit", entry: null,

@@ -10,7 +10,10 @@ import { AgentEffectObservation, AgentInstructionNotice } from "./agent-configur
 import { AssistantFollowUps } from "./attention";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { useDashboardLanguage, useDashboardTranslator } from "@/components/dashboard/language";
-import { canStream, postAnswer, progressLabel, settle, type Progress } from "./stream-reader";
+import { canStream, postAnswer, progressLabel, settle, type OnData, type Progress } from "./stream-reader";
+import { PresentationSurface } from "./presentation-surface";
+import { readStoredSurface } from "@/lib/presentation/validate";
+import type { Surface } from "@/lib/presentation/protocol";
 import { AssistantHistory, type ChatMessage, useAssistantHistory } from "./history";
 import { hasRecoverableWork, type ConversationView } from "@/lib/business-assistant/persistence-model";
 import { PersonalAssistantAvatar, PersonalAssistantWidget } from "./personal-assistant";
@@ -28,7 +31,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AssistantMessageBody } from "./message-blocks";
 import { ActionProvider, prepareOperation, registryCalculate, type ActionAdapter, type ConfirmResult } from "./action-adapter";
-import { ViewReporter, type ViewReport } from "./interaction-adapter";
+import { InteractionProvider, ViewReporter, type ViewReport } from "./interaction-adapter";
 import { nextActiveView, withActiveView } from "./active-view";
 import { parseBlocks, type MessageBlock } from "@/lib/business-assistant/blocks";
 import { FileCard } from "./file-card";
@@ -176,6 +179,14 @@ export function BusinessAssistant({
   const t = useDashboardTranslator();
   /** The latest real step of the plan request in flight (streaming only); null shows today's indicator. */
   const [progress, setProgress] = useState<Progress | null>(null);
+  /** Verified readings the server sent before the answer (amendment 2): shown only as data read so far, in the waiting
+   * bubble, and cleared at every end of the request. What the answer keeps comes from the stored reply alone. */
+  const [provisional, setProvisional] = useState<{ unit: string; surface: Surface }[]>([]);
+  const addProvisional = (unit: string, raw: unknown) => {
+    const read = readStoredSurface(raw);
+    if (!read.ok) return;
+    setProvisional(current => current.some(p => p.unit === unit) || current.length >= 8 ? current : [...current, { unit, surface: read.surface }]);
+  };
   const step = progressLabel(progress);
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -334,12 +345,13 @@ export function BusinessAssistant({
     requestAnimationFrame(() => workTrigger.current?.focus());
   }
   /** `onProgress`: a plan request may take the turn's real steps as a stream; every other request stays JSON. */
-  async function request(body: FormData | Record<string, unknown>, onProgress?: (progress: Progress) => void) {
+  async function request(body: FormData | Record<string, unknown>, onProgress?: (progress: Progress) => void, onData?: OnData) {
     const streaming = Boolean(onProgress) && !(body instanceof FormData) && body.mode === "plan" && canStream();
     const answer = await postAnswer(`/api/business-assistant?slug=${encodeURIComponent(slug)}`,
       body instanceof FormData ? body : JSON.stringify({ ...body, language }),
       { signal: AbortSignal.any([abort.current.signal, AbortSignal.timeout(100000)]), stream: streaming },
-      progress => { if (!abort.current.signal.aborted) onProgress?.(progress); });
+      progress => { if (!abort.current.signal.aborted) onProgress?.(progress); }, fetch,
+      (unit, surface) => { if (!abort.current.signal.aborted) onData?.(unit, surface); });
     if (abort.current.signal.aborted) throw new Error("Kërkesa u ndërpre.");
     // A stream's terminal event carries today's body: from here both paths are the same code.
     const settled = settle(answer);
@@ -367,6 +379,7 @@ export function BusinessAssistant({
     setSending(false);
     setBusy(null);
     setProgress(null);
+    setProvisional([]);
     setError("U ndal pritja këtu. Nëse kërkesa përfundon, përgjigjja shfaqet te historiku.");
   }
   async function analyze(event?: React.FormEvent, requestText?: string, onboarding?: OnboardingQuickReply, bookingSelection?: BookingSelection, fresh = false) {
@@ -377,6 +390,7 @@ export function BusinessAssistant({
     setWorkOpen(false);
     setBusy("plan");
     setProgress(null);
+    setProvisional([]);
     const requestId = ++activeRequest.current;
     setSending(true);
     setError("");
@@ -424,7 +438,8 @@ export function BusinessAssistant({
         ...(onboarding ? { onboarding } : {}),
         ...(bookingSelection ? { bookingSelection } : {}),
         ...(!bookingSelection && lastContext.current === contextKey && (result?.workflow?.proposed || result?.editableFlow) && result.token ? { pendingToken: result.token } : {}),
-      }, step => { if (requestId === activeRequest.current) setProgress(step); });
+      }, step => { if (requestId === activeRequest.current) setProgress(step); },
+      (unit, surface) => { if (requestId === activeRequest.current) addProvisional(unit, surface); });
       if (generation !== requestGeneration.current) return;
       // Only the newest reply's actions are live; a reply without any ends the previous one's.
       if (!data.briefing) setLiveActions(data.persistence && (data.calculations || data.form) && sendAttempt.current
@@ -474,6 +489,7 @@ export function BusinessAssistant({
         setSending(false);
         setBusy(null);
         setProgress(null);
+        setProvisional([]);
       }
     }
   }
@@ -814,6 +830,10 @@ export function BusinessAssistant({
             )}
             {busy === "plan" && <div className="chat-typing" role="status" aria-label={step ? undefined : "Po shkruan"}>
               <i /><i /><i />{step && <span className="chat-typing-step">{t(step)}</span>}
+              {provisional.length > 0 && <div className="chat-provisional">
+                <small>{t("Të dhënat e lexuara deri tani")}</small>
+                {provisional.map(p => <InteractionProvider key={p.unit} slug={slug}><PresentationSurface surface={p.surface} /></InteractionProvider>)}
+              </div>}
             </div>}
           </div></ViewReporter>
           {result?.moduleHint && !busy && moduleShown !== "dismissed" && (

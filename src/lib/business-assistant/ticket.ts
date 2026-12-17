@@ -1,4 +1,5 @@
 import { decryptSecret } from "@/lib/crypto/tokens";
+import type { ReadDataSession } from "./read-data";
 import { withOutcome } from "@/lib/actions/operations/outcome";
 import type { PublicationApproval } from "@/lib/workflows/visual/publication-types";
 import type { SimulationBinding } from "@/lib/workflows/visual/simulation-types";
@@ -16,7 +17,9 @@ export type Access = {
   catalogSource: string;
   /** The owner's own request and the business slug it named, set by the route: the readers authorize through them with
    * the panel's own checks (readers.ts). Request-scoped; never persisted or included in model input. */
-  session?: { slug: string; request: Request; timing?: TurnTiming };
+  session?: { slug: string; request: Request; timing?: TurnTiming;
+    /** Progressive Verified Data (read-data.ts): this request's switch, language, transport counts and stream writer. */
+    data?: ReadDataSession };
 };
 /** The confirmation the Assistant encrypts into a token for the owner; it opens only for the same user and business before it expires. */
 export type Ticket = {

@@ -2006,6 +2006,21 @@
         "src/lib/business-assistant/stream-response.ts"
       ]
     },
+    "assistant.read_data": {
+      "agent": "assistant",
+      "module": "assistant",
+      "label": "Të dhëna të lexuara para përgjigjes dhe seksioni shtesë i përgjigjes së ruajtur",
+      "entry": null,
+      "exits": {
+        "sectioned": "success",
+        "not_sectioned": "neutral",
+        "streamed": "neutral"
+      },
+      "emittedBy": [
+        "src/lib/business-assistant/service.ts",
+        "src/app/api/business-assistant/route.ts"
+      ]
+    },
     "assistant.configuration_review": {
       "agent": "assistant",
       "module": "assistant",
