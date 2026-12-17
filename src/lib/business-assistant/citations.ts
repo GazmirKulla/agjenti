@@ -2,6 +2,9 @@ import type { MetricsBlock } from "./blocks";
 import { MAX_METRICS } from "./blocks";
 import type { EvidenceClass, ReaderTurn } from "./readers";
 import { formatValue } from "@/lib/presentation/format";
+import { defaultComponent } from "@/lib/presentation/composition";
+import { LIMITS, type Component, type Surface } from "@/lib/presentation/protocol";
+import { readSurface } from "@/lib/presentation/validate";
 
 /** How each evidence class is named to the owner beside its source. Display labels only. */
 const CLASS_LABEL: Record<EvidenceClass, string> = {
@@ -78,6 +81,37 @@ export function currencyParts(turn: Pick<ReaderTurn, "readings">, bound: Readonl
     .slice(0, MAX_METRICS);
   let used = 0;
   const listed = missing.flatMap(r => (used += r.totals.length) <= MAX_METRICS ? r.ids : []);
-  return { block: { type: "metrics", version: 1, title: "Vlerat sipas monedhës", items,
-    note: `Monedhat mbahen veç dhe nuk mblidhen.${missing.some(r => !r.complete) ? " Të dhëna të paplota: shih shënimet e përgjigjes." : ""}` }, listed };
+  return { block: { type: "metrics", version: 1, title: PARTS_TITLE, items,
+    note: `${PARTS_NOTE}${missing.some(r => !r.complete) ? " Të dhëna të paplota: shih shënimet e përgjigjes." : ""}` }, listed };
+}
+
+const PARTS_TITLE = "Vlerat sipas monedhës", PARTS_NOTE = "Monedhat mbahen veç dhe nuk mblidhen.";
+
+/**
+ * P0-4: the same currency parts inside the answer's own surface instead of a block of their own, for a reply that would
+ * otherwise have more blocks than are stored (MAX_BLOCKS) and lose its last one (the Sources). Same content: each part
+ * of each reading the surface does not show, as its own dataset (value, currency, label, partial footer), under one
+ * section headed by the block's title and note. Nothing is summed, rounded or relabelled; the model's components are
+ * kept as they are, and the section is added after them.
+ *
+ * Returns null, and the caller keeps today's blocks, when it cannot hold everything the block would: a reading without
+ * datasets or one whose datasets are not in this turn's offer, or a surface that would no longer validate.
+ */
+export function currencyPartsInSurface(turn: Pick<ReaderTurn, "readings" | "datasets">, surface: Surface, businessId: string): Surface | null {
+  const bound = new Set(Object.keys(surface.data));
+  const missing = turn.readings.filter(r => !r.ids.length || r.ids.some(id => !bound.has(id)));
+  if (!missing.length || missing.some(r => !r.ids.length)) return null;
+  const ids = [...new Set(missing.flatMap(r => r.ids.filter(id => !bound.has(id))))];
+  if (!ids.every(id => turn.datasets[id])) return null;
+  const taken = new Set(surface.components.map(c => c.id));
+  const fresh = (base: string) => { let k = base, n = 2; while (taken.has(k)) k = `${base}_${n++}`; taken.add(k); return k; };
+  const metrics = ids.map(id => defaultComponent(fresh("currency_part"), id, turn.datasets[id]));
+  const section = { id: fresh("currency_parts"), type: "section", heading: `${PARTS_TITLE} · ${PARTS_NOTE}`, children: metrics.map(c => c.id) } as Component;
+  const root = surface.components.find(c => c.id === surface.root);
+  const room = root && "children" in root && root.children.length < LIMITS.children;
+  const stack = room ? null : { id: fresh("answer"), type: "stack", direction: "vertical", children: [surface.root, section.id] } as Component;
+  const components = surface.components.map(c => room && c.id === surface.root ? { ...c, children: [...(c as { children: string[] }).children, section.id] } as Component : c);
+  const read = readSurface({ ...surface, root: stack?.id ?? surface.root, components: [...components, ...(stack ? [stack] : []), section, ...metrics],
+    data: { ...surface.data, ...Object.fromEntries(ids.map(id => [id, turn.datasets[id]])) } }, businessId);
+  return read.ok ? read.surface : null;
 }

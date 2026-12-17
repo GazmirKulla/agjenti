@@ -26,3 +26,44 @@ surface and cited sources:
 - Count before assembling, and decide by priority which block yields (the Sources block should never be the one cut).
 - Or merge currency parts into the surface when one exists.
 - Add a test over every block combination `finish` can assemble.
+
+## P0-4 (2026-12-17, local, branch `research/progressive-tool-results`; owner-approved for local implementation)
+
+**What was reachable.**
+- Only one assembled reply exceeds four blocks: two product result tables, a composed surface, the currency parts and
+  the Sources.
+- Without a surface the most is four blocks (2 tables + currency parts + Sources), so **a five-block reply always has a
+  surface**.
+- A rich caption on four blocks already falls back to plain text and loses nothing.
+
+**Fix (existing primitives, current limits).** Only when the reply would exceed `MAX_BLOCKS`, the currency parts go
+**inside the surface** (`citations.ts currencyPartsInSurface`):
+- each part becomes its own dataset (value, currency, label, partial footer), drawn by `defaultComponent`;
+- they sit under one section headed with the block's own title and note;
+- the model's components are unchanged, and the section is added after them.
+
+So the reply keeps all four other blocks, the Sources included, and the stored text (history, copy) holds both the
+Sources and every currency value. Every other reply is exactly as before. With the Stage 1 switch on, the section still
+yields first (F1).
+
+**Not covered (blocker, for approval).** The helper returns null, and today's cut remains, when:
+- a part's dataset is not in the turn's offer (the offer is full at 8 datasets: `collectDatasets` keeps a result's
+  parts together or not at all); or
+- the surface would no longer validate (48 components, 8 datasets, 64 KiB) or its narrative would no longer fit.
+
+Closing that needs one of these:
+
+| Option | Effect | Cost |
+|---|---|---|
+| (a) Raise `MAX_BLOCKS` to 5 | Nothing is cut | A limit change: an open tab with the old client shows four blocks until reloaded (its `parseBlocks` cuts at 4); stored history keeps five |
+| (b) Merge currency parts and Sources into one metrics block | Within limits | Changes what the owner reads: two titles and notes become one |
+| (c) Drop the second product table first | Within limits | **Loses requested data**; not acceptable under the owner's rule |
+
+**Tests.** `five-block.integration.test.ts`:
+- R4 characterization;
+- the real finish path, data-only and narrative;
+- four blocks unchanged;
+- with Stage 1 on;
+- stored text = stored blocks.
+
+`currency-parts-surface.test.ts`: the decline cases. Without the fold, the two real-path cases fail (R4 reproduces).

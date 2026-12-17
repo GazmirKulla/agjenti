@@ -45,7 +45,7 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
-import { narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
+import { MAX_BLOCKS, narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
 import { dispositionCounts, eligibility, emitUnit, isReadDataReader, unitsOf, withReadData, type ReadResult, type ReadUnit } from "./read-data";
 import OpenAI from "@/lib/ai/openai";
@@ -67,7 +67,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyParts, referencedEvidence } from "./citations";
+import { applyCitations, currencyParts, currencyPartsInSurface, referencedEvidence } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -722,7 +722,14 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   // than the screen. The joined prose is the summary only if the blocks are not stored. The model's separate message
   // is only the answer when there is no surface.
   const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
-  const parts = reply && proposal.action === "clarify" ? currencyPartsOf(planning, surface) : { block: null, listed: [] };
+  let parts = reply && proposal.action === "clarify" ? currencyPartsOf(planning, surface) : { block: null, listed: [] as string[] };
+  // P0-4: more blocks than are stored would lose the last one (the Sources). The currency parts then go inside the
+  // surface (same values, labels and note), so every block the answer assembled is kept. Only when it would overflow:
+  // any other reply is exactly as before. If they cannot go inside whole, the blocks stay as they were.
+  if (parts.block && surface && planning.resultBlocks.length + 1 + 1 + (cited?.block ? 1 : 0) > MAX_BLOCKS) {
+    const folded = currencyPartsInSurface(planning.readers, surface, planning.access.businessId);
+    if (folded && (!folded.narrative || narrativeFits(folded))) { surface = folded; parts = currencyPartsOf(planning, surface); }
+  }
   return {
     ...result,
     ...(reply
