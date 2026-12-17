@@ -149,6 +149,10 @@ function omissionNote(base: string | undefined, rest: { label: string }[], room:
  * the note holds it, else by number. Null only when the values' own note leaves no room even for the numbers: the
  * caller then keeps the blocks as they were.
  */
+/** Whether the currency parts and the Sources fit one metrics block whole (every item, both notes). */
+export const fitsOneBlock = (parts: MetricsBlock, sources: MetricsBlock) =>
+  parts.items.length + sources.items.length <= MAX_METRICS && [parts.note, sources.note].filter(Boolean).join(" ").length <= 400;
+
 export function partsWithSources(parts: MetricsBlock, sources: MetricsBlock): MetricsBlock | null {
   const items = [...parts.items, ...sources.items];
   const note = [parts.note, sources.note].filter(Boolean).join(" ");

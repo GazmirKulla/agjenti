@@ -1,4 +1,4 @@
-import { blockReply, NOTICE_RESERVE, SHORT_ANSWER_NOTICE, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
+import { blockReply, NOTICE_RESERVE, PREFERRED_BLOCKS, SHORT_ANSWER_NOTICE, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { richTextPlain } from "./rich-text";
 import { formattedCaption } from "./parse-reply";
 import { applyCitations } from "./citations";
@@ -28,6 +28,8 @@ export function formatOwnerReply(message: string, dataBlocks: DataBlock[] = [], 
   if (rich) {
     const caption = richTextPlain(rich.parts);
     const reply = blockReply(caption, dataBlocks, businessId, reserve);
+    // The formatted caption is a block of the composed reply (PREFERRED_BLOCKS), never the 5th: that one is for Sources.
+    if (reply.blocks.length >= PREFERRED_BLOCKS) return reply;
     const blocks = storableBlocks([rich, ...reply.blocks], businessId);
     if (blocks.length === reply.blocks.length + 1) return { ...reply, blocks };
     return reply;

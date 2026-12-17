@@ -66,7 +66,7 @@ vi.mock("./search-blocks", () => ({ searchBlocks: (result: Record<string, unknow
 
 import { planRequest } from "./service";
 import { readDataSession, type ReadDataSession } from "./read-data";
-import { MAX_BLOCKS, parseBlocks, storableBlocks, blockText } from "./blocks";
+import { MAX_BLOCKS, PREFERRED_BLOCKS, parseBlocks, storableBlocks, blockText } from "./blocks";
 import type { Access } from "./ticket";
 import type { Surface } from "@/lib/presentation/protocol";
 
@@ -125,11 +125,12 @@ beforeEach(() => {
 });
 
 describe("R4 · five assembled blocks (characterization of the cut, kept as the reason for P0-4)", () => {
-  it("storing five blocks keeps four: the fifth (Sources) is cut, and its text with it", () => {
+  it("with the 5-block migration: five blocks are stored whole (the Sources last); a sixth would be cut", () => {
     const block = (title: string) => ({ type: "metrics", version: 1, title, items: [{ label: title, value: 1 }] });
     const five = ["Tabela e grupeve", "Tabela e produkteve", "Sipërfaqja", "Vlerat sipas monedhës", "Burimet"].map(block);
-    expect(parseBlocks(five).map(b => (b as { title?: string }).title)).toEqual(five.slice(0, MAX_BLOCKS).map(b => b.title));
-    expect(storableBlocks(five)).toHaveLength(MAX_BLOCKS);
+    expect(MAX_BLOCKS).toBe(5);
+    expect(storableBlocks(five)).toEqual(five);
+    expect(parseBlocks([...five, block("E gjashta")]).map(b => (b as { title?: string }).title)).toEqual(five.map(b => b.title));
   });
 });
 
@@ -187,7 +188,8 @@ describe("P0-4 residual · when the fold steps back, the currency parts and the 
     const { result, error } = await turn(fiveBlocks(false));
     expect(error).toBeUndefined();
     const blocks = result!.blocks!;
-    expect(blocks.length).toBe(MAX_BLOCKS);
+    // Values and Sources fit one block whole: merged, the reply stays at the composed four blocks.
+    expect(blocks.length).toBe(PREFERRED_BLOCKS);
     expect(titles(blocks)).toEqual(["table:Produktet sipas statusit", "table:Produktet", expect.stringMatching(/^surface:/),
       expect.stringMatching(/^metrics:Vlerat sipas monedhës · Burimet/)]);
     const merged = blocks[3] as { items: { label: string; note?: string; href?: string }[]; note?: string };
@@ -205,7 +207,7 @@ describe("P0-4 residual · when the fold steps back, the currency parts and the 
   });
 
   // Seven currencies and the count fill the offer (8 datasets); eight values in one block is covered in sources-capped.test.ts.
-  it("seven currencies, incomplete, every read cited (twice for one): four blocks; every [n] in the text is shown or named", async () => {
+  it("seven currencies, incomplete, every read cited (twice for one): the 5th block keeps every Source whole; every [n] is one", async () => {
     const codes = ["ALL", "EUR", "USD", "GBP", "CHF", "MKD", "RSD"];
     m.analytics["orders.value"] = { ...rpc(codes.map((currency, i) => ({ currency, value: 100 + i }))), gaps: { ordersWithoutValue: 2 } };
     // The answer cites every marker its reads carry, the first one twice (a repeated citation).
@@ -223,19 +225,22 @@ describe("P0-4 residual · when the fold steps back, the currency parts and the 
       .mockImplementationOnce(cited(false)));
     expect(error).toBeUndefined();
     const blocks = result!.blocks!;
+    // Seven values and the Sources do not fit one block: a 5th block keeps the Sources whole (links and classes), not capped.
     expect(blocks.length).toBe(MAX_BLOCKS);
-    const merged = blocks.at(-1) as { title: string; items: { label: string }[]; note?: string };
-    expect(merged.title).toMatch(/· Burimet/);
-    // Every value kept, each currency apart.
-    const values = merged.items.filter(i => !/^\d+\. /.test(i.label));
-    expect(values.map(i => i.label.split(" · ").at(-1)).sort()).toEqual([...codes].sort());
-    expect(merged.items.length - values.length).toBe(1); // one item left: the first Source
-    // The invariant: each number the text cites is an item of the block or named in its note.
+    expect(titles(blocks)).toEqual(["table:Produktet sipas statusit", "table:Produktet", expect.stringMatching(/^surface:/),
+      "metrics:Vlerat sipas monedhës", expect.stringMatching(/^metrics:Burimet/)]);
+    const values = blocks[3] as { items: { label: string }[] };
+    expect(values.items.map(i => i.label.split(" · ").at(-1)).sort()).toEqual([...codes].sort());
+    const sources = blocks[4] as { items: { label: string; href?: string; note?: string }[]; note?: string };
+    expect(sources.items.every(i => /^\d+\. /.test(i.label) && i.note)).toBe(true);
+    expect(sources.note ?? "").not.toMatch(/Pa vend/);
+    // The invariant: each number the text cites is an item of the Sources block.
     const numbers = [...new Set([...result!.message.matchAll(/\[(\d+)\]/g)].map(x => +x[1]))];
     expect(numbers.length).toBeGreaterThan(0);
-    const shown = new Set(merged.items.flatMap(i => /^(\d+)\. /.exec(i.label)?.[1] ?? []).map(Number));
-    for (const n of numbers) expect(shown.has(n) || new RegExp(`(^|[ :;])${n}\\. |burimet? (\\d+–)?${n}\\b|–${n}\\b`).test(merged.note ?? ""), `[${n}]`).toBe(true);
-    expect(merged.note).toContain("Pa vend si burim");
+    const shown = new Set(sources.items.map(i => +/^(\d+)\. /.exec(i.label)![1]));
+    for (const n of numbers) expect(shown.has(n), `[${n}]`).toBe(true);
+    // The stored text (history, copy, mobile) holds every block's text, the Sources too.
+    for (const block of blocks) for (const line of blockText(block).split("\n").filter(Boolean).slice(0, 2)) expect(result!.message).toContain(line);
     expect(parseBlocks(blocks)).toEqual(blocks);
   });
 

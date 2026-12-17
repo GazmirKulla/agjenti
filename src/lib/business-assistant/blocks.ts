@@ -34,7 +34,14 @@ export type DataBlock = MetricsBlock | TableBlock | ChartBlock | SurfaceBlock;
 export type MessageBlock = DataBlock | RichTextBlock;
 export type BlockType = MessageBlock["type"];
 
-export const MAX_BLOCKS = 4;
+/**
+ * The most blocks a reply stores (assistant_messages_blocks_check allows 1 to 5, 20261231220000). A reply is composed
+ * to PREFERRED_BLOCKS; the 5th is used only so that Sources are not capped (service.ts finish). Requires that migration:
+ * before it, the database refuses a 5-block write.
+ */
+export const MAX_BLOCKS = 5;
+/** The blocks a reply is composed to: the fold, the merge and the supplementary section keep within it. */
+export const PREFERRED_BLOCKS = 4;
 export const MAX_METRICS = 8;
 export const MAX_COLUMNS = 6;
 export const MAX_TABLE_ROWS = 60;
