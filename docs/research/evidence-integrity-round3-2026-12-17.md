@@ -49,7 +49,7 @@ Desktop reviewed A and approved it; B through E await review.
 | Stored source | Class |
 |---|---|
 | `owner` | `owner_declared` |
-| another kind, edited by the owner | `owner_reviewed` |
+| another kind, edited by the owner | `owner_edited` (renamed from `owner_reviewed`: an edit is not proof the owner checked the whole entry) |
 | another kind, not edited | `source_declared` |
 | no source recorded | no class claimed |
 
@@ -78,7 +78,7 @@ The 83 older entries carry no class. Inferring one would be a guess.
 **Sources text.** `CLASS_LABEL` gains:
 - "Deklaruar nga ti"
 - "Nga një burim, ndryshuar nga ti"
-- "Nga një burim (jo nga ti), pa rishikim"
+- "Nga një burim (jo nga ti), pa ndryshim nga ti"
 
 **C2.** Metric and chart text forms (history, copy, model history) now carry a non-verified class, as status already did, and plot shows the badge. The analytics label loses " (interpretim i AI)": the class appears in the offer, on every badge and in the text, so it is not lost. Stored text changes only for non-verified datasets; 5 pinned strings were updated.
 
@@ -130,7 +130,7 @@ Payload limits are unaffected (64 KiB blocks, 72 KiB DB, 64 KiB SSE data event),
 
 1. `feat/s2-supersession-marker`: the superseded indicator, including the planner sentence.
 2. The migration to allow 5 blocks, then `MAX_BLOCKS` 5.
-3. Releasing `owner_declared` to stored surfaces (one line), after old tabs are gone.
+3. Releasing `owner_declared` to stored surfaces (one line). Old tabs are handled, see the follow-up §3; it does not rely on them being closed.
 4. The browser check for E before it is deployed.
 
 ## PTA foundation assessment
@@ -142,5 +142,162 @@ Payload limits are unaffected (64 KiB blocks, 72 KiB DB, 64 KiB SSE data event),
 | C1 provenance | The planner can tell the owner's statements from imported or unreviewed text | 83 old entries unclassed; one prompt sentence (model use not live-verified) |
 | C2 text class | Copied and history text keeps a value's class; no duplicated label | Stored text of non-verified data changes wording |
 | C3 protocol | `owner_declared` can reach the screen without breaking old clients | Not visible until released |
-| D Sources | A reply never loses all its evidence to the block limit; omissions are named | Some Sources are still not shown as items (numbers named) |
+| D Sources | No [n] in a reply points at nothing; omissions are named | A named Source loses its link and class; "named" is not "kept" |
 | E expansion | Data the owner saw does not seem to vanish | Browser behaviour unverified |
+
+## Follow-up (owner brief after round 3)
+
+### Branches
+
+All four are local and unpushed, each with its own report item in `src/lib/agent-report/capabilities.ts`. The last three are stacked on round 3, each on its own.
+
+| Branch | Head | Content |
+|---|---|---|
+| `feat/evidence-integrity-round3` | this report | A–D plus follow-ups |
+| `feat/s2-supersession-marker` | `731c367a` | §1 |
+| `feat/assistant-five-blocks` | `8d62453e` | §2, migration not applied |
+| `feat/streamed-section-open` | `33bb9e05` | §5 |
+
+Gates on each branch: TypeScript, the full suite, 23 replays, streaming runtime 3/3 and the production build all pass.
+
+### §1 Supersession (`feat/s2-supersession-marker`)
+
+Deterministic, on top of the planner-input marker:
+- `readingId` compares a new reading with the **latest** reading only. Before, a record that changed back (A, B, A) had its third reading dropped as "the first again", leaving B current.
+- When a changed reading enters the offer, the one it replaces is relabelled by the server, "Lexim i mëparshëm (<read time>) · <label>", wherever it is shown:
+  - bound components;
+  - the supplementary section;
+  - the stored text;
+  - the offer.
+
+  It stays bindable for a historical comparison. The latest reading is never labelled.
+- Facts of the replaced record in earlier results of the request get standing `superseded`, by the record's cite marker. This applies to:
+  - the order, product and customer readers (the record's own fact; linked records such as an order's conversation keep theirs);
+  - findings;
+  - any read that cites one record.
+
+  For other multi-record reads only the label applies.
+- The planner sentence no longer says the latest is better. The latest is "the record as last read"; each reading carries its own `partial` flag. An earlier reading is bound only to show what changed.
+- No model call or attempt is added. The instructions fingerprint changes once.
+- Tests (`supersession.test.ts` and the S2 service tests):
+  - entity identity versus reading version;
+  - a chain of three readings;
+  - A-B-A;
+  - partial to complete and complete to partial (the latest is not assumed complete);
+  - changed value and changed standing;
+  - identical content with newer freshness (no version);
+  - planner input (label, standing);
+  - binding the old reading (labelled) versus the latest (not labelled);
+  - progressive units (as read then) versus the stored reply (labelled).
+
+### §2 MAX_BLOCKS 5 (`feat/assistant-five-blocks`)
+
+**Migration** (`20261231220000_assistant_message_five_blocks.sql`):
+- It replaces the blocks check, found by its definition, with `assistant_messages_blocks_check` (1–5). All other bounds are unchanged.
+- Production names the old check `assistant_messages_check1`; a fresh local database named it `assistant_messages_check`. That is why it is found by definition.
+
+**Local validation** (`e2e/supabase/five-blocks-local.sh`, throwaway Postgres 17):
+- Before: 5 refused.
+- After:
+  - 4 and 5 accepted;
+  - 6, 0, a user row and an oversize value refused;
+  - existing rows unchanged;
+  - re-apply works.
+- Rollback with a 5-block row stored:
+  - the row is kept;
+  - a new 5-block write is refused;
+  - **any update of that row is refused**, even one that does not touch blocks.
+- Apply again after the rollback works.
+
+**Rollback** (`supabase/operations/rollback_assistant_message_five_blocks.sql`):
+- **Recommended:** roll back the application only and keep the 1–5 check.
+- Only if the database must refuse 5 again: a 4-block check added `NOT VALID`. It is run only once every 5-block reply is billed, because `consume_assistant_reply` updates the row right after it is stored. No stored reply is deleted or truncated.
+
+**Application:**
+- `MAX_BLOCKS` is 5 (storage and parsing) and `PREFERRED_BLOCKS` is 4 (composition).
+- The fold, the merge, the caption block and the supplementary section keep within 4, so every reply that fits 4 today is unchanged.
+- The 5th block is used only when values and Sources do not fit one block. The Sources then stay their own block, whole, with links and classes. The capped merge remains for a reply beyond 5.
+- `NARRATIVE_RESERVE` follows `MAX_BLOCKS`: 4 more characters are reserved.
+
+**Compatibility** (`five-blocks-compat.test.ts` and service tests):
+- Stored whole, and history reads it back.
+- This client renders all five blocks.
+- An older tab reads 4 blocks and shows the whole stored text, Sources included.
+- The SSE done event reads back whole.
+- The 64 KiB bound is unchanged.
+- 4-block replies are unchanged.
+- Mobile shows text only.
+
+**Order:** apply the migration before deploying this application, which writes 5 blocks. Not applied in production.
+
+### §3 owner_declared compatibility
+
+The mechanism already exists in every client that can render a surface (since `44649ed7`, confirmed by Desktop): a surface a client cannot read is left out, and `blockCaption`, no longer matching, shows the whole stored text in its place.
+
+**What a stale tab shows** for a reply with `owner_declared`:
+- the stored text instead of the rich surface, with the class written out ("(deklaruar nga ti)");
+- the other blocks;
+- some text repeated beside those blocks.
+
+Nothing is lost, and this does not rely on tabs being closed. Pinned by `owner-declared-compat.test.ts`.
+
+The release, adding the value to `STORED_EVIDENCE`, is the owner's decision.
+
+Knowledge classes:
+- owner-authored: `owner_declared`;
+- imported: `source_declared`;
+- imported then edited by the owner: `owner_edited`. An edit is not a verification;
+- no recorded source: no class.
+
+They stay distinct, as tested. An entry from the Assistant under-claims as `source_declared`.
+
+### §4 Sources integrity (round 3, `cc8615d6`)
+
+- With values filling all 8 items, no Source is an item and every Source is named in the note, by its label while the note holds it, then by number.
+- Invariant, tested on the service path (7 currencies, every read cited, one twice): each [n] in the stored text is an item or named in the note.
+- Also tested: long labels; partial recovery; the 5th-block path after the migration (Sources whole, every [n] an item).
+- Naming is not preserving: a named Source loses its link and class.
+
+### §5 Browser validation of E (`feat/streamed-section-open`)
+
+`useStreamedSections` is shared by the panel and the progressive lab. The owner's choice per section survives a remount.
+
+**Deterministic browser run:** `e2e/progressive-data/streamed-section-check.mjs` against the isolated lab, with no `.env.local`, placeholder Supabase, no model and no request outside the lab. It covered 375 and 1280 px, H1 and Stage 2a, plus error and interrupted, and passed twice. Results:
+- live data appears;
+- every live label is kept in the reply, some in the section;
+- the section opens by itself only after the streamed turn;
+- focus is not moved;
+- the summary is focusable and named;
+- Enter closes it, and it stays closed on remount;
+- Space reopens it, and it stays open on remount;
+- as after a reload it is closed;
+- the stored text is unchanged;
+- no overflow at 375 px;
+- error and disconnect leave no reply and nothing open.
+
+**Needs a real authenticated live turn** (owner's manual test):
+- the panel's request id matching the stored reply after `selectThread`;
+- the real SSE timing and the network;
+- the copy button of the real panel;
+- screen-reader announcement (VoiceOver);
+- the real panel layout around the composer at 375 px.
+
+### §6 Capability report
+
+One item per branch:
+- local;
+- tests only, or a synthetic browser for E;
+- not published.
+
+No rating was raised to "po".
+
+### PTA foundation assessment (follow-up)
+
+| Change | Trust foundation it adds | Risk / limit |
+|---|---|---|
+| Supersession label and standing | An earlier reading is never presented as the current state, whatever the model does | Standing only where the record is known; one prompt sentence |
+| Latest-only comparison | A record's current state is always its last read | None found |
+| 5 blocks | Sources are kept whole instead of named when they do not fit | Needs the migration first; a rollback needs care with unbilled 5-block rows |
+| owner_edited | An edit is not presented as the owner's statement or a check | Under-claims Assistant drafts |
+| Stale-tab fallback | A value an old client does not know degrades to text, never to loss | Repeated text on stale tabs |
+| Streamed sections | Data the owner saw does not vanish; the owner's choice is respected | Live panel behaviour unverified |
