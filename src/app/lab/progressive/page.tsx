@@ -25,7 +25,8 @@ export default async function ProgressiveLabPage({ searchParams }: { searchParam
   if (process.env.NODE_ENV === "production") notFound();
   // Stage 2a scenarios (scenarios.ts), made by the server's own builders; the default is Stage 1's H1 stream.
   const asked = (await searchParams).scenario;
-  const scenario = asked ? labScenarios()[asked] : undefined;
+  const all = labScenarios();
+  const scenario = asked && Object.hasOwn(all, asked) ? all[asked] : undefined;
   if (asked && !scenario) notFound();
   if (scenario) return <ProgressiveLab frames={scenario.frames} end={scenario.end} skipped={scenario.skipped}
     message={scenario.final?.message ?? ""} blocks={scenario.final?.blocks ?? []} dispositions={scenario.final?.dispositions ?? {}} />;

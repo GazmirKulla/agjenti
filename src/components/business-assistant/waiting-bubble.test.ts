@@ -41,8 +41,9 @@ describe("waiting bubble (F2)", () => {
     expect(status).not.toContain("<table");
     expect(status).not.toContain("SINTETIKE");
     expect(html.match(/presentation-surface/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(html).toMatch(/<div class="chat-provisional" role="group" aria-labelledby="chat-provisional-label" aria-live="off">/);
-    expect(html).toContain('id="chat-provisional-label"');
+    const id = /<div class="chat-provisional" role="group" aria-labelledby="([^"]+)" aria-live="off">/.exec(html)?.[1];
+    expect(id).toBeTruthy();
+    expect(html).toContain(`<small id="${id}">`);
     expect(html.indexOf('role="group"')).toBeGreaterThan(html.indexOf('role="status"'));
   });
 

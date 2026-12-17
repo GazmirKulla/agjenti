@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { PresentationSurface } from "./presentation-surface";
 import { InteractionProvider } from "./interaction-adapter";
 import type { Surface } from "@/lib/presentation/protocol";
@@ -19,13 +20,14 @@ export function WaitingBubble({ step, provisional, slug, t }: {
   step: string | null; provisional: readonly ProvisionalUnit[]; slug: string; t: (text: string) => string;
 }) {
   const count = provisional.length;
+  const label = useId(); // unique per panel (review #6): two panels on one page never share a label
   return <>
     <div className="chat-typing" role="status" aria-label={step || count ? undefined : "Po shkruan"}>
       <i /><i /><i />{step && <span className="chat-typing-step">{t(step)}</span>}
       {count > 0 && <span className="sr-only">{`${t("Të dhëna të lexuara deri tani")}: ${count}`}</span>}
     </div>
-    {count > 0 && <div className="chat-provisional" role="group" aria-labelledby="chat-provisional-label" aria-live="off">
-      <small id="chat-provisional-label">{t("Të dhënat e lexuara deri tani")}</small>
+    {count > 0 && <div className="chat-provisional" role="group" aria-labelledby={label} aria-live="off">
+      <small id={label}>{t("Të dhënat e lexuara deri tani")}</small>
       {provisional.map(p => <InteractionProvider key={p.unit} slug={slug}><PresentationSurface surface={p.surface} /></InteractionProvider>)}
     </div>}
   </>;
