@@ -197,18 +197,20 @@ async function budget(script: unknown[], text = "Bëj një analizë të plotë t
   return { calls: sent().length, answered: planning.answered, failure: planning.failure, message, thrown, asked: [...new Set(m.analyticsAsked)] };
 }
 
-describe("R5 (P0-3): the attempt budget today, case by case: what a graceful fallback must never exceed", () => {
+describe("R5 (P0-3): the attempt budget, case by case, with the partial reply (permanent tests: src/lib/business-assistant/partial-recovery.test.ts)", () => {
   it("no readings: three contract refusals end the turn on the third call; nothing was read", async () => {
     const r = await budget([bad("orders.value"), bad("orders.count"), bad("orders.value")]);
     expect(r).toMatchObject({ calls: 3, thrown: "AssistantError", failure: "unsupported_search", asked: [] });
     report.R5_none = r;
   });
-  it("partial readings: one read, then three refusals: the read is discarded and the turn ends as a refusal (4 calls)", async () => {
+  it("partial readings: one read, then three refusals: since P0-3 the read is the partial reply (4 calls, answered false)", async () => {
     const r = await budget([analytics({ metric: "orders.count", period: "this_month" }), bad("orders.value"), bad("orders.count"), bad("orders.value")]);
-    expect(r).toMatchObject({ calls: 4, thrown: "AssistantError", asked: ["orders.count"] });
+    expect(r).toMatchObject({ calls: 4, answered: false, failure: "unsupported_search", asked: ["orders.count"] });
+    expect(r.thrown).toBeUndefined();
+    expect(r.message).toMatch(/^Nuk arrita ta përfundoj përgjigjen/);
     report.R5_partial = r;
   });
-  it("refusal on the final permitted attempt (5th call, second repair): no exception, the generic 'could not determine' text, readings unused", async () => {
+  it("refusal on the final permitted attempt (5th call, second repair): since P0-3 the readings are the partial reply instead of the generic text", async () => {
     const r = await budget([analytics({ metric: "orders.count", period: "this_month" }), analytics({ metric: "items.units", period: "this_month" }),
       analytics({ metric: "orders.value", period: "this_month" }), bad("orders.value"),
       proposal({ action: "clarify", id: "not-a-uuid", message: "59 porosi" })]);
@@ -216,7 +218,7 @@ describe("R5 (P0-3): the attempt budget today, case by case: what a graceful fal
     expect(r.thrown).toBeUndefined();
     expect(r.answered).toBe(false);
     expect(r.asked).toEqual(["orders.count", "items.units", "orders.value"]);
-    expect(r.message).toMatch(/^Nuk arrita ta përcaktoj veprimin/);
+    expect(r.message).toMatch(/^Nuk arrita ta përfundoj përgjigjen/);
     report.R5_final = r;
   });
   it("no model call remains after the fifth: the loop is the only caller of askModel", async () => {

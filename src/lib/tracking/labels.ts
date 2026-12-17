@@ -39,7 +39,7 @@ export function capabilityName(capability: string, label: string) {
 
 const pointLabels: Record<string, string> = {
   drift: "U gjet diçka e hapur përtej serverit", unreadable: "Kontrolli nuk u lexua",
-  failed: "Dështoi", blocked: "U ndal nga serveri", abandoned: "U la në mes", refused: "U refuzua", restricted: "U ndal nga një rregull i biznesit", execution_failed: "Ekzekutimi dështoi",
+  failed: "Dështoi", blocked: "U ndal nga serveri", abandoned: "U la në mes", refused: "U refuzua", partial_from_readings: "Dha vetëm të dhënat e lexuara, pa përgjigje të plotë", restricted: "U ndal nga një rregull i biznesit", execution_failed: "Ekzekutimi dështoi",
   attempt_failed: "Përpjekje e dështuar", handed_off: "Kaloi te stafi", ignored: "Pa përgjigje", left_unpaid: "U la pa paguar", rejected: "Webi e refuzoi", unverified: "Dërgimi nuk u verifikua",
   step_failed: "Një hap dështoi", webhook_failed: "Mesazhet nuk u aktivizuan", profile_incomplete: "Meta nuk ktheu llogarinë profesionale",
   rejoined: "Klienti shkroi ndërkohë, përgjigjja u shkrua sërish", suspended: "Pret përgjigjen e pronarit", used: "U përdor", stale_used: "U dha vlera e fundit, më e vjetër se afati", unavailable: "Burimi nuk ishte i lexueshëm", superseded: "Klientit nuk i duhej më", answered_by_staff: "Stafi iu përgjigj më parë",

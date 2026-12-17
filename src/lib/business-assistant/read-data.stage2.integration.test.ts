@@ -58,7 +58,7 @@ vi.mock("./attention-findings-service", () => ({ loadFindings: m.loadFindings })
 vi.mock("./learning-service", () => ({ loadLearning: m.loadLearning }));
 vi.mock("@/lib/couriers/shipments", () => ({ readShipment: async () => m.shipment }));
 
-import { planRequest } from "./service";
+import { PARTIAL_FROM_READINGS, planRequest } from "./service";
 import { readDataSession, type ReadDataReader, type ReadDataSession } from "./read-data";
 import { dataReaders } from "./stream-policy";
 import { readStoredSurface } from "@/lib/presentation/validate";
@@ -236,9 +236,14 @@ describe("eligibility on the real readers", () => {
 });
 
 describe("non-answer outcomes keep nothing", () => {
-  it("repairs exhausted after the reads: today's error, units were live, no dispositions, nothing stored", async () => {
+  // P0-3 (partial-recovery.test.ts): repairs exhausted after a read is now the partial reply (Sources of what was read),
+  // never a section: no disposition is recorded, and no order line or timeline reaches it as data.
+  it("repairs exhausted after the reads: the partial reply, units were live, no section, no dispositions", async () => {
     const on = await turn(() => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValue(search("order_detail", { order_number: "123" })), STAGE2A);
-    expect(on.error).toBeInstanceOf(Error);
+    expect(on.error).toBeUndefined();
+    expect(on.result!.message.startsWith(PARTIAL_FROM_READINGS)).toBe(true);
+    expect((on.result!.blocks ?? []).map(b => (b as { title?: string }).title)).toEqual(["Burimet e lexuara"]); // labels and links only: no order line or timeline
+    expect(on.result!.blocks?.some(b => b.type === "surface")).toBe(false);
     expect(on.units.map(u => u.unit)).toEqual(["order123_total"]);
     expect(on.data!.dispositions).toBeUndefined();
     expect(on.events).toEqual([]);

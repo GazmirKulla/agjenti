@@ -2043,7 +2043,8 @@
       "exits": {
         "answered": "success",
         "gave_up": "failure",
-        "refused": "neutral"
+        "refused": "neutral",
+        "partial_from_readings": "failure"
       },
       "emittedBy": [
         "src/lib/business-assistant/service.ts"

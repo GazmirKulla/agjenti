@@ -12,3 +12,5 @@ export const withAssistantRequest = <T>(requestId: string, work: () => T, state:
 export const assistantRequestId = () => current.getStore()?.requestId;
 /** Called before a step that could change data; outside a turn it does nothing. */
 export const markPossibleEffect = () => { const store = current.getStore(); if (store) store.state.effect = true; };
+/** Whether this turn may already have changed data: undefined outside a turn (the caller then relies on its own record). */
+export const possibleEffect = (): boolean | undefined => current.getStore()?.state.effect;
