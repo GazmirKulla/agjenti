@@ -588,6 +588,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -606,6 +607,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -624,6 +626,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -642,6 +645,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -660,6 +664,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -678,6 +683,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -696,6 +702,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -714,6 +721,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -732,6 +740,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -750,6 +759,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -768,6 +778,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -786,6 +797,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -804,6 +816,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -822,6 +835,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -840,6 +854,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -858,6 +873,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -876,6 +892,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -894,6 +911,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -912,6 +930,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -930,6 +949,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -948,6 +968,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -966,6 +987,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -984,6 +1006,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1002,6 +1025,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1020,6 +1044,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1038,6 +1063,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1056,6 +1082,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1074,6 +1101,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1092,6 +1120,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1110,6 +1139,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1128,6 +1158,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1146,6 +1177,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1164,6 +1196,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1182,6 +1215,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1200,6 +1234,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1218,6 +1253,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1236,6 +1272,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1254,6 +1291,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1272,6 +1310,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1290,6 +1329,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1308,6 +1348,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1326,6 +1367,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1344,6 +1386,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1362,6 +1405,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1380,6 +1424,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1398,6 +1443,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1416,6 +1462,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1434,6 +1481,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1452,6 +1500,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1470,6 +1519,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1488,6 +1538,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1506,6 +1557,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1524,6 +1576,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1542,6 +1595,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1560,6 +1614,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1578,6 +1633,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1596,6 +1652,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1614,6 +1671,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1632,6 +1690,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1650,6 +1709,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1668,6 +1728,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1686,6 +1747,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1704,6 +1766,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1722,6 +1785,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1740,6 +1804,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1758,6 +1823,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1776,6 +1842,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1794,6 +1861,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1812,6 +1880,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1830,6 +1899,7 @@
         "clarified": "neutral",
         "refused": "failure",
         "failed": "failure",
+        "restricted": "neutral",
         "executed": "success",
         "execution_failed": "failure"
       },
@@ -1972,7 +2042,8 @@
       "entry": null,
       "exits": {
         "answered": "success",
-        "gave_up": "failure"
+        "gave_up": "failure",
+        "refused": "neutral"
       },
       "emittedBy": [
         "src/lib/business-assistant/service.ts"
@@ -1985,10 +2056,12 @@
       "entry": null,
       "exits": {
         "interrupted": "failure",
-        "read_failed": "failure"
+        "read_failed": "failure",
+        "refused": "neutral"
       },
       "emittedBy": [
-        "src/lib/business-assistant/persistence.ts"
+        "src/lib/business-assistant/persistence.ts",
+        "src/lib/business-assistant/failure-kind.ts"
       ]
     },
     "assistant.stream": {
