@@ -85,27 +85,27 @@ describe("a finding's support card", () => {
     const { data, text } = card([quote(id(1)), quote(id(2)), quote(id(3))], { against: 1 });
     expect(data).toMatchObject({ shape: "scalar", unit: "count", value: 3, provenance: { partial: false, evidence: "ai_interpretation" } });
     expect(data.label.endsWith(" · klientë që e mbështesin")).toBe(true);
-    expect(text).toContain("klientë që e mbështesin: 3 (Klientë që shkruan në atë lexim: 46. Citime kundër: 1.)");
+    expect(text).toContain("klientë që e mbështesin (interpretim i AI-së): 3 (Klientë që shkruan në atë lexim: 46. Citime kundër: 1.)");
     expect(text).not.toContain("të paktën");
   });
 
   it("anonymous supporters: a lower bound, said next to the number, never an extra customer", () => {
     const { data, text } = card([quote(id(1)), quote(id(2)), quote(null), quote(null)]);
     expect(data).toMatchObject({ value: 2, provenance: { partial: true } });
-    expect(text).toContain("klientë që e mbështesin, të paktën: 2");
+    expect(text).toContain("klientë që e mbështesin, të paktën (interpretim i AI-së): 2");
     expect(text).toContain("Disa citime nuk kanë klient të identifikuar");
   });
 
   it("anonymous-only evidence: at least one, never zero and never exact", () => {
     const { data, text } = card([quote(null), quote(null)]);
     expect(data.value).toBe(1);
-    expect(text).toContain("të paktën: 1");
+    expect(text).toContain("të paktën (interpretim i AI-së): 1");
   });
 
   it("evidence at its cap: a lower bound even when every quote names its customer", () => {
     const { data, text } = card(Array.from({ length: 40 }, (_, i) => quote(id(i % 30))));
     expect(data).toMatchObject({ value: 30, provenance: { partial: true } });
-    expect(text).toContain("të paktën: 30");
+    expect(text).toContain("të paktën (interpretim i AI-së): 30");
   });
 
   it("overlapping quotes of the same customers count each customer once", () => {
@@ -117,7 +117,7 @@ describe("a finding's support card", () => {
     expect(data.value).toBe(2);
     // No part of the 46 is derived: nothing says how many customers are "others" or neutral.
     expect(data).not.toHaveProperty("parts");
-    expect(text).toContain("të paktën: 2");
+    expect(text).toContain("të paktën (interpretim i AI-së): 2");
     expect(text).toContain("Klientë që shkruan në atë lexim: 46.");
     expect(text).not.toMatch(/Të tjerë|44/);
   });

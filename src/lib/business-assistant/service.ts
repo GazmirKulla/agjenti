@@ -67,7 +67,8 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyParts, currencyPartsInSurface, partsWithSources, referencedEvidence } from "./citations";
+import { knowledgeEvidence } from "./knowledge-evidence";
+import { applyCitations, currencyParts, currencyPartsInSurface, partsWithSources, referencedEvidence, valuesRead } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -279,6 +280,8 @@ type Planning = {
   effectPossible?: true;
   /** Dataset ids of readings the evidence budget cut (readers.ts fit): kept from partial answers (their datasets rest on the fitted facts only). */
   cutReads: string[];
+  /** P0-3: while the partial reply is built, the single analytics values it may show (fitted, not cut; recoverFromReadings). */
+  recoveryValues?: string[];
   /** P0-3: the reply is only the readings already collected (recoverFromReadings); `failure` keeps why planning stopped. */
   recovered?: "partial_from_readings";
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
@@ -363,7 +366,8 @@ async function readRecords(access: Access, ui: AssistantUIContext | undefined, c
     kinds.map(async (kind) => {
       const action = `${kind}_update` as Action;
       if (!access.modules.includes(moduleFor(action))) return;
-      let query = db.from(tables[kind]).select(columns[kind], { count: "exact" });
+      // Knowledge: its stored source too, only to derive its evidence class below (the source's own text never leaves here).
+      let query = db.from(tables[kind]).select(kind === "knowledge" ? `${columns[kind]},source,owner_edited_at` : columns[kind], { count: "exact" });
       query =
         kind === "profile"
           ? query.eq("id", access.businessId)
@@ -386,13 +390,17 @@ async function readRecords(access: Access, ui: AssistantUIContext | undefined, c
         rows: (data ?? [])
           .slice(0, 60)
           .filter((r) => kind !== "knowledge" || r.intent_key !== "service")
-          .map((r) =>
-            Object.fromEntries(
+          .map((r) => {
+            const row = Object.fromEntries(
               Object.entries(r).filter(
-                ([k]) => !["google_event_id", "google_calendar_id"].includes(k),
+                ([k]) => !["google_event_id", "google_calendar_id", "source", "owner_edited_at"].includes(k),
               ),
-            ),
-          ),
+            );
+            if (kind !== "knowledge") return row;
+            // Per entry, never per group: one group can mix the owner's own entries and imported ones.
+            const { evidence, origin, stale } = knowledgeEvidence(r.source, r.owner_edited_at);
+            return { ...row, ...(evidence ? { evidence } : {}), ...(origin ? { origin } : {}), ...(stale ? { stale: true } : {}) };
+          }),
       };
     }),
   );
@@ -729,6 +737,7 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   // is only the answer when there is no surface.
   const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
   let parts = reply && proposal.action === "clarify" ? currencyPartsOf(planning, surface) : { block: null, listed: [] as string[] };
+  if (planning.recoveryValues && !surface) parts = { ...parts, block: valuesRead(parts.block, planning.readers.datasets, planning.recoveryValues) };
   // P0-4: more blocks than are stored would lose the last one (the Sources). The currency parts then go inside the
   // surface (same values, labels and note), so every block the answer assembled is kept. Only when it would overflow:
   // any other reply is exactly as before. If they cannot go inside whole, the blocks stay as they were.
@@ -1308,7 +1317,13 @@ function recoverFromReadings(planning: Planning, error: unknown): PlanResult | n
   // No composition was asked for this reply: nothing is recorded as the model's presentation choice.
   Object.assign(planning, { readUnits: [], offered: undefined });
   planning.readers.readings = readings;
+  // Single values (a count, one currency's amount) of analytics readings that fitted and were not cut, and are not
+  // already a currency part of a reading split by currency (shown by the parts block).
+  const parted = new Set(saved.readings.flatMap(r => r.ids));
+  planning.recoveryValues = Object.entries(planning.readers.datasets).flatMap(([id, d]) =>
+    d.shape === "scalar" && d.provenance.reader === "assistant.reader.analytics" && id in planning.readers.queries && !cut.has(id) && !parted.has(id) ? [id] : []);
   const result = finish(planning, proposal, { clarifying: true, message: PARTIAL_FROM_READINGS });
+  planning.recoveryValues = undefined;
   // A reply that shows nothing read would only restate the failure: the original one stands.
   if (!result.blocks?.length) {
     Object.assign(planning, { readUnits: saved.readUnits, offered: saved.offered });

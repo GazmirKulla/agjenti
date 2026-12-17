@@ -182,3 +182,42 @@ describe("P0-3 through the persistence path: the partial reply is stored as show
     expect(m.stored.some(s => s.operation === "finish")).toBe(false);
   });
 });
+
+describe("P0-3 · single values in the partial reply (existing metrics block, no surface)", () => {
+  type Block = { type: string; title?: string; note?: string; items?: { label: string; value: number | null; note?: string; href?: string }[] };
+  const blocksOf = (result: unknown) => ((result as { blocks?: Block[] }).blocks ?? []);
+  it("a count read before the planner gave up: its value is shown under 'Vlerat e lexuara', said to be readings, not an answer", async () => {
+    const { result, line } = await plan([read("orders.count"), refused("orders.value"), refused("orders.count"), refused("orders.value")]);
+    const blocks = blocksOf(result);
+    expect(blocks.some(b => b.type === "surface")).toBe(false);
+    const values = blocks.find(b => b.title === "Vlerat e lexuara")!;
+    expect(values.items).toEqual([expect.objectContaining({ value: 59 })]);
+    expect(values.note).toContain("jo përgjigje e plotë");
+    // Sources kept, the reply still marked partial and not answered.
+    expect(blocks.some(b => b.title?.startsWith("Burimet"))).toBe(true);
+    expect((result as { message: string }).message.startsWith(PARTIAL_FROM_READINGS)).toBe(true);
+    expect((result as { message: string }).message).toContain("59");
+    expect(line).toMatchObject({ answered: false, recovered: "partial_from_readings" });
+  });
+
+  it("a count and a value in two currencies: one block, each currency apart, never summed, then the count", async () => {
+    const { result } = await plan([read("orders.count"), read("orders.value"), refused("orders.value"), refused("orders.count"), refused("orders.value")]);
+    const values = blocksOf(result).find(b => b.title === "Vlerat e lexuara")!;
+    expect(values.items!.map(i => i.label.split(" · ").at(-1))).toEqual(expect.arrayContaining(["ALL", "EUR"]));
+    expect(values.items!.some(i => i.value === 59)).toBe(true);
+    expect(values.note).toContain("Monedhat mbahen veç dhe nuk mblidhen.");
+    const text = (result as { message: string }).message;
+    expect(text).toMatch(/147\s850\sALL/);
+    expect(text).toMatch(/363\sEUR/);
+    expect(text).not.toMatch(/148\s?213/); // 147,850 + 363: never added
+    expect(blocksOf(result).filter(b => b.title === "Vlerat sipas monedhës")).toHaveLength(0);
+  });
+
+  it("an incomplete reading's value is marked on its own item; the answer's incompleteness stays in the block note", async () => {
+    m.analytics["orders.count"] = { ...rpc(59), gaps: { ordersWithoutValue: 2 } };
+    const { result } = await plan([read("orders.count"), refused("orders.value"), refused("orders.count"), refused("orders.value")]);
+    const values = blocksOf(result).find(b => b.title === "Vlerat e lexuara")!;
+    expect(values.items![0].note).toContain("Nga të dhëna të paplota");
+    expect(values.note).toContain("jo përgjigje e plotë");
+  });
+});

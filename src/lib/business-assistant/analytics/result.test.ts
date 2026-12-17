@@ -238,6 +238,19 @@ describe("the result the planner reads and the datasets presentation binds", () 
     expect(q.datasets[0].dataset).toMatchObject({ shape: "records", entity: "knowledge", rows: [{ id: P1, values: { name: "A e keni në të kuqe?", value: 2 } }, { id: P2 }] });
   });
 
+  it("an AI-read metric says so by its evidence class, once: not in its label, but in the offer, the card and the text", async () => {
+    const r = build({ metric: "products.requested", period: "this_month" }, { totals: [{ currency: null, n: 4, total: 4, value: 4 }] });
+    const d = r.datasets[0].dataset as Extract<Dataset, { shape: "scalar" }>;
+    expect(d.provenance.evidence).toBe("ai_interpretation");
+    expect(d.label).not.toContain("interpretim");
+    const { describeOffer } = await import("../reader-datasets");
+    expect(describeOffer({ [r.datasets[0].id]: d })[0]).toMatchObject({ evidence: "ai_interpretation" });
+    const { surfaceText } = await import("@/lib/presentation/text");
+    const surface = { type: "surface", version: 2, root: "m", components: [{ id: "m", type: "metric", data: "x", delta: false }], data: { x: d } } as unknown as Parameters<typeof surfaceText>[0];
+    const text = surfaceText(surface);
+    expect(text.match(/interpretim i AI-së/g)).toHaveLength(1);
+  });
+
   it("reads a metric whose recording has not begun (coveredFrom infinity) as unknown, never zero, without failing", () => {
     // Product interest before its first recorded turn: the database answers coveredFrom "infinity".
     for (const metric of ["products.presented", "products.referenced", "products.requested"]) {
