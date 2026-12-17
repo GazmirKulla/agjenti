@@ -500,7 +500,7 @@ describe("owner knowledge reaches the planner with its evidence per entry (owner
     const byId = Object.fromEntries(rows.map(r => [r.id, r]));
     expect(byId.k1).toMatchObject({ evidence: "owner_declared", origin: "owner" });
     expect(byId.k2).toMatchObject({ evidence: "source_declared", origin: "website" });
-    expect(byId.k3).toMatchObject({ evidence: "owner_reviewed", origin: "instagram", stale: true });
+    expect(byId.k3).toMatchObject({ evidence: "owner_edited", origin: "instagram", stale: true });
     expect(byId.k4.evidence).toBeUndefined();
     for (const r of rows) { expect(r).not.toHaveProperty("source"); expect(r).not.toHaveProperty("owner_edited_at"); }
     const sent = JSON.stringify(inputs);
