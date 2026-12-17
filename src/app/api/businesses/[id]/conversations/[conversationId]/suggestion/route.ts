@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { attributeAiUsage, meteredRoute } from "@/lib/ai/usage";
+import { withAiWorkload } from "@/lib/tracking/ai-workload";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
 import { suggestReply } from "@/lib/conversations/reply-suggestion";
 
@@ -30,4 +31,4 @@ async function handlePOST(request: Request, context: Context) {
   }
 }
 
-export const POST = meteredRoute(handlePOST);
+export const POST = meteredRoute((request: Request, context: Context) => withAiWorkload("customer.reply_suggestion", () => handlePOST(request, context)));

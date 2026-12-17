@@ -6,6 +6,7 @@ import { loadLearningSettings } from "@/lib/conversation-learning/settings";
 import { ArchiveError, isZip, readArchive, ARCHIVE_LIMITS } from "./archive";
 import { conversationFolder, parseConversationFile } from "./instagram-export";
 import { withAiUsage } from "@/lib/ai/usage";
+import { withAiWorkload } from "@/lib/tracking/ai-workload";
 import { analyseStyle, consolidate, countBy, existingData, extractBatch, finalSuggestions, markAnalysed, MAX_ANALYSIS_CANDIDATES, storeSuggestions, threadsToAnalyse, type AnalysisCheckpoint } from "./analysis";
 import type { StyleStats } from "./style";
 import { addHistoryToInbox, parseAnalysisOptions, type AnalysisOptions, type HistoryOptions } from "./inbox-import";
@@ -369,7 +370,7 @@ async function instagramAccount(businessId: string) {
 export async function processTrainingStep(session: TrainingSession) {
   const stats = { ...emptyStats(), ...session.stats };
   const data = session.checkpoint ?? {};
-  if (ANALYSIS_STAGES.has(session.stage)) return withAiUsage(session.business_id, () => analysisStep(session, data, stats));
+  if (ANALYSIS_STAGES.has(session.stage)) return withAiUsage(session.business_id, () => withAiWorkload("system.training", () => analysisStep(session, data, stats)));
   if (session.source === "inbox") return ingestInbox(session, data, stats);
   if (session.stage === "ingest" && !data.counted) return countParticipants(session, data, stats);
   if (session.stage === "count") return countParticipants(session, data, stats);
