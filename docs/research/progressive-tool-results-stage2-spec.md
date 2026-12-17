@@ -239,16 +239,31 @@ verbatim, as done in §3 of the production validation record.
 - **A8:** P1 dispositions match the screen.
 - **A11:** owner answers recorded.
 
-## A.7 F2 fix (PROPOSAL, Stage 1.1, before G3)
-- **Change:** in `panel.tsx:831–836`, render `.chat-provisional` as a **sibling** after the `.chat-typing` status
-  element, not inside it. The status element keeps only the dots and the step label.
-- **Size and scope:** one JSX move. One CSS check that the provisional area keeps its spacing (`--ui-*` tokens).
-- **Accessibility:** the provisional container may carry `aria-label="Të dhënat e lexuara deri tani"` as a plain
-  group, **without** `aria-live`. Screen-reader users then reach the cards by navigation, and they are not announced.
-- **Optional:** a polite, visually hidden count ("2 lexime") inside the status element.
-- **Test:** the panel test asserts that no `.presentation-surface` descends from `[role=status]`.
-- **Risk:** visual only. No server, protocol or persistence change.
-
+## A.7 F2 fix (IMPLEMENTED locally, Stage 1.1; owner decision O-A3)
+- **Change:** the waiting bubble is a component, `src/components/business-assistant/waiting-bubble.tsx`, used by
+  `panel.tsx`.
+  - The `role="status"` element holds only the dots, the step label, and a visually hidden count
+    ("Të dhëna të lexuara deri tani: N"). That text is short and changes once per unit.
+  - The provisional surfaces are its **sibling**: a `role="group"`, labelled by the visible "Të dhënat e lexuara deri
+    tani", with `aria-live="off"`. The conversation is a `role="log"` (polite by default), so without `off` each added
+    table would be announced by the log instead.
+  - With no data, the markup is exactly the previous indicator.
+- **CSS:** `.chat-provisional` is no longer laid out inside the bubble. It uses `--ui-gap` and the bubble's existing
+  12px rhythm, and the `.chat-typing:has(.chat-provisional)` rule is removed.
+- **Tests:**
+  - `waiting-bubble.test.ts`: no surface, table or synthetic data inside the status element; the group is labelled
+    and has announcements off; the count is in Albanian and English; with no data the markup is today's.
+  - `e2e/progressive-data/lab-check.mjs`: a real Chromium on the isolated lab `/lab/progressive` (H1 units through the
+    real `readAnswer`), at 375 and 1280 px.
+- **Lab check results (2026-12-17, local `next dev`, no `.env.local`, placeholder Supabase settings).**
+  - A MutationObserver over the whole replay saw **0** surfaces inside a status region.
+  - The status text was at most 50 characters and counted 1→4.
+  - Horizontal overflow was 0 while waiting and in the final reply.
+  - **0** requests left the lab.
+  - The final reply: the bound reading was in the answer, the other three were `sectioned`, and the stored text
+    (history, copy) was unchanged.
+- **Not verified:** VoiceOver (or any screen reader) on a real device. The checks above prove the structure that
+  causes F2 is gone; they do not prove how a given screen reader speaks it. This remains a G2 item.
 ---
 
 # Part B · Stage 2: Progressive Tool Results (implementation-ready specification, PROPOSAL)

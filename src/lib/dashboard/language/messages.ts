@@ -7,6 +7,7 @@ export const english: Record<string, string> = {
   "Po lexoj të dhënat": "Reading the data",
   "Po përgatis ndryshimin": "Preparing the change",
   "Të dhënat e lexuara deri tani": "Data read so far",
+  "Të dhëna të lexuara deri tani": "Readings so far",
   "Pamja": "Appearance",
   "Sjellja": "Behavior",
   "Cilësimet e sjelljes": "Behavior settings",
