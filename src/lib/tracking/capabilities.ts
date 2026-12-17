@@ -247,7 +247,8 @@ export const capabilities: Record<string, CapabilitySpec> = {
   "assistant.planning": { agent: "assistant", module: "assistant", label: "Planifikimi i një kërkese te Asistenti, nga fillimi te përgjigja", entry: null,
     // refused: a business restriction stopped the request before anything changed (a module not in the package, a catalog
     // managed outside, a permission): expected, so neutral. gave_up keeps model contract, provider and infrastructure failures.
-    exits: { answered: "success", gave_up: "failure", refused: "neutral" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
+    // partial_from_readings: the planner gave up after reading and the owner got only what was read (P0-3), still a failure.
+    exits: { answered: "success", gave_up: "failure", refused: "neutral", partial_from_readings: "failure" }, emittedBy: ["src/lib/business-assistant/service.ts"] },
   "assistant.turn": { agent: "assistant", module: "assistant", label: "Kërkesa e pronarit te Asistenti që u ndërpre", entry: null,
     exits: { interrupted: "failure", read_failed: "failure", refused: "neutral" }, emittedBy: ["src/lib/business-assistant/persistence.ts", "src/lib/business-assistant/failure-kind.ts"] },
   "assistant.stream": { agent: "assistant", module: "assistant", label: "Përgjigjja e Asistentit me hapat e punës (stream), deri te fundi i saj", entry: null,

@@ -57,7 +57,7 @@ vi.mock("./attention-findings-service", () => ({ loadFindings: m.loadFindings })
 vi.mock("./learning-service", () => ({ loadLearning: m.loadLearning }));
 vi.mock("@/lib/couriers/shipments", () => ({ readShipment: async () => null }));
 
-import { planRequest } from "./service";
+import { PARTIAL_FROM_READINGS, planRequest } from "./service";
 import { readDataSession, type ReadDataSession } from "./read-data";
 import { readStoredSurface } from "@/lib/presentation/validate";
 import type { Access } from "./ticket";
@@ -219,32 +219,38 @@ describe("non-answer outcomes keep nothing", () => {
     .mockResolvedValueOnce(search("analytics", { metric: "items.units", period: "this_month", group_by: "product" }))
     .mockResolvedValueOnce(search("analytics", { metric: "orders.count", period: "last_month" }));
 
-  it("attempts exhausted after reads: the fixed fallback without finish, no blocks, no dispositions; live units not retained", async () => {
+  // P0-3 (partial-recovery.test.ts): a planner that gives up after reading replies with what was read (Sources, currency
+  // parts), the same with the switch on or off; the Stage 1 section is never part of it, so no disposition is recorded.
+  it("attempts exhausted after reads: the partial reply, the same on and off; no section, no dispositions; live units not retained", async () => {
     const script = () => { threeReads(); m.model.mockResolvedValueOnce(orders()).mockResolvedValueOnce(orders()); };
     const on = await turn(script, true), off = await turn(script, false);
     expect(on.calls).toBe(5);
     expect(on.error).toBeUndefined();
     expect(on.result).toEqual(off.result);
-    expect(on.result!.blocks).toBeUndefined();
+    expect(on.result!.message.startsWith(PARTIAL_FROM_READINGS)).toBe(true);
+    expect(on.result!.blocks?.some(b => b.type === "surface")).toBe(false);
     expect(on.units).toHaveLength(3);
     expect(on.data!.collected).toBe(3);
     expect(on.data!.dispositions).toBeUndefined(); // the route counts all three as not retained (b:0:s:0:nr:3)
     expect(on.events).toEqual([]);
   });
 
-  it("a read on the last attempt: collected and sent live, carried by no model request, nothing stored", async () => {
+  it("a read on the last attempt: collected and sent live, carried by no model request, no section stored", async () => {
     const script = () => { m.model.mockResolvedValueOnce(refused()).mockResolvedValueOnce(refused()); threeReads(); };
     const on = await turn(script, true);
     expect(on.calls).toBe(5);
     expect(on.error).toBeUndefined();
     expect(on.units).toHaveLength(3); // the third read ran on attempt 5: no later request carried it
-    expect(on.result!.blocks).toBeUndefined();
+    expect(on.result!.message.startsWith(PARTIAL_FROM_READINGS)).toBe(true);
+    expect(on.result!.blocks?.some(b => b.type === "surface")).toBe(false);
     expect(on.data!.dispositions).toBeUndefined();
   });
 
-  it("repairs exhausted after a read is today's error; no reply, no dispositions", async () => {
+  it("repairs exhausted after a read: the partial reply (P0-3), no section, no dispositions", async () => {
     const on = await turn(() => m.model.mockResolvedValue(orders()), true);
-    expect(on.error).toBeInstanceOf(Error);
+    expect(on.error).toBeUndefined();
+    expect(on.result!.message.startsWith(PARTIAL_FROM_READINGS)).toBe(true);
+    expect(on.result!.blocks?.some(b => b.type === "surface")).toBe(false);
     expect(on.units).toHaveLength(1);
     expect(on.data!.dispositions).toBeUndefined();
   });

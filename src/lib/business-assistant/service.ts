@@ -5,7 +5,7 @@ import { withOutcome } from "@/lib/actions/operations/outcome";
 import { prompt } from "@/lib/ai/prompts/files";
 import { settingsContext } from "@/lib/settings/store";
 import { OperationError } from "@/lib/actions/operations/error";
-import { markPossibleEffect } from "@/lib/tracking/assistant-request";
+import { markPossibleEffect, possibleEffect } from "@/lib/tracking/assistant-request";
 import { timed, timingOf } from "./turn-timing";
 import { applyRequestedWorkflow } from "./workflow-apply";
 import { assertEnabled, openTicket, type Access, type Ticket } from "./ticket";
@@ -275,6 +275,12 @@ type Planning = {
   readUnits: ReadUnit[];
   /** Why planning stopped without an answer, as a code (never text): set where it gives up, recorded by trackPlanning. */
   failure?: { reason: string; issues?: ContractIssue[]; kind?: string; restriction?: true };
+  /** A proposal of this turn could prepare, save or execute (handleProposal): no partial answer is made after it. */
+  effectPossible?: true;
+  /** Dataset ids of readings the evidence budget cut (readers.ts fit): their datasets may hold more than reached the model. */
+  cutReads: string[];
+  /** P0-3: the reply is only the readings already collected (recoverFromReadings); `failure` keeps why planning stopped. */
+  recovered?: "partial_from_readings";
   /** Generative UI: whether this business sees composed surfaces (businesses.assistant_surfaces), and what the last answer call offered. */
   surfaces: boolean; offered?: string[]; presentation?: "composed" | "declined" | "rejected";
   /** The per-business reader switches as read with the display row (null: unreadable), for the planner's reader catalog. */
@@ -1013,6 +1019,9 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
     repairProposal(planning, `unsupported_search: ${error.message}`, proposal);
     return RETRY;
   }
+  // A reading the evidence budget cut keeps datasets built from the whole result (S1): never shown by a partial answer.
+  if (checked?.ok && "reason" in searched && typeof searched.reason === "string" && searched.reason.startsWith("evidence_budget:"))
+    planning.cutReads.push(...Object.keys(planning.readers.datasets).filter(id => !collectedBefore.has(id)));
   readDataCollected(planning, checked?.ok ? String(search.kind) : null, collectedBefore);
   planning.resultBlocks = searchBlocks(searched, planning.productSetup ?? unknownProductSetup());
   // Phase 4: a product, customer or order search is also an entity collection a composition may bind (never sent to the model).
@@ -1145,7 +1154,7 @@ async function prepareChange(planning: Planning, proposal: Proposal, registeredO
 /** What the server does with the model's proposal on this attempt. */
 function handleProposal(planning: Planning, proposal: Proposal, attempt: number, registeredOperations: Set<string>): Promise<Step> {
   // A search and a plain answer only read; anything else may prepare, save or execute, so a failure after it is uncertain.
-  if (proposal.action !== "search" && !(proposal.action === "clarify" && !proposal.automation)) markPossibleEffect();
+  if (proposal.action !== "search" && !(proposal.action === "clarify" && !proposal.automation)) { planning.effectPossible = true; markPossibleEffect(); }
   if (proposal.action === "configuration_resume") return resumeConfiguration(planning, proposal);
   if (proposal.action === "configuration_apply") return applyConfigurationSteps(planning, proposal, attempt);
   if (proposal.action === "automation_plan") return planAutomation(planning, proposal);
@@ -1171,7 +1180,7 @@ export async function planRequest(
   if (!process.env.OPENAI_API_KEY)
     throw withFailureKind(new AssistantError("Asistenti AI nuk është konfiguruar ende."), "infrastructure", "configuration");
   const read = await atStage("context", () => timed(access, "context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences)));
-  const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
+  const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [], cutReads: [],
     readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, modelStarted: 0, calls: [], readUnits: [], // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
     // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
     surfaces: false };
@@ -1191,9 +1200,15 @@ export async function planRequest(
   // itself is tracked as assistant.turn.
   let answered: boolean | null = null;
   try {
-    const step = await planAttempts(planning, client, ui, registeredOperations);
-    answered = step !== null;
-    return step ?? {
+    // P0-3: a model that failed its contract after reading gives the owner what was read, marked as partial; any other
+    // failure, or one after a proposal that could change data, is thrown as before.
+    const step = await planAttempts(planning, client, ui, registeredOperations).catch((error: unknown) => {
+      const recovered = recoverFromReadings(planning, error);
+      if (recovered) return recovered;
+      throw error;
+    });
+    answered = step !== null && !planning.recovered;
+    return step ?? recoverFromReadings(planning, null) ?? {
       message:
         "Nuk arrita ta përcaktoj veprimin. Më trego emrin e rrjedhës ose elementit dhe ndryshimin që dëshiron.",
     };
@@ -1218,13 +1233,16 @@ export async function planRequest(
 function trackPlanning(planning: Planning, answered: boolean | null, ms: number) {
   const { readers, usage } = planning;
   const { failure } = planning;
-  if (answered !== null) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: answered ? "answered" : "gave_up", mode: "live",
+  // A partial answer (P0-3) is its own exit, with the planner failure it recovered from as the reason.
+  if (answered !== null && planning.recovered) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: planning.recovered, mode: "live",
+    durationMs: ms, ...(failure ? { reason: failure.reason } : {}), ref: `reads:${readers.reads.length}:calls:${usage.calls}:repairs:${planning.repairs.proposal + planning.repairs.workflow}` }]);
+  else if (answered !== null) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: answered ? "answered" : "gave_up", mode: "live",
     durationMs: ms, ref: `reads:${readers.reads.length}` }]);
   // Planning that threw: why (a code with the field and numbers, never the text), and what it cost to get there.
   else if (failure) void trackQuietly([{ businessId: planning.access.businessId, capability: "assistant.planning", point: failure.restriction ? "refused" : "gave_up", mode: "live",
     durationMs: ms, reason: failure.reason, ref: `reads:${readers.reads.length}:calls:${usage.calls}:repairs:${planning.repairs.proposal + planning.repairs.workflow}` }]);
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered,
-    ...(failure ? { failure: failure.reason, failureKind: failure.kind ?? null, issues: failure.issues ?? [] } : {}), modelStarted: planning.modelStarted, modelCalls: usage.calls,
+    ...(failure ? { failure: failure.reason, failureKind: failure.kind ?? null, issues: failure.issues ?? [] } : {}), ...(planning.recovered ? { recovered: planning.recovered } : {}), modelStarted: planning.modelStarted, modelCalls: usage.calls,
     repairs: planning.repairs,
     tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning },
     // Per call (planner-calls.ts): which attempt, how long, which model, the schema and instructions fingerprints, the
@@ -1238,6 +1256,42 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
     datasets: Object.values(readers.datasets).map(d => [d.shape, JSON.stringify(d).length]),
     // Generative UI: datasets offered on the last answer call and what became of the composition (codes only).
     presentation: planning.offered ? { offered: planning.offered.length, outcome: planning.presentation ?? null } : null }));
+}
+
+/** P0-3: the owner's text of a partial answer. Fixed server text: it says what the reply is, never what the request meant. */
+export const PARTIAL_FROM_READINGS = "Nuk arrita ta përfundoj përgjigjen. Më poshtë është vetëm ajo që lexova për këtë kërkesë, pa përfundime prej saj; pjesa tjetër e kërkesës mbeti pa përgjigje. Mund ta pyesësh përsëri, një pjesë në një kohë.";
+
+/**
+ * P0-3: the readings this turn already collected, as a partial reply, when the planner stops without an answer: its
+ * proposals broke the contract after every repair, its output could not be read, or its attempts ran out (error null).
+ * Deterministic and free: no model call, no read, no query; the reply goes through `finish` like any answer (Sources,
+ * currency parts, the last search's tables), with the fixed text above. The Stage 1 supplementary section is left out
+ * (no units): its dispositions stay those of a turn without an answer, and the switch does not change this reply.
+ * Null, so the original failure stands, when: the failure is not the model's contract (provider, infrastructure, a
+ * business restriction, a check); any proposal of the turn could prepare, save or execute; or nothing read can be shown.
+ * Only readings whose facts fitted the evidence budget are used, and none the budget cut (report §19, S1); no reader
+ * dataset is shown, so no positional key can bind the wrong finding (S2).
+ */
+function recoverFromReadings(planning: Planning, error: unknown): PlanResult | null {
+  if (error !== null && failureKindOf(error)?.kind !== "model_contract") return null;
+  if (planning.effectPossible || possibleEffect() === true) return null;
+  const cut = new Set(planning.cutReads);
+  const readings = planning.readers.readings.filter(r => !r.ids.some(id => cut.has(id)));
+  const proposal: Proposal = { action: "clarify", id: null, changes: [], message: PARTIAL_FROM_READINGS };
+  const saved = { readUnits: planning.readUnits, readings: planning.readers.readings, offered: planning.offered };
+  // No composition was asked for this reply: nothing is recorded as the model's presentation choice.
+  Object.assign(planning, { readUnits: [], offered: undefined });
+  planning.readers.readings = readings;
+  const result = finish(planning, proposal, { clarifying: true, message: PARTIAL_FROM_READINGS });
+  // A reply that shows nothing read would only restate the failure: the original one stands.
+  if (!result.blocks?.length) {
+    Object.assign(planning, { readUnits: saved.readUnits, offered: saved.offered });
+    planning.readers.readings = saved.readings;
+    return null;
+  }
+  planning.failure ??= { reason: "attempts_exhausted", kind: "model_contract" };
+  planning.recovered = "partial_from_readings";
+  return result;
 }
 
 async function planAttempts(planning: Planning, client: OpenAI, ui: ReturnType<typeof parseUIContext>, registeredOperations: Set<string>): Promise<PlanResult | null> {
