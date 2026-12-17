@@ -29,6 +29,19 @@ describe("currencyPartsInSurface", () => {
     expect(made.root).not.toBe("root");
     expect(made.components.find(c => c.id === made.root)).toMatchObject({ type: "stack", children: ["root", expect.any(String)] });
   });
+  it("a grid or a horizontal stack root is wrapped, never given a new cell or column (review #3)", () => {
+    for (const root of [{ id: "root", type: "grid", columns: 2, children: ["m0"] }, { id: "root", type: "stack", direction: "horizontal", children: ["m0"] }]) {
+      const base = { ...surface(), components: [root, surface().components[1]] } as Surface;
+      const made = currencyPartsInSurface({ readings, datasets }, base, BUSINESS)!;
+      expect(made, root.type).not.toBeNull();
+      expect(made.components.find(c => c.id === "root")).toEqual(root);
+      expect(made.components.find(c => c.id === made.root)).toMatchObject({ type: "stack", direction: "vertical", children: ["root", expect.any(String)] });
+    }
+  });
+  it("null when a reading is not complete: its block keeps the note that says so (review #2)", () => {
+    expect(currencyParts({ readings: [{ ...readings[0], complete: false }] }, new Set()).block!.note).toContain("Të dhëna të paplota");
+    expect(currencyPartsInSurface({ readings: [{ ...readings[0], complete: false }], datasets }, surface(), BUSINESS)).toBeNull();
+  });
   it("null (today's blocks kept) when a part is not in the offer, a reading has no datasets, nothing is missing, or another business", () => {
     expect(currencyPartsInSurface({ readings, datasets: { an_count: datasets.an_count, an_eur: datasets.an_eur } }, surface(), BUSINESS)).toBeNull();
     expect(currencyPartsInSurface({ readings: [{ ...readings[0], ids: [] }], datasets }, surface(), BUSINESS)).toBeNull();

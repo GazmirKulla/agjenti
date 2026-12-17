@@ -100,7 +100,8 @@ const PARTS_TITLE = "Vlerat sipas monedhës", PARTS_NOTE = "Monedhat mbahen veç
 export function currencyPartsInSurface(turn: Pick<ReaderTurn, "readings" | "datasets">, surface: Surface, businessId: string): Surface | null {
   const bound = new Set(Object.keys(surface.data));
   const missing = turn.readings.filter(r => !r.ids.length || r.ids.some(id => !bound.has(id)));
-  if (!missing.length || missing.some(r => !r.ids.length)) return null;
+  // A reading that is not complete keeps its block: its note says so, and a section heading here could not (review #2).
+  if (!missing.length || missing.some(r => !r.ids.length || !r.complete)) return null;
   const ids = [...new Set(missing.flatMap(r => r.ids.filter(id => !bound.has(id))))];
   if (!ids.every(id => turn.datasets[id])) return null;
   const taken = new Set(surface.components.map(c => c.id));
@@ -108,7 +109,10 @@ export function currencyPartsInSurface(turn: Pick<ReaderTurn, "readings" | "data
   const metrics = ids.map(id => defaultComponent(fresh("currency_part"), id, turn.datasets[id]));
   const section = { id: fresh("currency_parts"), type: "section", heading: `${PARTS_TITLE} · ${PARTS_NOTE}`, children: metrics.map(c => c.id) } as Component;
   const root = surface.components.find(c => c.id === surface.root);
-  const room = root && "children" in root && root.children.length < LIMITS.children;
+  // Added inside the root only when it is a vertical stack or a section, so the values sit below the answer as a block
+  // would; a grid or a horizontal stack is wrapped instead, never given a new cell or column (review #3).
+  const vertical = root?.type === "section" || (root?.type === "stack" && (root as { direction?: string }).direction !== "horizontal");
+  const room = vertical && "children" in root! && root.children.length < LIMITS.children;
   const stack = room ? null : { id: fresh("answer"), type: "stack", direction: "vertical", children: [surface.root, section.id] } as Component;
   const components = surface.components.map(c => room && c.id === surface.root ? { ...c, children: [...(c as { children: string[] }).children, section.id] } as Component : c);
   const read = readSurface({ ...surface, root: stack?.id ?? surface.root, components: [...components, ...(stack ? [stack] : []), section, ...metrics],

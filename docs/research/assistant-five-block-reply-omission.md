@@ -67,3 +67,29 @@ Closing that needs one of these:
 - stored text = stored blocks.
 
 `currency-parts-surface.test.ts`: the decline cases. Without the fold, the two real-path cases fail (R4 reproduces).
+
+### Review corrections and status (2026-12-17, owner: accepted as incremental, **residual open**)
+
+**Corrections from the independent review:**
+- **#2:** the fold declines when any reading it would move is not complete. The block keeps its "Të dhëna të paplota"
+  note, which a section heading (no digits) could not carry.
+- **#3:** the section goes inside the root only when the root is a vertical stack or a section. A grid or a horizontal
+  stack is wrapped in a new vertical stack, so it never gains a new cell or column.
+- **Labels:** the folded metrics show each dataset's own label ("Vlera e porosive · EUR"), not the block's
+  `${reading.label} · ${currency}`. Both carry the same value and currency.
+
+**When the Sources are still lost (residual, open):**
+- a part is not in the turn's datasets;
+- the folded surface would not validate;
+- a reading is incomplete.
+
+**Remaining alternatives (none implemented; none needs a protocol or limit change except C):**
+
+| Option | Existing primitives | Everything kept | Stored text and copy | Historical replies and native clients | Protocol or limit change |
+|---|---|---|---|---|---|
+| A. One metrics block holding the currency values and the Sources | Yes | Yes, citations and values in one block | Changes (history and citation text are Desktop's) | OK | No |
+| B. The second search table moved into the surface | Partly (rebuilt as a records dataset) | Yes | Changes | OK | No |
+| C. `MAX_BLOCKS` = 5 | — | Yes | Unchanged | Old clients drop the fifth block (`parseBlocks` keeps 4) | **Yes** |
+| D. Drop the second table | — | **No** | — | — | No. Unacceptable |
+
+**Recommendation:** A, implemented together with Desktop. `MAX_BLOCKS` and the protocol stay unchanged without approval.
