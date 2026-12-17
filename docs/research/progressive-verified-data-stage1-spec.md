@@ -105,7 +105,7 @@ Each invariant must be pinned by a test (§8).
 | I1 | **The answer is unchanged.** With the switch on, the stored `content` (text) is byte-identical to the switch-off reply, and the stored blocks are the switch-off blocks, unchanged and in order, followed by at most one section block. The rich caption, tables, the composed surface, currency parts and Sources are the switch-off objects |
 | I2 | **No model text.** The section contains no prose, no model-written heading or caption, and no citation numbers. Its heading is a fixed server UI string. Its components come only from `defaultComponent` |
 | I3 | **Not support.** The section comes after Sources. Its heading says the data was read but is not shown in the answer. It never appears inside the composed surface, and it never adds a reference to Sources |
-| I4 | **Identity.** A dataset appears at most once in a stored reply: in the answer or in the section (deduplicated by validated dataset id). A reading's currency parts are all in the section, or none of them are |
+| I4 | **Identity.** A reading appears at most once in a stored reply: in the answer (bound in its surface, or listed whole in its currency block "Vlerat sipas monedhës") or in the section, by dataset id, never by label or value. A reading's currency parts are all in the section, or none of them are (§14, F1) |
 | I5 | **Never a silent drop.** The section is added only when the stored result keeps every switch-off block (`MAX_BLOCKS`, `MAX_BLOCKS_BYTES`). Otherwise the fallback (§3.4) applies, with a tracked reason |
 | I6 | **Within today's limits.** `MAX_BLOCKS` = 4, `MAX_BLOCKS_BYTES` = 64 KiB, `REPLY_TEXT_MAX` = 12,000, surface `LIMITS` and `MAX_EVENT_BYTES` are unchanged |
 | I7 | **Zero model-context growth.** The section is excluded from the stored text, so `modelHistory` (`persistence-model.ts:77`, which reads `content`) and copy (`panel.tsx:804`, `message.content`) are unchanged. Persisted growth is the section's JSON bytes only, measured |
@@ -167,6 +167,9 @@ It runs on the result of `formatOwnerReply` in `finish`, for a `clarify` reply, 
 | F2 | `readSurface(section, businessId).ok` (components ≤ 48, depth, bytes, tenant) | drop units from the end and retry; if none remain, omit; track `omitted:invalid:<code>` or `trimmed:<n>` |
 | F3 | `JSON bytes([...answer, section]) ≤ MAX_BLOCKS_BYTES` (because `storableBlocks` keeps **no** block past it, `blocks.ts:123–125`) | drop units from the end and retry; if none remain, omit; track `omitted:bytes` or `trimmed:<n>` |
 | F4 | Parity self-check: `storableBlocks([...answer, section], businessId)` returns exactly `answer.length + 1` blocks and its first `answer.length` equal `answer` | omit; track `omitted:parity` |
+
+**As implemented,** the tracking codes above are recorded as unit dispositions `not_retained:<blocks|bytes|invalid|parity>`
+(§12.3) and summed in the `assistant.read_data` reason (§12.6); there is no separate `omitted:` or `trimmed:` code.
 
 **INFERRED fit.** In a typical analytics answer (caption? + surface + Sources = at most 3 blocks) F1 passes. It fails when
 an operational product search added its one or two tables in the same turn. That case is rare, and the owner then sees
@@ -299,7 +302,7 @@ section after `done`. That is the first row of the table above. Safe.
 |---|---|
 | `stream-protocol.ts` | `DataEvent { type: "data"; unit; surface }` in `StreamEvent`; `payload`; `read("data")` (shape check: `unit` string matching the key pattern, `surface` object; full validation is the panel's); `StreamWriter.data(unit, surface)`, refused after the terminal event and above `MAX_DATA_EVENT_BYTES = 65536`; `counts.dataDropped` |
 | `stream.fixture.ts`, `stream-protocol.test.ts` | `FORBIDDEN_IN_DATA` (component types and fields of 14.3); the R5 test also covers `data`: no `TERMINAL_ONLY_KEYS` and no forbidden types |
-| `stream-response.ts` | the `run` callback receives `emit(unit, surface)` (writer.data; a no-op before `open` or after `settle`); the timing line gains `stream: { firstStatusMs, firstDataMs, units, dataDropped }` |
+| `stream-response.ts` | the `run` callback receives `emit(unit, surface)` (writer.data; a no-op before `open` or after `settle`); the timing line gains `stream: { firstStatusMs, firstDataMs, units, dataDropped }` (**superseded**: the implemented names are in §12.6) |
 | `stream-policy.ts` | `dataRollout(process.env.ASSISTANT_STREAM_DATA)`: `off`, `admins` or `on`, fails closed, the same parser shape as `streamRollout` (`:16–19`) |
 | `ticket.ts` | `Access.session` gains `data?: { on: boolean; kinds: string[]; emit?: (unit: string, surface: Surface) => void }` |
 | `src/app/api/business-assistant/route.ts` | sets `session.data.on` from the switch and the admin flag (`membership.admin`) on **both** paths (`:109`); sets `emit` only inside `answerAsStream` (`:124–126`) |
@@ -308,7 +311,7 @@ section after `done`. That is the first row of the table above. Safe.
 | `panel.tsx` | `provisional` state (`Map<unit, Surface>`); `readStoredSurface` before adding (shape, limits, one owning business: the browser cannot check *which* business, exactly as for stored blocks today; the server checks it); cleared wherever `setProgress(null)` runs (`:369`, `:379`, `:476`) and at settle; rendered in the `.chat-typing` bubble with `PresentationSurface` under `READ_SO_FAR` |
 | panel UI text | `READ_SO_FAR` = "Të dhënat e lexuara deri tani"; `READ_DATA_HEADING` = "Të dhëna shtesë të lexuara" / "Additional data read" (by request language, because stored text is not translated at render). The footer line was dropped (§13.2 A) |
 | `assistant-workspace.css` | one rule for the provisional list (`--ui-*` tokens, no new colours) |
-| `src/lib/tracking/capabilities.ts` | `assistant.read_data` (points `shown`, `sectioned`, `omitted`; `emittedBy` service and route); `assistant.stream` gains `durationMs` |
+| `src/lib/tracking/capabilities.ts` | `assistant.read_data` (proposed points `shown`, `sectioned`, `omitted`; **implemented** as `streamed`, `sectioned`, `not_sectioned`, §12.6); `emittedBy` service and route |
 | `docs/research/progressive-streaming-m0-contract.md` | §14 as signed |
 
 ### 5.3 Changed files that overlap the correctness work (land last, after C0)
@@ -351,18 +354,18 @@ blocks.
 
 | # | Quantity | Source | Status today |
 |---|---|---|---|
-| M1 | Time to first status | server: `stream.firstStatusMs` in `[assistant.timing]` (new field); browser: DevTools EventStream, at gates | not measured |
-| M2 | Time to first verified data | server: `stream.firstDataMs`, and `assistant.read_data shown` `durationMs` (persisted, survives redeploys); browser: DevTools, at gates | **estimated** 23–41% of turn time on 4 of 9 sampled turns (Part 2 §A6.1) |
-| M3 | Time to first meaningful content | `min(firstDataMs, done)`: data units or the answer; statuses do not count | derived |
+| M1 | Time to first status | server: top-level `firstStatusMs` in `[assistant.timing]` (streams only; the moment the stream opens with its first status); browser: DevTools EventStream, at gates | not measured |
+| M2 | Time to first verified data | server: `data.firstEnqueuedMs` in `[assistant.timing]`, and the `assistant.read_data` `streamed` event's `durationMs` (the same value, persisted, survives redeploys); server emission, never browser receipt; browser: DevTools, at gates | **estimated** 23–41% of turn time on 4 of 9 sampled turns (Part 2 §A6.1) |
+| M3 | Time to first meaningful content | `min(data.firstEnqueuedMs, totalMs)`: data units or the answer; statuses do not count | derived |
 | M4 | Total completion | `totalMs` (existing); `assistant.stream` `durationMs` (new, persisted) | measured (13 turns) |
 | M5 | Model calls and tokens | `[assistant.planning]` (`modelStarted`, tokens) and the AI usage records; **stage 1 must not change them** | measured |
-| M6 | Persisted history growth | `assistant.read_data sectioned` reason `units:<n>:bytes:<b>` (JSON bytes added to `assistant_messages.blocks`) | new |
+| M6 | Persisted history growth | `assistant.read_data` `sectioned` / `not_sectioned` reason `b:<n>:s:<n>:nr:<n>:bytes:<b>[:<codes>]` (`bytes` = JSON bytes added to `assistant_messages.blocks`) | new |
 | M7 | Model-context growth | **0 by construction** (I7). Pinned by a test (`content` on = off). Watched on the follow-up-turn input tokens in `[assistant.planning]`, against switch-off turns | new |
 | M8 | Reconciliation and recovery | gate checks (§9 G2): reload = live; interrupted → history shows the section; recovered resend identical; one charge | gate |
 
 **No continuous browser telemetry.** Browser numbers come only from manual gate measurements.
 
-**Improvements stay estimates** until G2 replaces them with measured `firstDataMs` / `totalMs` from real turns.
+**Improvements stay estimates** until G2 replaces them with measured `data.firstEnqueuedMs` / `totalMs` from real turns.
 
 ---
 
@@ -414,7 +417,7 @@ blocks.
 - an `emit` that throws never affects the turn;
 - **the JSON and streamed responses to the same turn store equal replies** (T-JSON-1 extended);
 - `done` equals the JSON body;
-- one timing line with `stream.*`;
+- one timing line with `stream`, `firstStatusMs` and `data` (§12.6);
 - one charge;
 - T-ALS-1/3 and `stream-lifecycle.test.ts` unchanged;
 - the planner characterization snapshot and the analytical-completeness fixtures unchanged with the switch off **and**
@@ -436,7 +439,7 @@ blocks.
 | **C0** | `a7967864` reviewed and in `main`; §11 re-verification done; this spec updated if anything moved |
 | **G0 · local** | all §8 tests and the full suite pass; typecheck; lint; `npm run build` |
 | **G1 · pre-production** | §14 signed (B2 approved in principle); headings per B3; a local panel walkthrough: live units, done, refresh, copy, 375 px, interrupted, Stop |
-| **G2 · production, `ASSISTANT_STREAM_DATA=admins`** | on at least 5 real multi-read analytics turns: M1–M4 recorded (server and DevTools); `firstDataMs` < `totalMs`, with the gain reported as measured; M5 unchanged against comparable switch-off turns; M6 bytes recorded; reload equals live; one interrupted turn recovers with the section; one charge per turn; `omitted` and `trimmed` rare and explained |
+| **G2 · production, `ASSISTANT_STREAM_DATA=admins`** | on at least 5 real multi-read analytics turns: M1–M4 recorded (server and DevTools); `data.firstEnqueuedMs` < `totalMs`, with the gain reported as measured; M5 unchanged against comparable switch-off turns; M6 bytes recorded; reload equals live; one interrupted turn recovers with the section; one charge per turn; `not_retained:*` reasons rare and explained |
 | **G3 · `on`** | after G2 plus about two weeks: no rise in `assistant.presentation` rejected or declined; M6 within expectations; no owner confusion about the section (owner review); M7 follow-up input tokens unchanged |
 
 **Rollback.** Set `ASSISTANT_STREAM_DATA=off` (runtime variable, restart). Stored sections stay valid blocks.
@@ -544,7 +547,7 @@ Every enqueued unit ends in exactly one disposition, recorded per turn:
 
 | Disposition | When | Owner sees at `done` |
 |---|---|---|
-| `bound` | all its datasets are in the answer's surface | the data inside the answer |
+| `bound` | all its datasets are in the answer's surface, or the answer's stored currency block lists the reading whole (§14, F1) | the data inside the answer |
 | `sectioned` | in the stored section | the closed "Të dhëna shtesë të lexuara" section |
 | `not_retained:blocks`, `:bytes`, `:invalid`, `:parity`, `:partial_unit`, `:unsent` | the fallback ladder (§3.4) or the guards (§12.1) omitted it | the answer as switch-off; the unit is cleared |
 | `not_retained:shape` | a collected reading whose datasets are not all allowlisted shapes | as above |
@@ -562,7 +565,7 @@ The panel shows nothing about omitted units; the progress area is cleared as for
 | Property | Live unit | Final answer / section | History recovery |
 |---|---|---|---|
 | Partial coverage | the dataset's own `provenance.partial` and notes, drawn by the same components (`presentation-surface.tsx:37–38`, `:70–71` "të paktën", `:78`, footer `:394` "Të dhëna të paplota") | same objects, same renderer | stored datasets re-read by `parseBlocks`, same renderer |
-| Currency separation | a unit is a whole reading: every currency part, one component per part, never summed | `completeParts` for the answer; whole units in the section; `currencyParts` sees the section's ids as shown | stored as is |
+| Currency separation | a unit is a whole reading: every currency part, one component per part, never summed | `completeParts` for the answer; whole units in the section. The answer's currency block is built before the section and never changed; the readings it lists whole count as bound, so the section never repeats them (§14, F1) | stored as is |
 | Tenant | server `readSurface(S, businessId)` before enqueue; browser `readStoredSurface` (one owning business, not *which*) | server `readSurface` in `withReadData`, then `storableBlocks(…, businessId)` in persistence | browser `readStoredSurface`, as for every stored surface today |
 | Provenance | `reader`, `generatedAt`, `timezone`, `evidence` unchanged (`defaultComponent` copies nothing and adds nothing) | unchanged | unchanged |
 
@@ -711,8 +714,8 @@ The bounds stay those of today, with no increase: at most 8 units live, 64 KiB p
 `MAX_BLOCKS` and 64 KiB.
 
 ### 13.5 Limitations and open items
-- **Restated totals.** The answer's currency-parts block may restate totals that the section shows as cards. Kept,
-  because the answer must stay exactly unchanged.
+- **Restated totals: resolved** (§14, F1). A reading the answer's currency block lists whole is `bound`, not sectioned;
+  the answer stays byte-identical.
 - **Native app.** It shows `content` only, so it never sees the section (accepted, B5).
 - **No real-browser measurement yet.** Timing to the first unit and DevTools EventStream checks belong to the manual
   G1/G2 walkthrough on a running build with real data.
@@ -721,3 +724,21 @@ The bounds stay those of today, with no increase: at most 8 units live, 64 KiB p
   stream as `failed` (status 400; planning `gave_up`). Its units then count as not retained, which is correct. But the
   terminal `failed` there is a refusal, not a streaming fault.
 - **Coverage.** Analytics readings only. Discovery, calculation and lookup readers stay outside the allowlist.
+
+## 14. Independent review and its resolution (2026-12-17)
+
+Review: `docs/research/progressive-verified-data-stage1-review.md`. Owner decision: fix F1 before integration, align the
+specification (F6), record the rest with their acceptance conditions, no other implementation.
+
+| # | Severity | Resolution | Acceptance condition |
+|---|---|---|---|
+| F1 | Medium | **Fixed.** `citations.ts` `currencyParts` returns the currency block and `listed`: the dataset ids of the readings it shows whole (a reading whose totals the 8-item limit cuts is not listed). `service.ts` passes them to `withReadData` only when that block is in the stored reply; `withReadData` counts them as bound. Disposition `bound`; the answer is unchanged; no model call, query, prompt or context | Regression test `read-data.integration.test.ts` "a reading the currency block shows is never repeated in the section (review F1)": the reproduced EUR 363 / ALL 56 950 `orders.value` case gives a reply byte-identical to off, disposition `bound`, reason `b:1:s:0:nr:0:bytes:0`; mixed with an unshown reading, only that one is sectioned. Fails without the fix. Unit test for the item limit in `read-data.test.ts` |
+| F2 | Low | Open. Provisional cards render inside the `role="status"` live region | G1 VoiceOver check before admin activation; if tables are read aloud, render the provisional block beside the status element |
+| F3 | Low | Open, theoretical. A unit is "ids new to this turn" | Accepted for Stage 1; if a reading can ever return an id the turn already holds, key units on the reader's own `output.datasets` |
+| F4 | Low | Accepted. `blockCaption`'s second form runs with the switch off | No historical reply misread (tested); recheck if stored-caption forms change |
+| F5 | Info | Accepted. The browser checks one owning business; the server checks which | Server `readSurface(…, businessId)` stays before enqueue, in `withReadData` and in persistence |
+| F6 | Info | **Fixed** in this document: §5.2, §7, §8.6, §9 and §12.4 now use the implemented names (§12.6) | — |
+| F7 | Info | Open, by design. Live cards disappear for non-answers; for answers they reappear in a closed section | Owner judgment at G1 |
+
+**Separate, pre-existing:** the five-block Sources omission (`assistant-five-block-reply-omission.md`) is a correctness
+issue of its own. Stage 1 neither causes nor fixes it (the section is added only when the answer has at most 3 blocks).

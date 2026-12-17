@@ -176,6 +176,40 @@ describe("switch-off parity and the answer kept exactly", () => {
   });
 });
 
+describe("a reading the currency block shows is never repeated in the section (review F1)", () => {
+  /** The review's reproduction: one `orders.value` reading split by currency (EUR 363, ALL 56 950), never summed. */
+  const money = () => ({ ...rpc(0, null), totals: [{ currency: "EUR", n: 4, total: 4, value: 363 }, { currency: "ALL", n: 9, total: 9, value: 56950 }] });
+  const value = () => m.model.mockResolvedValueOnce(search("analytics", { metric: "orders.value", period: "this_month" }));
+  const plain = async () => proposal({ action: "clarify", message: "Vlera e porosive këtë muaj, sipas monedhës." });
+
+  it("a text-only answer: the reply is byte-identical to off, the reading is bound, no section", async () => {
+    m.analytics["orders.value"] = money();
+    const off = await turn(() => value().mockImplementationOnce(plain), false);
+    const on = await turn(() => value().mockImplementationOnce(plain), true);
+    expect(off.error ?? on.error).toBeUndefined();
+    expect(off.result!.blocks!.map(b => b.type === "metrics" ? b.title : b.type)).toEqual(["Vlerat sipas monedhës", "Burimet e lexuara"]);
+    expect(JSON.stringify(on.result)).toBe(JSON.stringify(off.result));
+    // Atomic: the live unit carried both currency parts, and its identity is those two dataset ids.
+    expect(on.units).toHaveLength(1);
+    expect(Object.values(on.units[0].surface.data).map(d => d.provenance.businessId)).toEqual([BUSINESS, BUSINESS]);
+    expect(Object.keys(on.units[0].surface.data)).toHaveLength(2);
+    expect(on.data!.dispositions).toEqual({ [on.units[0].unit]: "bound" });
+    expect(on.events).toEqual([expect.objectContaining({ point: "not_sectioned", reason: "b:1:s:0:nr:0:bytes:0" })]);
+  });
+
+  it("with another reading the answer does not show: only that one is sectioned", async () => {
+    m.analytics["orders.value"] = money();
+    const script = () => value().mockResolvedValueOnce(search("analytics", { metric: "items.units", period: "this_month", group_by: "product" })).mockImplementationOnce(plain);
+    const off = await turn(script, false), on = await turn(script, true);
+    expect(on.result!.message).toBe(off.result!.message);
+    expect(on.result!.blocks!.slice(0, -1)).toEqual(off.result!.blocks);
+    const [moneyUnit, unitsUnit] = on.units.map(u => u.unit);
+    expect(on.data!.dispositions).toEqual({ [moneyUnit]: "bound", [unitsUnit]: "sectioned" });
+    const section = on.result!.blocks!.at(-1) as Surface;
+    expect(Object.keys(section.data).sort().join(",")).toBe(unitsUnit);
+  });
+});
+
 describe("non-answer outcomes keep nothing", () => {
   const orders = () => search("analytics", { metric: "orders.count", period: "this_month" });
   /** A search whose arguments break the reader's contract: repaired, nothing read. */

@@ -41,7 +41,7 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
-import { narrativeFits, narrativeProseLength, type DataBlock, type MessageBlock } from "./blocks";
+import { narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
 import { dispositionCounts, emitUnit, READ_DATA_READERS, withReadData, type ReadUnit } from "./read-data";
 import OpenAI from "@/lib/ai/openai";
@@ -62,7 +62,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyPartsBlock, referencedEvidence } from "./citations";
+import { applyCitations, currencyParts, referencedEvidence } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -701,11 +701,12 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   // than the screen. The joined prose is the summary only if the blocks are not stored. The model's separate message
   // is only the answer when there is no surface.
   const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
+  const parts = reply && proposal.action === "clarify" ? currencyPartsOf(planning, surface) : { block: null, listed: [] };
   return {
     ...result,
     ...(reply
       ? withSupplementaryData(planning, proposal, formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
-        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...currencyParts(planning, surface), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId, shortened)) : {}),
+        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(parts.block ? [parts.block] : []), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId, shortened), parts) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
     ...(reply && proposal.action === "clarify" ? signedCalculations(planning) : {}),
   };
@@ -750,12 +751,16 @@ function readDataCollected(planning: Planning, kind: string | null, before: Read
  * switch. Its message and blocks are kept exactly; the section is added after them or not at all, and every unit's
  * disposition is recorded. Any other outcome stores no section.
  */
-function withSupplementaryData(planning: Planning, proposal: Proposal, reply: { message: string; blocks?: MessageBlock[] }) {
+function withSupplementaryData(planning: Planning, proposal: Proposal, reply: { message: string; blocks?: MessageBlock[] },
+  parts: ReturnType<typeof currencyPartsOf>) {
   const session = planning.access.session?.data;
   if (!session?.on || !planning.surfaces || proposal.action !== "clarify" || !planning.readUnits.length) return reply;
   try {
+    // The currency block's readings count as shown only if the block is in the stored reply (storing may leave blocks out).
+    const stored = parts.block && JSON.stringify(storableBlocks([parts.block])[0]);
+    const shown = stored && reply.blocks?.some(b => JSON.stringify(b) === stored) ? parts.listed : [];
     const made = withReadData(reply, { units: planning.readUnits, datasets: planning.readers.datasets, businessId: planning.access.businessId,
-      modelStarted: planning.modelStarted, language: session.language });
+      modelStarted: planning.modelStarted, language: session.language, shown });
     session.dispositions = made.outcome.dispositions;
     const counts = dispositionCounts(made.outcome.dispositions);
     const reasons = [...new Set(Object.values(made.outcome.dispositions).filter(d => d.startsWith("not_retained:")).map(d => d.slice(13)))].sort().join("_");
@@ -769,12 +774,11 @@ function withSupplementaryData(planning: Planning, proposal: Proposal, reply: { 
   }
 }
 
-/** The currency parts a reply would otherwise not show (citations.ts currencyPartsBlock). */
-function currencyParts(planning: Planning, surface: Surface | null) {
+/** The currency parts a reply would otherwise not show, and the readings they show whole (citations.ts currencyParts). */
+function currencyPartsOf(planning: Planning, surface: Surface | null) {
   // A surface whose prose the references emptied is dropped when stored: then nothing of it counts as shown.
   const kept = surface && surface.components.every(c => c.type !== "prose" || c.text);
-  const block = currencyPartsBlock(planning.readers, new Set(kept ? Object.keys(surface.data) : []));
-  return block ? [block] : [];
+  return currencyParts(planning.readers, new Set(kept ? Object.keys(surface.data) : []));
 }
 
 function composeReply(planning: Planning, proposal: Proposal): { surface: Surface; completed?: string } | null {

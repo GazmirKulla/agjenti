@@ -117,9 +117,12 @@ export type ReadDataOutcome = {
  */
 export function withReadData(reply: { message: string; blocks?: MessageBlock[] }, input: {
   units: readonly ReadUnit[]; datasets: Record<string, Dataset>; businessId: string; modelStarted: number; language: ReadDataLanguage;
+  /** Dataset ids of readings the answer shows outside its surfaces: the stored currency block's readings, whole
+   * (citations.ts currencyParts). They count as bound, so the section never repeats a reading the answer shows. */
+  shown?: readonly string[];
 }): { reply: { message: string; blocks?: MessageBlock[] }; outcome: ReadDataOutcome } {
   const answer = reply.blocks ?? [];
-  const bound = new Set(answer.flatMap(block => block.type === "surface" ? Object.keys(block.data) : []));
+  const bound = new Set([...answer.flatMap(block => block.type === "surface" ? Object.keys(block.data) : []), ...input.shown ?? []]);
   const dispositions: Record<string, Disposition> = {};
   const candidates: ReadUnit[] = [];
   for (const unit of input.units) {

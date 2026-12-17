@@ -68,12 +68,16 @@ export function applyCitations(message: string, turn: ReaderTurn, shown: string[
  * Every currency of a result split by currency, from the server's own totals, for a reply that does not show them all:
  * a text-only answer (by choice, a refused composition or surfaces off) or a surface that left a part out. Deterministic:
  * nothing reads the reply's words, so a currency the text did not name is still in the reply, its history and its copy.
+ * `listed` is the dataset ids of the readings the block shows whole: every total of the reading is one of its items
+ * (a reading cut by the item limit is not listed). Identities are the readings' own dataset ids, never labels or values.
  */
-export function currencyPartsBlock(turn: Pick<ReaderTurn, "readings">, bound: ReadonlySet<string>): MetricsBlock | null {
+export function currencyParts(turn: Pick<ReaderTurn, "readings">, bound: ReadonlySet<string>): { block: MetricsBlock | null; listed: string[] } {
   const missing = turn.readings.filter(r => !r.ids.length || r.ids.some(id => !bound.has(id)));
-  if (!missing.length) return null;
+  if (!missing.length) return { block: null, listed: [] };
   const items = missing.flatMap(r => r.totals.map(t => ({ label: `${r.label} · ${t.currency}`.slice(0, 200), value: null, note: formatValue(t.value, "money", t.currency) })))
     .slice(0, MAX_METRICS);
-  return { type: "metrics", version: 1, title: "Vlerat sipas monedhës", items,
-    note: `Monedhat mbahen veç dhe nuk mblidhen.${missing.some(r => !r.complete) ? " Të dhëna të paplota: shih shënimet e përgjigjes." : ""}` };
+  let used = 0;
+  const listed = missing.flatMap(r => (used += r.totals.length) <= MAX_METRICS ? r.ids : []);
+  return { block: { type: "metrics", version: 1, title: "Vlerat sipas monedhës", items,
+    note: `Monedhat mbahen veç dhe nuk mblidhen.${missing.some(r => !r.complete) ? " Të dhëna të paplota: shih shënimet e përgjigjes." : ""}` }, listed };
 }

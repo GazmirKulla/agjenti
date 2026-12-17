@@ -6,6 +6,7 @@ import { composedSurface } from "@/lib/presentation/composition";
 import { readStoredSurface } from "@/lib/presentation/validate";
 import type { Dataset, Surface } from "@/lib/presentation/protocol";
 import { blockCaption, blockText, MAX_BLOCKS, MAX_BLOCKS_BYTES, NOTICE_RESERVE, parseBlocks, storableBlocks, type DataBlock, type MessageBlock, type MetricsBlock } from "./blocks";
+import { currencyParts } from "./citations";
 import { formatOwnerReply } from "./format-reply";
 import { modelHistory } from "./persistence-model";
 import { dispositionCounts, emitUnit, liveUnit, READ_DATA_HEADING, readDataSession, unitKey, withReadData, type ReadUnit } from "./read-data";
@@ -255,4 +256,18 @@ describe("section identification: position decides only the caption form, and ne
   });
 
   it("unitKey is order-independent", () => expect(unitKey(["b", "a"])).toBe(unitKey(["a", "b"])));
+});
+
+describe("currencyParts: the readings the currency block shows whole (review F1)", () => {
+  const reading = (n: number, ids: string[]) => ({ ids, label: `R${n}`, complete: true,
+    totals: Array.from({ length: n }, (_, i) => ({ currency: `C${i}`, value: i })) });
+
+  it("lists a reading's dataset ids only when every one of its totals is an item; never a reading the surface binds", () => {
+    const turn = { readings: [reading(2, ["a1", "a2"]), reading(5, ["b1", "b2"]), reading(2, ["c1", "c2"]), reading(2, ["d1", "d2"])] };
+    const out = currencyParts(turn, new Set(["a1", "a2"]));
+    // b (5 items) and c (2) fit in the 8 items; d's totals are cut, so d is not shown whole and stays unbound.
+    expect(out.block!.items).toHaveLength(8);
+    expect(out.listed).toEqual(["b1", "b2", "c1", "c2"]);
+    expect(currencyParts({ readings: [reading(2, ["a1", "a2"])] }, new Set(["a1", "a2"]))).toEqual({ block: null, listed: [] });
+  });
 });
