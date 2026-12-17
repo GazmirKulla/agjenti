@@ -180,11 +180,14 @@ export function readingId(key: string, dataset: Dataset, offer: Record<string, D
   if (!(key in offer)) return key;
   // Bounded: an offer never holds more than LIMITS.datasets, so no more readings of one key can be needed. The suffix is
   // kept whole and the key shortened instead, so a long key (workflow_…, up to 48) never truncates back to a held id.
-  for (let n = 1; n <= LIMITS.datasets + 1; n++) {
-    const suffix = n === 1 ? "" : `_r${n}`;
+  // Compared with the latest reading only: a record that changes back (A, B, then A again) is a new reading, never
+  // dropped as the first one again, so the last reading of a record is always the record as last read.
+  let latest = key;
+  for (let n = 2; n <= LIMITS.datasets + 1; n++) {
+    const suffix = `_r${n}`;
     const id = `${key.slice(0, 48 - suffix.length)}${suffix}`;
-    if (!(id in offer)) return id;
-    if (same(offer[id])) return null;
+    if (id in offer) { latest = id; continue; }
+    return same(offer[latest]) ? null : id;
   }
   return null;
 }

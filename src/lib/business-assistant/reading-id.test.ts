@@ -32,4 +32,15 @@ describe("readingId (S2): a reading of a held key", () => {
     expect(readingId("order12_total", scalar(6), offer)).toBe("order12_total_r2");
     expect(readingId("order13_total", scalar(6), offer)).toBe("order13_total");
   });
+
+  it("a record that changes back (A, B, A) is a third reading, compared with the latest only, never dropped as the first", () => {
+    const offer: Record<string, Dataset> = { order12_total: scalar(5) };
+    offer[readingId("order12_total", scalar(6), offer)!] = scalar(6);
+    expect(readingId("order12_total", scalar(5), offer)).toBe("order12_total_r3");
+    offer.order12_total_r3 = scalar(5);
+    // The same as the latest reading again: nothing new.
+    expect(readingId("order12_total", scalar(5, "2026-12-17T12:00:00.000Z"), offer)).toBeNull();
+    // Equal to an earlier, not the latest, reading: a new one again (A, B, A, B).
+    expect(readingId("order12_total", scalar(6), offer)).toBe("order12_total_r4");
+  });
 });
