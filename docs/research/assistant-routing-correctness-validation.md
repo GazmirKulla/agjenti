@@ -98,3 +98,144 @@ Counts move as new readings run. Claude rechecks the evidence at the time of you
    requests.
 5. **Comparison** with the production baseline (§12 of the implementation report): latency, input tokens and cached
    share, reported as measured.
+
+## Results (owner's runs on 17 December, 01:24–01:46 Tirana; read-only checks by Claude)
+
+**Sources.**
+- The Coolify runtime log of container `a72e260`: 49 lines, collected by scrolling the virtualized viewer, which
+  renders only the rows in view.
+- `assistant_messages`, `assistant_plan_snapshots`, `capability_events`, and a sweep of every table with a
+  `business_id`.
+- The production findings API and the activity page.
+- Parsed per-request metrics are kept outside the repo (scratchpad `prod-logs/validation-requests-20261217.txt`).
+
+| Case | Request(s) | Final classification | Verified evidence |
+|---|---|---|---|
+| V1 | `a6c80297` | **Passed** | Answer (clarify); follow_up + analytics read; 8 cited, 0 fabricated; snapshot without `actionPlan`; 28.9 s. |
+| V2 | `22aa49d0` | **Partial** (model-compliance miss: language) | Answered with evidence, as in V1, but in Albanian. The surface is the message-kept fallback (`message_kept:2`, see below). |
+| V3 | `0446f34e` | **Passed** | `automation_plan` with 3 steps; the plan stays with its own message through 4 later revisions. |
+| V4 | `780e15db` | **Passed, with a display issue** | Preview tone=warm, length=concise; nothing applied. The preview shows raw JSON and "apply", an existing issue (Actions group). |
+| V5 | `8e8a4c36`, `edf6b821` | **Confirmed P1 (intent resolution), not a rollback** | Both runs produced `automation_plan` (5 steps, 4 of them duplicates; then 2 steps), with no clarification and no stated interpretation. Nothing executed. |
+| V6 | `b6586f5f` | **Passed** | The 5 conversations and orders #1002/#1011/#1027/#1018/#1032 match V1. V1 was exactly at the 4-turn history edge. |
+| V7 | `d3385481` | **Passed** | Used the stored plan (`prior_plan`) and named 2 of its 3 steps as plan steps; nothing activated. |
+| V8 | `72fb03c5`, `b81dbb51` | **Passed for the day; midnight boundary not tested** | 17 December; 59 orders; 147,850 ALL and 363 EUR, kept separate; November coverage limited. Both runs at 01:34–01:46 Tirana, when UTC was also 17 December. |
+| V9 | `1ef7b647` | **Passed** | "at least 2/3/2" (of 46/46/23 read), partial coverage, the stale finding marked. No "10 customers". See below for the cards. |
+| V10 | `32a71bf0` | **External-catalog protection: passed. Editable-product preview: not tested.** | Server guard `product.edit` `check_failed` (external catalog): "Ndryshimi nuk u zbatua: asgjë nuk ndryshoi"; no preview, not charged. |
+| V11 | all | **Passed** | Every web request ended `stream: completed`. The only exception is the V10 refusal (HTTP 400). Three requests had no stream field: `d31c29ef` and barriera's two, most likely the mobile app or another client. Every reply charged once (19 Zana replies, no duplicates). |
+
+**V9 cards.** The three new single-number cards were offered but not shown by the model. Rebuilt with the deployed
+code from the stored evidence, they are scalar and partial, "të paktën: 2 / 3 / 2", with the unidentified-quotes
+caveat and the stale note. The activity page shows "të paktën" on all three findings.
+
+**Mutations.** None:
+- `assistant_workflow_changes` 1 (last change 10 October); `business_operation_plans` 14; receipts 0;
+- no product, variant, business, workflow-version or proposed-action change.
+
+New rows are expected persistence only:
+- 21 snapshots; Assistant conversations and messages; usage; capability events; phone notifications;
+- one inbound customer conversation;
+- 3 `order_changes` with `source: website` from Zana's own site.
+
+**V5 step activation (`dd902053`).** The owner pressed a plan step's activation. The configuration review asked a
+question (`configuration_review clarified`) and nothing was configured.
+
+**Billing.** `business_usage` could not be reconciled exactly: `used` also counts other replies, and its value was
+not recorded before the session.
+
+**Latency and tokens.** 19 Zana requests in the new container:
+- median 8.1 s (16.9 s on 16 December);
+- input per request ≈ 54 K (≈ 90.6 K);
+- cached share 26.9 % for the first 15 (21.4 %).
+
+The mix of questions differs from 16 December.
+
+### Measurements proposed by V1/V2 vs Zana's data
+
+| Measure in the answer | Can the platform calculate it at Zana? |
+|---|---|
+| Orders, order value per currency, units per product, customers with orders | Yes (analytics) |
+| Open conversations and stalled orders | The current state, yes (follow-ups); counting how many were answered over time, no metric (manual) |
+| Products presented / shown by customers / started to order | The metric exists, but Zana has **0** `product_interest_events`, so the result is empty |
+| Question-to-order conversion | **No metric** |
+| Question counts by topic (price, deadlines, photo adjustments) | **No metric.** Only unanswered knowledge questions are kept: 1 at Zana, since 16 December |
+
+The answers present these as measurements without saying which are manual: a model-compliance gap (Information group).
+
+### 29 vs 26 (V2)
+
+- **Exact.** 11 December up to the answer (29) against 4 December up to the same hour on 10 December (26): orders
+  submitted or confirmed, Tirana days.
+- **Misleading.** The full previous week also had 29. The +11.5 % comes only from 3 orders placed later on 10
+  December.
+- V2 also measures the next full 7 days against a baseline of about 6 days.
+
+### V2's repeated text
+
+- **Cause.** The composed surface's prose dropped two cited sources ([7], [8]), so `finish` kept the whole message as
+  the answer and showed the surface under it (`message_kept:2`).
+- **No loss.** All 8 sources are in the stored answer.
+- It reads as duplication by design of that fallback.
+
+### Delivery facts in the V5 plan
+
+- **Wording in the plan.** "Shipping to Albania, Kosovo, North Macedonia, Europe and other countries; 1–4 days in
+  Albania and about a week in Kosovo".
+- **Source.** The active owner knowledge entries "Dërgesa dhe përgatitja" and "Si bëhet porosia ose rezervimi",
+  created 15 November and last edited by the owner on 16 December. The entry says "një javë"; the plan added "rreth"
+  (about).
+- **No independent check is possible.** Zana has no shipments in `order_shipments` and no delivery times. Two older,
+  inactive entries imported from the website mention only Albania and Kosovo.
+- **Status.** The estimates are current owner-stated knowledge, not platform-verified delivery data. The plan's
+  "afatet e verifikuara" (verified deadlines) means "from the business's knowledge".
+
+### Also found
+
+- **V10 refusal tracked as a failure.** The controlled refusal is recorded as `planning gave_up`, `turn interrupted`
+  and `stream failed status_400`, so Agent Health counts a correct protection as a failure. Telemetry semantics; no
+  user impact.
+- **One reader failure** in `6cf777a3`: the order reader failed; the answer was still correct from analytics.
+
+## P1 for the next intelligence cycle: intent resolution for ambiguous plan requests (V5)
+
+**Defect.**
+- "Bëj një plan për klientët që pyesin për dërgesën" is ambiguous: advice for the owner, or the agent's behaviour.
+- It was routed twice to `automation_plan`, without a clarification or a stated interpretation.
+- The instruction added in `a7967864` ("When it is unclear… ask which (clarify)") was not followed.
+- Instructions alone do not resolve this, and adding more would only accumulate them.
+
+**Existing mechanisms that could resolve it without new instructions or model calls** (to be evaluated, not
+implemented):
+
+1. **The automation intent the planner already writes** (`automation-intent.ts`, inside the same `business_action`
+   call).
+   - It carries `requestedBehaviors`, `assumptions` and `clarificationQuestions`.
+   - The server could require the interpretation to be explicit and grounded: who the plan is for (the
+     customer-facing agent), with evidence copied from the owner's message.
+   - This uses the same server check as the request-relation step (`readIndependence`: the evidence must occur in
+     the owner's message).
+   - Without that evidence, the server does not issue an automation plan.
+   - It is a schema field in the existing call, not a phrase list and not an extra call.
+2. **The existing clarify paths.**
+   - `clarifyAutomation` (clarify with an automation intent) and the proposal's `choices` (up to 4 owner choices)
+     already exist.
+   - A plan refused for missing evidence can become this clarification deterministically, with the model's own
+     behaviours as context and no second call.
+   - The repair loop would cost a call, so it must not be used.
+3. **The plan's `assumptions` and `questions` already reach the card** (`toActionPlan`).
+   - The interpretation could be shown as the first assumption, so "explicitly state its interpretation" is met even
+     when the plan is right.
+4. **Server-side dedupe of identical steps** (the 4 × "Përgjigje për klientët" in run 1) in `toActionPlan`.
+   - Deterministic and display-only.
+
+**Not suitable.**
+- The request-relation call (one turn back, a different question).
+- The configuration review: it runs only after a step is activated, and its extra call is already paid there.
+- Any classifier or keyword routing.
+
+**Acceptance for the fix.**
+- Fixture paraphrases in several languages:
+  - ambiguous → clarification or stated interpretation;
+  - explicit agent behaviour → plan;
+  - business advice → answer.
+- The production sequence.
+- No growth of instructions, no extra calls on the ordinary path.
