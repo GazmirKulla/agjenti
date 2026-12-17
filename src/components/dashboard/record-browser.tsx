@@ -32,6 +32,30 @@ export type BrowserRecord = {
 
 export type BrowserFacet = { key: string; label: string; options: { value: string; label: string }[] };
 
+/**
+ * The record whose detail (and so whose actions) the panel shows. An opened record is looked up in the whole list by
+ * its id, so a page, filter, search or sort that hides its row never puts another record in its place. Only a preview
+ * (nothing opened) follows the visible rows. An opened id that is not in the list shows nothing, never a stand-in.
+ */
+export function displayedRecord<R extends { id: string }>(
+  { records, rows, selected, opened }: { records: readonly R[]; rows: readonly R[]; selected: string; opened: boolean },
+): R | undefined {
+  if (opened) return records.find((r) => r.id === selected);
+  return rows.find((r) => r.id === selected) ?? rows[0];
+}
+
+/** How a list starts from a link to one record (?order=…): open it when it is in the list, otherwise say it was not
+ * found (missing, deleted or not this business's) and open nothing else. */
+export function initialSelection(records: readonly { id: string }[], initialOpenId: string | undefined) {
+  const requested = initialOpenId ?? "";
+  const found = Boolean(requested) && records.some((r) => r.id === requested);
+  return {
+    selected: found ? requested : (records[0]?.id ?? ""),
+    opened: found,
+    unresolved: Boolean(requested) && !found,
+  };
+}
+
 export function RecordBrowser({
   records,
   serverPage,
@@ -82,15 +106,17 @@ export function RecordBrowser({
   /** Kur true, detajet hapen në një modal mbi listën (në desktop); në telefon mbeten në ekran të plotë. */
   detailAsModal?: boolean;
   detailClassName?: string;
-  /** Një regjistrim që hapet menjëherë (p.sh. nga një lidhje ?order=…); injorohet kur nuk është në listë. */
+  /** Një regjistrim që hapet menjëherë (p.sh. nga një lidhje ?order=…); kur nuk është në listë, paneli thotë që nuk u
+   * gjet dhe nuk hap asnjë regjistrim tjetër. */
   initialOpenId?: string;
 }) {
   const [query, setQuery] = useState("");
-  const openAtStart = initialOpenId && records.some(r => r.id === initialOpenId) ? initialOpenId : "";
-  const [selected, setSelected] = useState(openAtStart || (records[0]?.id ?? ""));
+  const [start] = useState(() => initialSelection(records, initialOpenId));
+  const [selected, setSelected] = useState(start.selected);
   const [creating, setCreating] = useState(false);
   const [page, setPage] = useState(0);
-  const [opened, setOpened] = useState(Boolean(openAtStart));
+  const [opened, setOpened] = useState(start.opened);
+  const [unresolved, setUnresolved] = useState(start.unresolved);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [byTitle, setByTitle] = useState(false);
   // The open record is gone (deleted, or no longer in the list after a refresh): back to the list, never another
@@ -156,6 +182,7 @@ export function RecordBrowser({
   function open(id: string) {
     setSelected(id);
     setOpened(true);
+    setUnresolved(false);
     if (!createAsModal) setCreating(false);
   }
   const safePage = Math.min(
@@ -168,17 +195,18 @@ export function RecordBrowser({
   function pageHref(page: number) {
     return `${serverPage!.path}?${new URLSearchParams({ ...serverPage!.filters, page: String(page), q: serverPage!.search })}`;
   }
-  const active = rows.find((r) => r.id === selected) ?? rows[0];
+  const active = unresolved ? undefined : displayedRecord({ records, rows, selected, opened });
 
   // Without any detail the list is the whole page: rows open nothing, and there is no panel beside them.
   const withDetail = Boolean(createForm) || records.some((r) => r.detail != null);
   const withActions = records.some((r) => r.actions != null);
-  const detailOpen = withDetail && (opened || (creating && !createAsModal));
+  const detailOpen = withDetail && (opened || unresolved || (creating && !createAsModal));
   useEffect(() => {
     if (!detailOpen) return;
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || (createAsModal && creating) || (!detailAsModal && !window.matchMedia("(max-width: 1200px)").matches)) return;
       setOpened(false);
+      setUnresolved(false);
       setCreating(false);
     };
     document.addEventListener("keydown", key);
@@ -436,13 +464,13 @@ export function RecordBrowser({
         )}
       </section>
       {withDetail && detailAsModal && detailOpen ? (
-        <div className="record-detail-backdrop" aria-hidden onClick={() => { setOpened(false); setCreating(false); }} />
+        <div className="record-detail-backdrop" aria-hidden onClick={() => { setOpened(false); setUnresolved(false); setCreating(false); }} />
       ) : null}
       {withDetail && <section
         className={["panel record-detail", detailClassName].filter(Boolean).join(" ")}
         {...(detailAsModal && detailOpen ? { role: "dialog", "aria-modal": true } : {})}
         key={
-          creating && !createAsModal ? "create" : (active?.id ?? "empty")
+          creating && !createAsModal ? "create" : unresolved ? "unresolved" : (active?.id ?? "empty")
         }
       >
         <button
@@ -450,6 +478,7 @@ export function RecordBrowser({
           className="record-detail-back"
           onClick={() => {
             setOpened(false);
+            setUnresolved(false);
             setCreating(false);
           }}
         >
@@ -460,6 +489,11 @@ export function RecordBrowser({
             <h2 className="detail-title">{createLabel}</h2>
             {createForm}
           </>
+        ) : unresolved ? (
+          <EmptyState
+            title="Regjistrimi nuk u gjet"
+            description="Mund të jetë fshirë ose të mos jetë i këtij biznesi. Zgjidh një rresht nga lista."
+          />
         ) : active ? (
           // A detail from a server component arrives as a list of unkeyed children; give each a key.
           Children.toArray(active.detail)
