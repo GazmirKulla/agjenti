@@ -166,6 +166,8 @@ function idKey(id: string) {
  * (a finding): a key held by another entity (a hash collision) is never taken for a reading of this one; the entity
  * gets its longer key instead (`alternate`), or is left out (its evidence stays). Null: already offered as this
  * reading, or no id is free.
+ * Any new hashed key (another reader building keys from a hash) must pass `entity` too: without it, a collision
+ * falls through to a reading version (_r2) of the other entity.
  */
 export function readingId(key: string, dataset: Dataset, offer: Record<string, Dataset>,
   identity: { entity?: string; entities?: Record<string, string>; alternate?: string } = {}): string | null {
