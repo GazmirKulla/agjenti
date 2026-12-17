@@ -4,6 +4,10 @@ import { readStoredSurface } from "./validate";
 import { EVIDENCE_LABEL, EVIDENCE_TEXT } from "./fields";
 import { parseBlocks, storableBlocks } from "@/lib/business-assistant/blocks";
 import { surfaceText } from "./text";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AssistantMessageBody } from "@/components/business-assistant/message-blocks";
+import { formatOwnerReply } from "@/lib/business-assistant/format-reply";
 
 /**
  * owner_declared in the stored-surface protocol, prepared but not released: this version reads it, the server never
@@ -56,5 +60,25 @@ describe("owner_declared: read by this version, never stored before every client
         rows: [{ handle: "r1", id: "11111111-1111-4111-8111-111111111111", values: { a: "x" } }] } } };
     expect(readStoredSurface(records).ok).toBe(true);
     expect(storableBlocks([records], BUSINESS)).toEqual([]);
+  });
+
+  it("a client that does not know an evidence value shows the stored text in the surface's place: nothing is lost", () => {
+    // What a tab running an older version does with owner_declared: its schema rejects the value, as this version rejects
+    // one it does not know. The stored text (the surface's own text form, with its class) is then shown whole.
+    const sources = { type: "metrics", version: 1, title: "Burimet", items: [{ label: "1. Njohuri: Dërgesa", value: null, note: "Deklaruar nga ti" }] };
+    // Stored with a released value, then read by a client that does not know it (the same path, whatever the value).
+    const stored = formatOwnerReply("Dërgesa zgjat 2 ditë.", [surface("declared") as never, sources as never], BUSINESS);
+    expect(stored.blocks).toHaveLength(2);
+    const unknown = JSON.parse(JSON.stringify(stored.blocks).replace(/"evidence":"declared"/g, '"evidence":"some_future_class"'));
+    const html = renderToStaticMarkup(createElement(AssistantMessageBody, { content: stored.message, blocks: unknown, slug: "zana" }));
+    expect(html).not.toContain("presentation-surface");
+    expect(html).toContain("Koha e dërgesës (deklaruar nga klienti): 2");
+    expect(html).toContain("Dërgesa zgjat 2 ditë.");
+    expect(html).toContain("1. Njohuri: Dërgesa");
+    // This version, knowing the value, shows the surface and not the repeated text.
+    const known = renderToStaticMarkup(createElement(AssistantMessageBody, { content: stored.message, blocks: stored.blocks, slug: "zana" }));
+    expect(known).toContain("presentation-surface");
+    expect(known).toContain("Deklaruar nga klienti");
+    expect(known).not.toContain("(deklaruar nga klienti): 2");
   });
 });
