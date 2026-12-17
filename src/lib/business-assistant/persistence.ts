@@ -259,10 +259,10 @@ export const TITLE_FAILED_ATTEMPTS = 2;
  * Events recorded before `ref` was added do not count, so a conversation stuck before then gets its two attempts.
  */
 export async function titleAttemptsExhausted(access: Pick<Access, "businessId">, id: string): Promise<boolean> {
-  const { data, error } = await createServiceSupabase().from("capability_events").select("id")
+  const read = await Promise.resolve().then(() => createServiceSupabase().from("capability_events").select("id")
     .eq("capability", "assistant.conversation_title").eq("point", "failed").eq("ref", id).eq("business_id", access.businessId)
-    .limit(TITLE_FAILED_ATTEMPTS);
-  if (error || (data?.length ?? 0) < TITLE_FAILED_ATTEMPTS) return false;
+    .limit(TITLE_FAILED_ATTEMPTS)).catch(() => null);
+  if (!read || read.error || (read.data?.length ?? 0) < TITLE_FAILED_ATTEMPTS) return false;
   await recordSystem("assistant.conversation_title", "deferred", { businessId: access.businessId, ref: id, reason: "generation:attempts_exhausted" });
   return true;
 }

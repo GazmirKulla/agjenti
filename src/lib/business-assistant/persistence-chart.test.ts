@@ -3,7 +3,7 @@ const m=vi.hoisted(()=>({titleOpMissing:false,revision:1,titleGenerated:undefine
 vi.mock("@/lib/conversations/semantic-title",()=>({semanticConversationTitle:m.title}));
 vi.mock("@/lib/business-assistant/service",()=>({openTicket:vi.fn(),loadSelectedContext:vi.fn()}));
 vi.mock("@/lib/tracking/events",()=>({recordCapabilityEvents:m.events}));
-vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({from:()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{title_generated:m.titleGenerated??true},error:null})};return q;},rpc:async(_name:string,args:{p_operation:string;p_payload:{title?:string}})=>{
+vi.mock("@/lib/supabase/service",()=>({createServiceSupabase:()=>({from:()=>{const q={select:()=>q,eq:()=>q,limit:async()=>({data:[],error:null}),maybeSingle:async()=>({data:{title_generated:m.titleGenerated??true},error:null})};return q;},rpc:async(_name:string,args:{p_operation:string;p_payload:{title?:string}})=>{
  m.write(args);if(args.p_operation==="title"&&m.titleOpMissing)return {data:null,error:{message:"migo_invalid"}};if(args.p_operation==="finish"&&m.failFinish)throw new TypeError("network dropped");if(args.p_operation==="fail"&&m.rejectOutcome&&(args.p_payload as {outcome?: unknown}).outcome)return {data:null,error:{code:"23514",message:"assistant_messages_check"}};if(args.p_operation==="finish")m.revision=2;return {data:{revision:m.revision,title:args.p_payload.title},error:null};
 }})}));
 vi.mock("@/lib/supabase/server",()=>({createServerSupabase:async()=>({from:(table:string)=>{
@@ -34,7 +34,7 @@ it("stores the reply without waiting for the title, then the title with its own 
  const finish=m.write.mock.calls.find(([args])=>args.p_operation==="finish")![0];
  expect(finish.p_payload).not.toHaveProperty("title");
  expect(m.write.mock.calls.some(([args])=>args.p_operation==="title")).toBe(false);
- expect(m.title).toHaveBeenCalledWith("b",expect.arrayContaining([{role:"user",content:"Po për dërgesat jashtë?"},{role:"assistant",content:"Të sqarojmë tarifat e transportit."}]));
+ expect(m.title).toHaveBeenCalledWith("b",expect.arrayContaining([{role:"user",content:"Po për dërgesat jashtë?"},{role:"assistant",content:"Të sqarojmë tarifat e transportit."}]),"00000000-0000-4000-8000-000000000001");
  release("Transporti jashtë qytetit");
  await vi.waitFor(()=>expect(m.events).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({capability:"assistant.conversation_title",point:"stored"})])));
  const title=m.write.mock.calls.find(([args])=>args.p_operation==="title")![0];

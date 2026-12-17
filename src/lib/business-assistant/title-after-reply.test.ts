@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ title: vi.fn(), events: vi.fn(), stored: { title: "Bisedë", title_generated: false }, titleError: null as null | { message: string },
-  readError: false, calls: [] as { op: string; payload: { title?: string } }[], failed: {} as Record<string, number>, eventsError: false }));
+  readError: false, calls: [] as { op: string; payload: { title?: string } }[], failed: {} as Record<string, number>, eventsError: false, eventsThrow: false }));
 vi.mock("@/lib/conversations/semantic-title", () => ({ semanticConversationTitle: m.title }));
 vi.mock("@/lib/business-assistant/service", () => ({ openTicket: vi.fn(), loadSelectedContext: vi.fn() }));
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: m.events }));
@@ -8,6 +8,7 @@ vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: m.events }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
   from: (table: string) => {
     if (table === "capability_events") {
+      if (m.eventsThrow) throw new TypeError("network");
       const filters: Record<string, unknown> = {};
       const e = { select: () => e, eq: (k: string, v: unknown) => { filters[k] = v; return e; },
         limit: async (n: number) => m.eventsError ? { data: null, error: { message: "x" } }
@@ -26,7 +27,7 @@ import { titleAfterReply, titleOperationAvailable } from "./persistence";
 const access = { businessId: "b", userId: "u" } as never;
 const point = () => m.events.mock.calls.flatMap(([events]) => events as { capability: string; point: string; reason?: string }[]).filter(e => e.capability === "assistant.conversation_title");
 
-beforeEach(() => { vi.clearAllMocks(); m.failed = {}; m.eventsError = false; m.calls = []; m.titleError = null; m.readError = false; m.stored = { title: "Bisedë", title_generated: false }; });
+beforeEach(() => { vi.clearAllMocks(); m.failed = {}; m.eventsError = false; m.eventsThrow = false; m.calls = []; m.titleError = null; m.readError = false; m.stored = { title: "Bisedë", title_generated: false }; });
 
 describe("title after the reply: duplicate writes", () => {
   it("a title the owner set meanwhile is kept: recorded as deferred, never overwritten", async () => {
@@ -112,6 +113,13 @@ describe("title after the reply: repeated paid failures", () => {
     m.failed.c9 = 1;
     m.title.mockResolvedValue("Dërgesat");
     await titleAfterReply(access, "c9", "r2", [], Promise.resolve());
+    expect(m.title).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failure count read that throws is not a count either", async () => {
+    m.failed.c11 = 5; m.eventsThrow = true;
+    m.title.mockResolvedValue("Dërgesat");
+    await titleAfterReply(access, "c11", "r2", [], Promise.resolve());
     expect(m.title).toHaveBeenCalledTimes(1);
   });
 
