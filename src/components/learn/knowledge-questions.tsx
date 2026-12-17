@@ -33,7 +33,7 @@ function QuestionCard({ slug, request, onDone }: { slug: string; request: OpenKn
         {request.conversations.length === 1 && first.customerWords ? `: “${first.customerWords}”` : ""}
         {" · "}<Link className="inline-link" href={`/b/${slug}/inbox/${first.conversationId}`}>Biseda</Link>
       </p>}
-      <AnswerQuestion slug={slug} requestId={request.id} question={request.question} onDone={onDone} />
+      <AnswerQuestion slug={slug} requestId={request.id} question={request.question} candidates={request.candidates} onDone={onDone} />
     </div>
   </li>;
 }

@@ -21,6 +21,8 @@
  * that the suggestion was factually correct, only that the owner sent its text unchanged.
  */
 
+import { DELIVERED_STATUSES, isOwnerReply, replyChannel, type ReplyChannel } from "./owner-reply";
+
 export const SUGGESTION_WINDOW_MS = 2 * 3600_000;
 
 export type StoredSuggestion = { id: string; business_id: string; conversation_id: string; reply: string; created_at: string };
@@ -31,19 +33,14 @@ export type StoredMessage = {
 
 export const SUGGESTION_OUTCOMES = ["exact", "different", "interrupted", "superseded", "no_reply", "window_open", "nothing_suggested"] as const;
 export type SuggestionOutcomeKind = (typeof SUGGESTION_OUTCOMES)[number];
-/** Where the owner's message was written: in Agjenti.app (no sent_via), or in the channel's own app (an echo). */
-export type ReplyChannel = "agjenti" | "instagram_app" | "whatsapp_app" | "other";
+export type { ReplyChannel };
 export type SuggestionOutcome = { id: string; businessId: string; outcome: SuggestionOutcomeKind; channel: ReplyChannel | null; afterMs: number | null };
 
-const DELIVERED = new Set(["sent", "delivered", "read"]);
-const NOT_A_REPLY = new Set(["campaign", "marketing_preference"]);
-
-/** The business's own message that reached the customer: not the Agent's, not a campaign or an offer-preference notice. */
-const ownerReply = (m: StoredMessage) => m.direction === "outbound" && m.source === "staff" && DELIVERED.has(m.delivery_status ?? "")
-  && !NOT_A_REPLY.has(m.sent_via ?? "");
+const DELIVERED = new Set<string>(DELIVERED_STATUSES);
+const ownerReply = isOwnerReply;
 /** Something after which the suggestion no longer answered the latest state of the conversation. */
 const interruption = (m: StoredMessage) => m.direction === "inbound" || (m.direction === "outbound" && m.source === "agent" && DELIVERED.has(m.delivery_status ?? ""));
-const channelOf = (m: StoredMessage): ReplyChannel => !m.sent_via ? "agjenti" : m.sent_via === "instagram_app" ? "instagram_app" : m.sent_via === "whatsapp_app" ? "whatsapp_app" : "other";
+const channelOf = replyChannel;
 /** Text equality only: the same characters once whitespace runs and the Unicode form are made uniform. */
 export const sameText = (a: string, b: string) => a.normalize("NFC").replace(/\s+/g, " ").trim() === b.normalize("NFC").replace(/\s+/g, " ").trim();
 const time = (value: string) => Date.parse(value);

@@ -4,7 +4,9 @@ import { Icon } from "@/components/dashboard/icon";
 import { timeLeft } from "@/lib/knowledge/waiting-time";
 import { AnswerQuestion, AnswerResult, type AnswerDone } from "./answer-question";
 
-export type ConversationWait = { id: string; question: string; deadline: string | null };
+import type { AnswerCandidate } from "@/lib/knowledge/answer-candidates";
+
+export type ConversationWait = { id: string; question: string; deadline: string | null; candidates?: AnswerCandidate[] };
 
 /** The ids of the outgoing messages the conversation shows now, given by the thread to its wait panel. */
 export const ThreadOutbound = createContext<readonly string[]>([]);
@@ -40,7 +42,7 @@ export function KnowledgeWait({ slug, conversationId, waits }: { slug: string; c
           {left && <span className="wait-chip">{left}</span>}
         </div>
         <p className="knowledge-wait-question">{wait.question}</p>
-        <AnswerQuestion slug={slug} requestId={wait.id} question={wait.question} onDone={item => setDone(list => [{ ...item, outboundBefore: outbound }, ...list])} />
+        <AnswerQuestion slug={slug} requestId={wait.id} question={wait.question} candidates={wait.candidates} onDone={item => setDone(list => [{ ...item, outboundBefore: outbound }, ...list])} />
       </section>;
     })}
   </div>;

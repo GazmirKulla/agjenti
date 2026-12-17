@@ -39,7 +39,7 @@ export default async function LearnAgentPage({ params, searchParams }: { params:
   const state = await sourcesState(businessId).catch(() => null);
   const pendingIds = state?.review?.knowledge.map(item => item.id) ?? [];
   // Questions customers asked that the Agent did not know: they wait for the owner like the proposals do.
-  const questions: OpenKnowledgeRequest[] | null = await listOpenKnowledgeRequests(businessId).catch(() => null);
+  const questions: OpenKnowledgeRequest[] | null = await listOpenKnowledgeRequests(businessId, 20, { candidates: true }).catch(() => null);
   const waitingCount = pendingIds.length + (questions?.length ?? 0);
   const tab: Tab = tabs.some(item => item.id === rawTab) ? rawTab as Tab : "di";
   const base = `/b/${encodeURIComponent(slug)}`;
