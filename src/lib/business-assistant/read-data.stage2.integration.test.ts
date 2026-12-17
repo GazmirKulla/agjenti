@@ -482,3 +482,28 @@ describe("S2 follow-up · analytics keeps its first holder only because a repeat
     expect(JSON.stringify(inputs.at(-1))).not.toContain("\"value\":60");
   });
 });
+
+describe("owner knowledge reaches the planner with its evidence per entry (owner_declared from storage metadata)", () => {
+  it("a mixed group: each entry its own class; the source's own text, ref and edit time never reach the planner", async () => {
+    m.tables.knowledge_entries = [
+      { id: "k1", business_id: BUSINESS, title: "Dërgesa", body: "Dërgojmë brenda 2 ditëve.", intent_key: null, is_active: true, updated_at: "2026-12-10T10:00:00Z",
+        source: { kind: "owner", capturedAt: "2026-12-01T10:00:00Z" }, owner_edited_at: null },
+      { id: "k2", business_id: BUSINESS, title: "Kthimi", body: "Kthim brenda 14 ditëve.", intent_key: null, is_active: true, updated_at: "2026-12-10T10:00:00Z",
+        source: { kind: "website", ref: "https://example.test/kushtet", evidence: "TEKST-I-FAQES-SE-WEBIT", capturedAt: "2026-11-27T10:00:00Z" }, owner_edited_at: null },
+      { id: "k3", business_id: BUSINESS, title: "Pagesa", body: "Pagesa në dorëzim.", intent_key: null, is_active: true, updated_at: "2026-12-10T10:00:00Z",
+        source: { kind: "instagram", evidence: "TEKST-I-INSTAGRAMIT", notFoundAt: "2026-12-07T03:00:00Z" }, owner_edited_at: "2026-12-08T10:00:00Z" },
+      { id: "k4", business_id: BUSINESS, title: "Orari", body: "9–17.", intent_key: null, is_active: true, updated_at: "2026-12-10T10:00:00Z", source: null, owner_edited_at: null },
+    ];
+    const { error, inputs } = await turn(() => m.model.mockImplementationOnce(async () => proposal({ action: "clarify", message: "Po." })), "off");
+    expect(error).toBeUndefined();
+    const rows = ((inputs[0] as { data: { knowledge: { rows: Record<string, unknown>[] } } }).data.knowledge.rows);
+    const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+    expect(byId.k1).toMatchObject({ evidence: "owner_declared", origin: "owner" });
+    expect(byId.k2).toMatchObject({ evidence: "source_declared", origin: "website" });
+    expect(byId.k3).toMatchObject({ evidence: "owner_reviewed", origin: "instagram", stale: true });
+    expect(byId.k4.evidence).toBeUndefined();
+    for (const r of rows) { expect(r).not.toHaveProperty("source"); expect(r).not.toHaveProperty("owner_edited_at"); }
+    const sent = JSON.stringify(inputs);
+    for (const text of ["TEKST-I-FAQES-SE-WEBIT", "TEKST-I-INSTAGRAMIT", "example.test"]) expect(sent).not.toContain(text);
+  });
+});

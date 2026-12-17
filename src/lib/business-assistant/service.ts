@@ -67,6 +67,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
+import { knowledgeEvidence } from "./knowledge-evidence";
 import { applyCitations, currencyParts, currencyPartsInSurface, partsWithSources, referencedEvidence, valuesRead } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
@@ -365,7 +366,8 @@ async function readRecords(access: Access, ui: AssistantUIContext | undefined, c
     kinds.map(async (kind) => {
       const action = `${kind}_update` as Action;
       if (!access.modules.includes(moduleFor(action))) return;
-      let query = db.from(tables[kind]).select(columns[kind], { count: "exact" });
+      // Knowledge: its stored source too, only to derive its evidence class below (the source's own text never leaves here).
+      let query = db.from(tables[kind]).select(kind === "knowledge" ? `${columns[kind]},source,owner_edited_at` : columns[kind], { count: "exact" });
       query =
         kind === "profile"
           ? query.eq("id", access.businessId)
@@ -388,13 +390,17 @@ async function readRecords(access: Access, ui: AssistantUIContext | undefined, c
         rows: (data ?? [])
           .slice(0, 60)
           .filter((r) => kind !== "knowledge" || r.intent_key !== "service")
-          .map((r) =>
-            Object.fromEntries(
+          .map((r) => {
+            const row = Object.fromEntries(
               Object.entries(r).filter(
-                ([k]) => !["google_event_id", "google_calendar_id"].includes(k),
+                ([k]) => !["google_event_id", "google_calendar_id", "source", "owner_edited_at"].includes(k),
               ),
-            ),
-          ),
+            );
+            if (kind !== "knowledge") return row;
+            // Per entry, never per group: one group can mix the owner's own entries and imported ones.
+            const { evidence, origin, stale } = knowledgeEvidence(r.source, r.owner_edited_at);
+            return { ...row, ...(evidence ? { evidence } : {}), ...(origin ? { origin } : {}), ...(stale ? { stale: true } : {}) };
+          }),
       };
     }),
   );

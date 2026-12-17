@@ -41,7 +41,9 @@ import { orderCountry } from "@/lib/orders/fulfillment-view";
  */
 
 /** What a fact is: who established it and how far it may be trusted. */
-export const EVIDENCE_CLASSES = ["verified", "customer_declared", "ai_interpretation", "recurring_observation", "hypothesis", "measured_outcome", "lesson"] as const;
+/** owner_declared, owner_reviewed, source_declared: knowledge entries by their stored source (knowledge-evidence.ts). */
+export const EVIDENCE_CLASSES = ["verified", "customer_declared", "ai_interpretation", "recurring_observation", "hypothesis", "measured_outcome", "lesson",
+  "owner_declared", "owner_reviewed", "source_declared"] as const;
 export type EvidenceClass = (typeof EVIDENCE_CLASSES)[number];
 /** Whether a fact still holds as read: current, older than its source's validity, replaced or set aside, or partial. */
 export type Standing = "current" | "stale" | "superseded" | "incomplete";

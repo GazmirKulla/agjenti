@@ -11,6 +11,7 @@ import { readSurface } from "@/lib/presentation/validate";
 const CLASS_LABEL: Record<EvidenceClass, string> = {
   verified: "Fakt i verifikuar", customer_declared: "Thënë nga klienti", ai_interpretation: "Interpretim i AI-së",
   recurring_observation: "Vëzhgim i përsëritur (AI)", hypothesis: "Hipotezë (AI)", measured_outcome: "Rezultat i matur", lesson: "Mësim (AI)",
+  owner_declared: "Deklaruar nga ti", owner_reviewed: "Nga një burim, ndryshuar nga ti", source_declared: "Nga një burim (jo nga ti), pa rishikim",
 };
 /** A cite or quote marker as the reader results give it (c1, q1 …): a format, like an id, never read for meaning. */
 const MARKER = /\s?\[([cq]\d{1,3})\]/g;
