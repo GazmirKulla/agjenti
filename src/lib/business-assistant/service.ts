@@ -29,6 +29,7 @@ import { loadAssistantWorkflow, prepareWorkflow, executeWorkflow, simulateAutoma
 import { buildAutomationProposal, automationMessage, type AutomationProposal } from "./automation-proposal";
 import { summarizeWorkflowChanges } from "./semantic-summary";
 import { toActionPlan, type ActionPlan } from "./action-plan";
+import { callUsage, fingerprint, modelId, PLANNER_CACHE_SETTINGS, reconcilePlannerCalls, type PlannerCall } from "./planner-calls";
 /** Prompt text: prompts/asistenti/pjeset/workflow-rregullat (bashkë me pjesët e workflow-t).md */
 export const workflowInstructions = () => `${workflowPlanningContract()} ${automationInstructions()} ${baseWorkflowInstructions()} ${actionPlanInstructions()} ${prompt("asistenti/pjeset/workflow-rregullat")}`;
 
@@ -45,6 +46,7 @@ import { narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, ty
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
 import { dispositionCounts, emitUnit, READ_DATA_READERS, withReadData, type ReadUnit } from "./read-data";
 import OpenAI from "@/lib/ai/openai";
+import type { ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
 import { randomUUID } from "node:crypto";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { customProcessRefusal } from "./custom-process-policy";
@@ -264,6 +266,8 @@ type Planning = {
   readers: ReaderTurn; usage: { calls: number; input: number; output: number; cached: number; reasoning: number };
   /** Planner model calls begun (usage.calls counts those that returned a response). */
   modelStarted: number;
+  /** Each planner call as begun, in order: attempt, duration, model, fingerprints and its own usage (planner-calls.ts). */
+  calls: PlannerCall[];
   /** Progressive Verified Data (read-data.ts): the allowlisted readings whose datasets this request collected, in order. */
   readUnits: ReadUnit[];
   /** Why planning stopped without an answer, as a code (never text): set where it gives up, recorded by trackPlanning. */
@@ -547,11 +551,16 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
   planning.offered = offered ? Object.keys(offered) : undefined;
   try {
     planning.modelStarted++;
-    const response = await timed(access, "planner_model", () => client.responses.create({
+    const instructions = OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external");
+    const call: PlannerCall = { attempt, ms: 0, model: null, status: "failed", schema: "", instructions: fingerprint(instructions),
+      cache: { ...PLANNER_CACHE_SETTINGS }, input: null, cached: null, output: null, reasoning: null };
+    planning.calls.push(call);
+    const begun = performance.now();
+    const request: ResponseCreateParamsNonStreaming = {
       model: modelFor("assistant"),
       store: false,
       max_output_tokens: 9000,
-      instructions: OWNER_ASSISTANT_PROMPT(access.modules, access.catalogSource === "external"),
+      instructions,
       input: JSON.stringify({
         assistant: { name: readPersonalAssistantName(planning.assistantName) ?? defaultPersonalAssistantName },
         // The business's own clock (businesses.timezone, as analytics reads it); timezone stays the zone of bookings.
@@ -593,7 +602,11 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
           ),
         },
       },
-    }));
+    };
+    call.schema = fingerprint(JSON.stringify((request.text?.format as { schema?: unknown } | undefined)?.schema));
+    const response = await timed(access, "planner_model", () => client.responses.create(request))
+      .finally(() => { call.ms = Math.round((performance.now() - begun) * 10) / 10; });
+    Object.assign(call, callUsage(response.usage), { model: modelId(response.model), status: response.status === "completed" ? "completed" : "incomplete" });
     planning.usage.calls++;
     planning.usage.input += response.usage?.input_tokens ?? 0;
     planning.usage.output += response.usage?.output_tokens ?? 0;
@@ -1151,7 +1164,7 @@ export async function planRequest(
     throw new AssistantError("Asistenti AI nuk është konfiguruar ende.");
   const read = await atStage("context", () => timed(access, "context", () => readPlanning(access, ui, pendingToken, recoveredPlan, planningPreferences)));
   const planning: Planning = { access, text, history, materials, assistantName, ui, recoveredPlan, ...read, repairs: { workflow: 0, proposal: 0 }, searchKeys: [], resultBlocks: [],
-    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, modelStarted: 0, readUnits: [], // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
+    readers: newReaderTurn(), usage: { calls: 0, input: 0, output: 0, cached: 0, reasoning: 0 }, modelStarted: 0, calls: [], readUnits: [], // Model-composed replies follow the business's "Raporti i përbërë" switch (businesses.assistant_surfaces), on by the
     // owner's decision for Zana Store on 2026-12-11; off, the turn is exactly today's.
     surfaces: false };
   const display = await timed(access, "context", () => assistantDisplay(createServiceSupabase(), access.businessId));
@@ -1197,7 +1210,12 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
   console.info("[assistant.planning]", JSON.stringify({ business: planning.access.businessId, ms, answered,
     ...(failure ? { failure: failure.reason, issues: failure.issues ?? [] } : {}), modelStarted: planning.modelStarted, modelCalls: usage.calls,
     repairs: planning.repairs,
-    tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning }, searches: planning.readers.kinds,
+    tokens: { input: usage.input, output: usage.output, cached: usage.cached, reasoning: usage.reasoning },
+    // Per call (planner-calls.ts): which attempt, how long, which model, the schema and instructions fingerprints, the
+    // cache settings sent and its own tokens (null: not reported). usage says whether the calls add up to tokens above.
+    calls: planning.calls.map(c => [c.attempt, c.ms, c.status, c.model, c.schema, c.instructions, c.input, c.cached, c.output, c.reasoning]),
+    cache: PLANNER_CACHE_SETTINGS, usage: reconcilePlannerCalls(planning.calls, usage),
+    searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
     cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
     // Analytics and other datasets on the turn: shapes and sizes only, never values.
