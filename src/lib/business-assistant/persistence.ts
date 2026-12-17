@@ -25,7 +25,7 @@ import { AssistantError } from "./model";
 function refusal(error: unknown) {
   return error instanceof OperationError || error instanceof AssistantError ? ` ${error.message.slice(0, 300)}` : "";
 }
-import { safePlanSnapshot, modelHistory, retainedPlanForReply, type PlanningPreferences, type RecoverablePlan, type ConversationView, type StoredConversation, type StoredMessage, type StoredPlan } from "./persistence-model";
+import { nextPlanSnapshot, safePlanSnapshot, modelHistory, retainedPlanForReply, type PlanningPreferences, type RecoverablePlan, type ConversationView, type StoredConversation, type StoredMessage, type StoredPlan } from "./persistence-model";
 import { raisedCode, type DatabaseError } from "@/lib/supabase/errors";
 
 export { PersistenceError };
@@ -183,16 +183,12 @@ export async function persistedTurn(
     const retained = retainedPlanForReply(view.plan?.snapshot, data);
     // Briefings, chart replies and onboarding answers are informational: no plan revision.
     const informational = Boolean(data.briefing || data.onboarding || data.reportChart);
-    const snapshot = informational ? undefined : safePlanSnapshot({
-      ...retained, version: 1, request: retained?.request ?? input.content, context: data.recoveryContext ?? context, message: data.message,
-      ...(data.actionPlan ? { actionPlan: data.actionPlan } : {}),
-      ...(data.preview ? { preview: data.preview } : {}),
-      ...(ticket?.before && targetKind && ["product", "service", "knowledge", "agent", "booking", "profile"].includes(targetKind) ? { target: { kind: targetKind, id: ticket.id,
-        updatedAt: typeof ticket.before.updated_at === "string" ? ticket.before.updated_at : undefined,
-        revision: typeof ticket.before.revision === "number" ? ticket.before.revision : undefined } } : {}),
-      ...(data.configuration ? {configuration:data.configuration} : {}),
-      ...(data.workflow?.proposed ? { visualDraft: { graph: data.workflow.proposed, revision: data.workflow.workspace.revision } } : {}),
-    });
+    const target = ticket?.before && targetKind && ["product", "service", "knowledge", "agent", "booking", "profile"].includes(targetKind) ? { kind: targetKind, id: ticket.id,
+      updatedAt: typeof ticket.before.updated_at === "string" ? ticket.before.updated_at : undefined,
+      revision: typeof ticket.before.revision === "number" ? ticket.before.revision : undefined } : undefined;
+    const snapshot = informational ? undefined : nextPlanSnapshot(retained, { message: data.message, actionPlan: data.actionPlan, preview: data.preview,
+      configuration: data.configuration, visualDraft: data.workflow?.proposed ? { graph: data.workflow.proposed, revision: data.workflow.workspace.revision } : undefined },
+      input.content, data.recoveryContext ?? context, target);
     const blocks = data.saved || data.onboarding?.question ? [] : storableBlocks(data.blocks, access.businessId);
     const title = view.conversation.title_generated === false
       ? await timed(access, "title", () => semanticConversationTitle(access.businessId, [...history, { role: "user", content: input.content }, { role: "assistant", content: data.message ?? "" }])) : null;

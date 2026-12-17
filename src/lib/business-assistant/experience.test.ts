@@ -41,7 +41,7 @@ describe("summarizeExperience", () => {
 
   it("reports feedback, findings and continuations as observed counts", () => {
     const facts = summarizeExperience({ ...empty, readingFeedback: [{ readingId: "r1", choice: "incorrect" }, { readingId: "r2", choice: "useful" }],
-      noticeFeedback: [{ kind: "unanswered_customer", state: "dismissed" }], findings: [{ id: "f1", level: "pattern", timesObserved: 3, customers: 4 }],
+      noticeFeedback: [{ kind: "unanswered_customer", state: "dismissed" }], findings: [{ id: "f1", level: "pattern", timesObserved: 3, customers: ["a", "b", "c", "d"] }],
       continuations: [{ id: "c1", state: "concluded", resultCode: "no_action" }] }).facts;
     expect(facts.map(f => [f.subject, f.label, f.counts])).toEqual([
       ["feedback:readings", "observed", { incorrect: 1, useful: 1 }],

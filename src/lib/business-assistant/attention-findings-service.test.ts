@@ -114,9 +114,12 @@ describe("what the owner is shown", () => {
   });
 
   it("states support as customers out of those who wrote, never as a share", () => {
-    expect(supportText({ level: "pattern", safety: false, support: { customers: 4, of: 23, contradicting: 2, unrelated: 0, allRuns: 4, timesObserved: 1 } }))
+    expect(supportText({ level: "pattern", safety: false, support: { customers: 4, exact: true, of: 23, contradicting: 2, unrelated: 0, allRuns: 4, allRunsExact: true, timesObserved: 1 } }))
       .toBe("4 klientë nga 23 që shkruan · 2 mesazhe kundër");
-    expect(supportText({ level: "hypothesis", safety: true, support: { customers: 1, of: null, contradicting: 0, unrelated: 0, allRuns: 1, timesObserved: 1 } })).toBe("1 klient");
+    // A quote without an identified customer makes the count a lower bound, never an extra customer.
+    expect(supportText({ level: "pattern", safety: false, support: { customers: 2, exact: false, of: 46, contradicting: 0, unrelated: 0, allRuns: 2, allRunsExact: false, timesObserved: 1 } }))
+      .toBe("të paktën 2 klientë nga 46 që shkruan");
+    expect(supportText({ level: "hypothesis", safety: true, support: { customers: 1, exact: true, of: null, contradicting: 0, unrelated: 0, allRuns: 1, allRunsExact: true, timesObserved: 1 } })).toBe("1 klient");
   });
 
   it("gives the reading every record with its ref, and says when the read was partial", () => {

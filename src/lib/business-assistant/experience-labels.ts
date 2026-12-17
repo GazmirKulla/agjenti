@@ -18,7 +18,7 @@ const COUNT_TEXT: Record<string, string> = {
   rejected: "refuzuar", expired: "skaduar", improved: "u përmirësua", no_change: "pa ndryshim", pending: "në pritje të matjes", inconclusive: "pa përfundim",
   execution_uncertain: "kryerja e pasigurt", not_measurable: "e pamatshme", followed: "u ndoq", useful: "i dobishëm", not_useful: "jo i dobishëm",
   incorrect: "i pasaktë", acknowledged: "parë", dismissed: "hequr", snoozed: "shtyrë", resolved: "zgjidhur", recurring: "të përsëritura",
-  customers: "klientë", level_pattern: "të përsëritura te disa klientë", level_association: "lidhje mes dy gjërave", level_hypothesis: "hipoteza",
+  customers: "klientë", customers_at_least: "klientë të paktën (pa ata që nuk u identifikuan)", level_pattern: "të përsëritura te disa klientë", level_association: "lidhje mes dy gjërave", level_hypothesis: "hipoteza",
   waiting: "presin përgjigje", ready: "gati", resuming: "po përgatiten", resumed: "u përgatitën", concluded: "pa veprim", superseded: "vetëm për klientët",
   cancelled: "mbyllur pa përgjigje",
 };

@@ -91,29 +91,40 @@ function followUpDatasets(out: Output, businessId: string, timezone?: string): R
 
 /** Findings offered as cards, in the reader's order (safety first, then still observed, then newest); within LIMITS.datasets. */
 const FINDINGS_OFFERED = 4;
-/** A dataset label (≤ 200): the finding's kind and date as the reader cites it, then what was found. A statement that
- * does not fit ends with "…", so a shortened one is never read as the whole finding. */
-function findingLabel(f: Output["facts"][number]) {
+/** A dataset label (≤ 200): the finding's kind and date as the reader cites it, then what was found, then what the number
+ * counts. A statement that does not fit ends with "…", so a shortened one is never read as the whole finding; what the
+ * number counts is never cut, so a lower bound always says so next to its value. */
+function findingLabel(f: Output["facts"][number], counts: string) {
   const statement = str(f.text);
-  if (!statement) return `${f.cite!.label} · klientët e lexuar`;
-  const label = `${f.cite!.label}: ${statement}`;
-  return label.length <= 200 ? label : `${label.slice(0, 199).trimEnd()}…`;
+  const head = statement ? `${f.cite!.label}: ${statement}` : f.cite!.label;
+  const room = 200 - counts.length;
+  return `${head.length <= room ? head : `${head.slice(0, room - 1).trimEnd()}…`}${counts}`;
 }
 
+/**
+ * Each offered finding's support as one count (scalar), never as a split of the customers read. A split cannot be drawn
+ * faithfully from what is stored: supporters are identified customers (a lower bound when a quote has no identified
+ * customer or the evidence is at its cap, customer-count.ts); the customers read in that window count every unidentified
+ * writer as one; and what contradicts a finding is counted in quotes, not customers. Subtracting them would place
+ * uncertain supporters among "others" and mix units. So the value is the supporters, labelled "të paktën" when it is a
+ * lower bound, and the note gives the window's customers and the contradicting quotes, each in its own unit. Safe to
+ * show before the answer: the dataset carries its own bound, evidence class and staleness.
+ */
 function discoveryDatasets(out: Output, businessId: string, timezone?: string): Record<string, Dataset> {
   const data: Record<string, Dataset> = {};
   const findings = out.facts.filter(f => f.cite?.type === "finding" && f.values?.support).slice(0, FINDINGS_OFFERED);
   findings.forEach((f, i) => {
-    const s = f.values!.support as { customers?: unknown; ofCustomers?: unknown; contradicting?: unknown };
-    const supports = num(s.customers) ?? 0, contradicting = num(s.contradicting) ?? 0, of = num(s.ofCustomers) ?? 0;
-    const rest = Math.max(0, of - supports - contradicting);
-    if (!of) return;
+    const s = f.values!.support as { customers?: unknown; exact?: unknown; ofCustomers?: unknown; contradictingQuotes?: unknown };
+    const supports = num(s.customers);
+    if (supports === null) return;
+    const exact = s.exact === true, of = num(s.ofCustomers), against = num(s.contradictingQuotes) ?? 0;
+    const note = [of ? `Klientë që shkruan në atë lexim: ${of}.` : null, against ? `Citime kundër: ${against}.` : null,
+      exact ? null : "Disa citime nuk kanë klient të identifikuar, ndaj mund të jenë më shumë.",
+      f.standing === "stale" ? "Nuk u pa në leximin e fundit." : null].filter(Boolean).join(" ");
     // Who supports a finding is the discovery run's reading of the conversations: AI interpretation, never a verified record.
-    data[`finding${i + 1}_support`] = { shape: "distribution", provenance: { ...provenance("discovery", businessId, !out.complete, timezone), evidence: "ai_interpretation" },
-      label: findingLabel(f),
-      note: `Klientë të lexuar: ${of}.${f.standing === "stale" ? " Nuk u pa në leximin e fundit." : ""}`,
-      parts: ([{ key: "supports", label: "E mbështesin", tone: "success", value: supports }, { key: "contradicts", label: "E kundërshtojnë", tone: "danger", value: contradicting },
-        { key: "other", label: "Të tjerë", tone: "muted", value: rest }] as const).map(part => ({ ...part })).filter(part => part.value > 0) };
+    data[`finding${i + 1}_support`] = { shape: "scalar", provenance: { ...provenance("discovery", businessId, !out.complete || !exact, timezone), evidence: "ai_interpretation" },
+      label: findingLabel(f, exact ? " · klientë që e mbështesin" : " · klientë që e mbështesin, të paktën"), unit: "count", value: supports,
+      ...(note ? { note: note.slice(0, 160) } : {}) };
   });
   return data;
 }

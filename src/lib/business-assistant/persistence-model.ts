@@ -48,6 +48,27 @@ export function retainedPlanForReply(prior: RecoverablePlan | undefined, reply: 
   return !reply.replacePlan && !reply.saved && !reply.token && !reply.actionPlan && !reply.preview && hasRecoverableWork(prior) ? prior : undefined;
 }
 
+/**
+ * The plan stored after a reply. A plan kept from an earlier turn (retainedPlanForReply) keeps its own request and its
+ * own message: an answer given since is in the history, never written into the plan, so a later reference to "the plan"
+ * reads what the plan said, not the newest answer. Production, 16 December: a seven-day request was stored with the
+ * next turns' one-hour advice as its message, and "two actions from the plan" quoted that advice as the plan's.
+ * A reply that makes new plan content of its own (a configuration, a proposed draft) stores its own message.
+ */
+export function nextPlanSnapshot(retained: RecoverablePlan | undefined, reply: { message?: string; actionPlan?: ActionPlan; preview?: Preview;
+  configuration?: RecoverablePlan["configuration"]; visualDraft?: RecoverablePlan["visualDraft"] }, request: string,
+  context: AssistantUIContext | undefined, target?: RecoverablePlan["target"]): RecoverablePlan {
+  const ownContent = !retained || reply.actionPlan || reply.preview || reply.configuration || reply.visualDraft;
+  return safePlanSnapshot({
+    ...retained, version: 1, request: retained?.request ?? request, context, message: ownContent ? reply.message : retained.message,
+    ...(reply.actionPlan ? { actionPlan: reply.actionPlan } : {}),
+    ...(reply.preview ? { preview: reply.preview } : {}),
+    ...(target ? { target } : {}),
+    ...(reply.configuration ? { configuration: reply.configuration } : {}),
+    ...(reply.visualDraft ? { visualDraft: reply.visualDraft } : {}),
+  });
+}
+
 /** A whitelist at the envelope boundary plus recursive secret-key rejection.
  * Display text is untrusted user/model content, never evidence of execution. */
 export function safePlanSnapshot(input: RecoverablePlan): RecoverablePlan {
@@ -62,7 +83,13 @@ export function safePlanSnapshot(input: RecoverablePlan): RecoverablePlan {
 /** Bound descriptive recovery input separately from the durable snapshot.
  * Large drafts remain reviewable but must be narrowed before another model turn. */
 export function modelPlanContext(plan: RecoverablePlan, preferences: PlanningPreferences = {}) {
-  const context = { ...safePlanSnapshot(plan), planningPreferences: preferences };
+  // The plan as the model reads it: its request and its stored work, never a message. A message is the text of one
+  // reply, which the history already carries in its place; kept here it outlives the history and can pair a plan with
+  // a reply it never gave (snapshots stored before nextPlanSnapshot hold the latest reply, even an old question) or
+  // keep an old question alive after the history has moved on. Leaving it out needs no rewrite of stored snapshots.
+  const { message: _message, ...described } = safePlanSnapshot(plan);
+  void _message;
+  const context = { ...described, planningPreferences: preferences };
   if (new TextEncoder().encode(JSON.stringify(context)).length > 64000)
     throw new Error("Plani i rikthyer është tepër i madh për një kërkesë. Rishikoje dhe nis një bisedë me një pjesë më të vogël.");
   return context;

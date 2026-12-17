@@ -46,8 +46,9 @@ const date = (value: string | null) => value ? new Date(value).toLocaleDateStrin
 
 /** The support line: who it rests on, out of whom, and what speaks against it; never a share. */
 export function supportText(finding: Pick<OwnerFinding, "support" | "level" | "safety">) {
-  const { customers, of, contradicting } = finding.support;
-  const base = `${customers === 1 ? "1 klient" : `${customers} klientë`}${of ? ` nga ${of} që shkruan` : ""}`;
+  const { customers, exact, of, contradicting } = finding.support;
+  // Not exact: some quotes have no identified customer (customer-count.ts), so the count is a lower bound.
+  const base = `${exact ? "" : "të paktën "}${customers === 1 ? "1 klient" : `${customers} klientë`}${of ? ` nga ${of} që shkruan` : ""}`;
   return [base, contradicting ? `${contradicting} ${contradicting === 1 ? "mesazh" : "mesazhe"} kundër` : null].filter(Boolean).join(" · ");
 }
 
@@ -143,7 +144,7 @@ export function FindingsList({ slug, view, saving, error, onChoose }: { slug: st
             {finding.recommendation && <p className="attention-analysis-field"><span>Mund ta shqyrtosh</span>{finding.recommendation}</p>}
             {finding.recommendation && <ProposedAction slug={slug} source={{ kind: "finding", id: finding.id }} />}
             <small className="attention-finding-meta">
-              {finding.support.timesObserved > 1 ? `Parë në ${finding.support.timesObserved} lexime javore · ${finding.support.allRuns} klientë gjithsej` : `Parë për herë të parë më ${date(finding.firstSeenAt)}`}
+              {finding.support.timesObserved > 1 ? `Parë në ${finding.support.timesObserved} lexime javore · ${finding.support.allRunsExact ? "" : "të paktën "}${finding.support.allRuns} klientë gjithsej` : `Parë për herë të parë më ${date(finding.firstSeenAt)}`}
               {finding.window.coverage !== null && finding.window.coverage < 1 && ` · u lexuan ${Math.round(finding.window.coverage * 100)}% e mesazheve të klientëve`}
               {` · mesazhi më i ri ${date(finding.newestSupportAt)}`}
             </small>

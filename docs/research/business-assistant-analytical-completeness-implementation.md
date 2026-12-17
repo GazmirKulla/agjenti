@@ -723,3 +723,220 @@ notices, P2-4 citation counts on the kept path.
 **`abef5e5c` container log: lost.**
 - The request ran at 18:01:57 UTC. Later deploys replaced the container.
 - The 3,998 question remains open.
+
+## 12. Production baseline: Zana Store, 16 December 23:25–23:30 UTC (00:25–00:30 Europe/Tirane, 17 December)
+
+**Source.**
+- Container log (`[assistant.planning]`, `[assistant.timing]`), saved before any restart to
+  `agjenti-untracked-backup-20261216/runtime-log-20261217-zana-eval.log`, outside the repo.
+- `capability_events`, `assistant_messages`, `assistant_plan_snapshots`: read-only.
+- Deployed `fd1d81fa`, `ASSISTANT_STREAM=on`, model `gpt-5.6-luna`.
+- Eight manual turns in one conversation, plus one turn a minute earlier (`f0f22491`, another conversation, the same
+  seven-day plan question).
+
+### 12.1 Per turn
+
+| Request | Question | Outcome | Total s | Model s | Calls | Reads | Input | Cached | Output | Reasoning | Presentation |
+|---|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|
+| `f0f22491` | Seven-day plan (separate conversation) | answer, 2,302 characters | 29.5 | 27.6 | 3 | analytics | 71,731 | 9,554 | 2,618 | 1,312 | rejected `unreachable:intro` |
+| `d0cb7aa9` | This month | answer | 16.5 | 14.0 | 4 | analytics ×3 | 96,341 | 9,554 | 1,233 | 554 | composed |
+| `296fb9b2` | Compare months | answer | 16.2 | 14.1 | 3 | analytics ×2 | 72,873 | 9,554 | 1,410 | 820 | `message_kept:2` |
+| `1b411e67` | Three obstacles | answer | 17.2 | 14.8 | 3 | discovery, follow_up | 76,010 | 9,554 | 1,589 | 752 | declined |
+| `606458fd` | **Seven-day plan** | **`automation_plan`**: agent-capability plan, fixed 121-character message | **43.0** | 32.7 | 4 | discovery, follow_up, action_outcome | 106,786 | 29,250 | 3,601 | 1,455 | none (finish not run) |
+| `da25e156` | Questions vs products | answer | 12.3 | 10.4 | 3 | analytics ×2 | 76,095 | 19,108 | 1,034 | 445 | `message_kept:2` |
+| `1e1ce4b5` | What we learned | answer | 19.1 | 17.0 | 4 | discovery, action_outcome (empty), experience | 105,041 | 29,246 | 1,708 | 833 | declined |
+| `09766660` | One hour today | answer | 25.3 | 23.0 | 4 | follow_up, understanding (+1 repeat refused) | 107,039 | 29,238 | 2,213 | 1,401 | declined |
+| `8ac089f9` | Two actions "from the plan" | answer | 15.3 | 13.3 | 3 | follow_up, order_detail | 84,696 | 19,396 | 1,225 | 718 | declined |
+
+### 12.2 Aggregates (the eight turns, `d0cb7aa9` … `8ac089f9`)
+
+**Latency.**
+- Total per turn: median about 16.9 s, range 12.3–25.3 s; 43.0 s for the misrouted plan.
+- The planner model is 85–90 % of every turn.
+- The conversation-relation step adds 1.2–1.65 s per follow-up turn.
+- The title adds 1.5–1.7 s on the first turn of a conversation.
+- `606458fd` has 8.2 s it cannot account for (`otherMs`), together with `workflow_semantic_review_failed invalid_response`.
+- Readers take 0.15–0.6 s, persistence 27–73 ms, billing 5–10 ms.
+
+**Tokens.**
+
+| | Total | Per turn | Note |
+|---|---:|---:|---|
+| Input | 724,881 | ≈ 90.6 K | |
+| Cached input | 154,900 | | 21.4 % of input. The cached prefix is 9.5 K on a new conversation, ≈ 19–29 K later in it. |
+| Output | 14,013 | | |
+| Reasoning | 6,978 | | Within output |
+| Planner calls | 28 | 3–4 | Plus 1 relation call per follow-up, 2 titles and 1 failed workflow review |
+
+**Streaming.**
+- 9 of 9 `stream: completed`, 0 disconnects, 0 failures.
+- The durable `begin` took 17–41 ms. The phases before it put `begun` about 0.1–0.2 s after the request; this is
+  inferred from the phase order, with no emission timestamp.
+- Browser receipt is not measured server-side.
+
+**Billing and persistence.**
+- Each request has exactly one stored assistant reply, marked `charged`.
+- The monthly counter is 392, against 96 charged plus 294 legacy replies this month. 2 units are unexplained by that
+  query.
+
+**Narrative and Generative UI.**
+- No `replaced:` and no `message_longer:` in these turns: no narrative replaced a message.
+- 3 composed views (2 `message_kept:2`), 4 declined, 1 rejected (`f0f22491`).
+
+### 12.3 Defects found (fixed on `fix/assistant-routing-correctness`, §13)
+
+1. **The seven-day plan was routed to `automation_plan`.** The model's message and its three reads were replaced by a
+   fixed sentence and an agent-capability plan.
+2. **"10 customers across discoveries" from the experience reader.** It sums each finding's supporters; the distinct
+   count is 7.
+3. **The planner gets `now` in UTC.** The narrative said "16 December" where the analytics (business-local) said 1–17
+   December.
+4. **The follow-up "from the plan above" repeated the one-hour answer** while attributing it to the plan, which held
+   none of those actions.
+
+Deferred: duplicated quotations (the model writes the words and the quote marker); latency of the relation step and
+the failed workflow review.
+
+## 13. Four correctness fixes (branch `fix/assistant-routing-correctness`, local, not deployed)
+
+### 13.1 P1.1: advice versus configuration of the customer agent
+
+**Root cause.**
+- `plani-i-veprimeve.md` defined `automation_plan` as "read-only advice or planning about what the customer-facing agent
+  should do".
+- A sales plan whose actions include answering and following up with customers fits that wording, so the model chose it.
+- On that path (`planAutomation`) the server replaces the model's message with a fixed sentence and never runs `finish`.
+  The three reads and every citation were dropped.
+- The fixed sentence is deliberate: an existing test refuses model text such as "everything was activated" on this path.
+
+**Change (instructions only, no new call, no new action).** The action-plan part now names four kinds of request,
+decided by who would act and what was asked, never by words such as plan, prepare, improve or sales:
+
+| Kind of request | Action |
+|---|---|
+| Advice, a plan or recommendations for the business | answer (`clarify`) resting on the evidence read |
+| Business changes for approval | `operation` / `operation_plan` (unchanged) |
+| Configuring the customer agent | `configuration_apply`, or `automation_plan` only for planning the agent's own conversation behaviour |
+| Running an existing action | `operation` |
+
+An unclear case is asked about.
+
+**Not done, by design.**
+- There is no server-side conversion of an `automation_plan` into an answer. The server cannot tell the two apart
+  without interpreting the request (AGENTS.md).
+- A conversion would also turn an explicit agent request into advice.
+- When the model still misroutes, the plan stays read-only and claims nothing. The evidence of that turn is still not
+  shown.
+
+**Fixtures** (`analytical-completeness.fixtures.integration.test.ts`, "advice, configuration and ambiguity stay apart"):
+- The exact production request and its English version, answered as advice after two reads: plan kept, sources
+  resolved, no action plan, no write.
+- The production misroute: read-only, no activation claim, no ticket.
+- Explicit agent-behaviour requests in Albanian and English: still an action plan, nothing saved.
+- An ambiguous request: a question with choices.
+- The instructions carry the boundary.
+
+### 13.2 P1.2: one count of customers behind findings
+
+**Verified in production (read-only).**
+- `business_attention_findings.customers` is cumulative over a finding's readings.
+- The writer builds it from every supporting quote before the evidence is cut to 40, so it is complete for
+  identified customers.
+- A quote whose window line has no customer is stored as one `null` entry, so an anonymous group counts as one
+  "customer". All 3 findings at Zana have one: lists of 3, 4 and 3 hold 7 identified customers and 3 nulls.
+- The experience reader summed the lengths (10) and labelled the sum a verified fact.
+- The panel's "3 of 46" also counted the null.
+
+**Change.** `customer-count.ts` is used by the findings panel, the discovery reader and the experience (Mësimet and its
+reader):
+- each identified customer counts once;
+- an unidentified supporter is never another person, since they may be an identified customer on another channel;
+- with one, or with a list at its cap, the count is a lower bound (`exact: false`, "të paktën");
+- support counts are never added.
+
+**Labels.**
+- The experience reader's findings fact is now `ai_interpretation`, not `verified`, with its basis.
+- The experience counts name a lower bound `customers_at_least`.
+- The discovery aggregate is offered again at Zana, as a lower bound (7, `exact: false`).
+- Identities never leave the server.
+
+**Effect.**
+- At Zana, the experience count becomes "at least 7"; the panel shows "të paktën 2/3/2".
+- The experience hash changes, so the next weekly reflection for affected businesses is not skipped: one reflection
+  call each, within its existing budget.
+
+### 13.3 P2.1: the business's own clock
+
+**Root cause.**
+- The planner received `now` as a UTC instant.
+- Its `timezone` came from the booking calendar, or a fixed Tirana default when bookings were off.
+- The canonical zone is `businesses.timezone`: `not null`, default `Europe/Tirane`, read by analytics, the briefing and
+  Home.
+
+**Change.**
+- `now` is `businessClock(...)` from `analytics/periods.ts` (Temporal): `{ local, date, weekday, timezone, offset, utc }`
+  from `businesses.timezone`. That zone is already read with the turn's display row: no new query.
+- It falls back to the planning zone, then to UTC, and the clock always names its zone.
+- `timezone` stays the booking zone.
+- Analytics periods are unchanged.
+
+**Tests.**
+- The production instant: 23:26:12Z gives 17 December 00:26, matching the resolver's "today".
+- New York, Tokyo, and Kolkata at its half-hour midnight.
+- Both daylight-saving changes of 2026 in Tirana.
+- An unknown zone throws, so the caller falls back.
+- Planner input for a Tirana business and for a New York one.
+
+### 13.4 P2.2: a reference to an earlier plan
+
+**Root cause (deterministic).**
+- A retained plan snapshot kept its request and action plan, but took each later reply as its `message`.
+- On the last production turn `recoveredPlan` paired the seven-day request with the one-hour advice. The model then
+  attributed that advice to "the plan".
+
+**Change.**
+- `nextPlanSnapshot` (persistence-model.ts, extracted from persistence.ts): a retained plan keeps its own message.
+- A reply with plan content of its own (action plan, preview, configuration, proposed draft) stores its own.
+- The display is unaffected: the panel shows a snapshot's message only after a saved change.
+- One instruction: take an earlier plan from that turn, say when it does not contain what is asked, and never attribute
+  other recommendations to it.
+
+**Regression.** The exact production sequence through the snapshot functions:
+1. agent plan;
+2. two unrelated answers and the one-hour advice;
+3. `modelPlanContext` carries the plan's request and message, never the advice.
+
+### 13.5 Size and calls
+
+**Instructions.** 47,865 → 49,052 characters (+1,187, +2.5 %, about +300 tokens).
+- They are static, so they stay in the cached prefix after the first turn.
+- The prefix changes once at deploy.
+
+**Per-turn input.** `now` grows by about 120 characters; the discovery contract by about 70.
+
+**Calls.** No new model call, reader or migration. Duplicated quotations and latency are deferred, as is P1.4.
+
+**What is proven.** The fixtures use a scripted model: they prove the server's handling of each choice and what the
+planner is told, not that the real model now answers the seven-day request as advice. That needs a live run.
+
+### 13.6 Final review corrections (same branch)
+
+**Discovery support card.**
+- **Before:** a distribution drawn by subtraction, mixing a lower bound, a denominator that counts unidentified
+  writers as one, and quotes against.
+- **Now:** a single count of supporters, "të paktën" in its label when a lower bound, with the window's customers and
+  the contradicting quotes in the note, each in its own unit.
+- `support.contradicting` reaches the model as `contradictingQuotes`.
+
+**The model's recovered plan carries no message.**
+- As committed in `a7967864`, a kept plan's frozen message could keep an old question alive beyond the history. In
+  production `c35b5080` that question sat beside a blocked configuration.
+- The model now reads only a stored plan's request and work, which also neutralizes the three snapshots stored before
+  the fix, with no rewrite.
+
+**Recorded, not fixed.**
+- Research item `conversation-memory-advisory-plan-continuity.md`.
+- The "që shkruan" denominator may undercount unidentified writers.
+
+**Final sizes.** Instructions 49,052 characters; reader contracts 17,745. Details:
+`assistant-routing-correctness-review-handoff.md`.

@@ -54,8 +54,8 @@ export async function readExperienceInput(db: SupabaseClient, businessId: string
     outcomes: [...latest.values()],
     readingFeedback: ((readings.data ?? []) as { reading_id: string; choice: string }[]).map(r => ({ readingId: r.reading_id, choice: r.choice })),
     noticeFeedback: (notices.data ?? []) as { kind: string; state: string }[],
-    findings: ((findings.data ?? []) as { id: string; level: string; times_observed: number; customers: unknown[] | null }[])
-      .map(f => ({ id: f.id, level: f.level, timesObserved: f.times_observed, customers: f.customers?.length ?? 0 })),
+    findings: ((findings.data ?? []) as { id: string; level: string; times_observed: number; customers: (string | null)[] | null }[])
+      .map(f => ({ id: f.id, level: f.level, timesObserved: f.times_observed, customers: f.customers ?? [] })),
     continuations: ((continuations.data ?? []) as { id: string; state: string; result_code: string | null }[]).map(c => ({ id: c.id, state: c.state, resultCode: c.result_code })),
   };
 }

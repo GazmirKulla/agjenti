@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { countCustomers } from "./customer-count";
 
 /**
  * Phase 6 experience learning (docs/audits/proactive-6-learning.md §2). Pure: counts over what the business's own
@@ -19,6 +20,8 @@ export const EXPERIENCE_VERSION = "experience-1";
 export const MIN_MEASURED = 2;
 export const MAJORITY = 2 / 3;
 export const EXPERIENCE_DAYS = 90;
+/** business_attention_findings.customers holds at most 500 (its check): a full list may leave supporters out. */
+const FINDING_CUSTOMERS_CAP = 500;
 
 export type ExperienceInput = {
   actions: { id: string; operation: string; sourceKind: string; state: string; continuationId: string | null; learningNoteId: string | null }[];
@@ -26,7 +29,8 @@ export type ExperienceInput = {
   outcomes: { actionId: string; verdict: string; sufficient: boolean; execution: string }[];
   readingFeedback: { readingId: string; choice: string }[];
   noticeFeedback: { kind: string; state: string }[];
-  findings: { id: string; level: string; timesObserved: number; customers: number }[];
+  /** customers: every reading's supporters as stored (null: one the window could not identify); only their count leaves. */
+  findings: { id: string; level: string; timesObserved: number; customers: readonly (string | null)[] }[];
   continuations: { id: string; state: string; resultCode: string | null }[];
 };
 
@@ -94,8 +98,11 @@ export function summarizeExperience(input: ExperienceInput): Experience {
 
   if (input.findings.length) {
     const recurring = input.findings.filter(f => f.timesObserved >= 2);
+    // Customers each once across the findings (customer-count.ts), never the sum of their support: findings share
+    // customers. A lower bound is named as one (customers_at_least), never given as the exact number.
+    const customers = countCustomers(input.findings.map(f => ({ ids: f.customers, partial: f.customers.length >= FINDING_CUSTOMERS_CAP })));
     facts.push({ subject: "findings", label: "observed", counts: { ...count(input.findings, f => `level_${f.level}`), recurring: recurring.length,
-      customers: input.findings.reduce((sum, f) => sum + f.customers, 0) },
+      [customers.exact ? "customers" : "customers_at_least"]: customers.count },
       evidence: [...recurring, ...input.findings.filter(f => f.timesObserved < 2)].slice(0, 12).map(f => `finding:${f.id}`), causal: false });
   }
   if (input.continuations.length) facts.push({ subject: "continuations", label: "observed",

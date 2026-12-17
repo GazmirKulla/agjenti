@@ -12,6 +12,7 @@ import { detectorLabels, isDetector } from "./attention-model";
 import { countsText, LABEL_TEXT, subjectText } from "./experience-labels";
 import { proactiveOperations } from "./proactive-actions";
 import { loadFindings, type FindingSupporters } from "./attention-findings-service";
+import { countCustomers, type SupporterList } from "./customer-count";
 import { fromRow, READING_TTL_HOURS } from "./attention-understanding-service";
 import { readStoredOutcomes } from "./action-outcomes-service";
 import { loadLearning } from "./learning-service";
@@ -110,11 +111,6 @@ const followUps: Reader<Record<string, never>> = {
 };
 
 /** Distinct customers across findings' supporters, or null when any finding's supporters are not all known. */
-export function distinctSupporters(lists: readonly (readonly string[] | null)[]): number | null {
-  if (lists.some(list => list === null)) return null;
-  return new Set(lists.flatMap(list => list!)).size;
-}
-
 const discoveries: Reader<{ status?: "observed" | "unobserved" | "not_observed" }> = {
   kind: "discovery", module: READER_CONTRACTS.discovery.module, authorize: "owner", args: READER_CONTRACTS.discovery.args, about: READER_CONTRACTS.discovery.about,
   async read(scope, args) {
@@ -125,23 +121,24 @@ const discoveries: Reader<{ status?: "observed" | "unobserved" | "not_observed" 
     const facts: Fact[] = run ? [{ class: "verified", standing: run.status === "failed" ? "incomplete" : "current", at: run.finishedAt,
       values: { latestRun: run.status, window: run.window, customersRead: run.customers } }] : [];
     const listed = view.findings.filter(f => !args.status || f.status === args.status);
-    // Customers across findings, each once: the findings' support counts can share customers, so they are never added.
-    // Counted here from the stored identities; only the number reaches the model, and only when every listed finding
-    // names all its supporters.
-    const across = listed.length > 1 ? distinctSupporters(listed.map(f => supporters.get(f.id) ?? null)) : null;
+    // Customers across findings, each once (customer-count.ts): the findings' support counts can share customers, so
+    // they are never added. Counted here from the stored identities; only the number reaches the model, a lower bound
+    // (exact false) when a quote's customer is not identified or a finding's evidence is at its cap.
+    const lists = listed.map(f => supporters.get(f.id));
+    const across = listed.length > 1 && lists.every(l => l !== undefined) ? countCustomers(lists as SupporterList[]) : null;
     // Not a statistic of any one period: each reading covered its own window. Stale when any finding it counts was not
     // seen again by the latest run (its customers are historical), and it names the span of the readings it spans.
     const notSeenAgain = listed.filter(f => f.status !== "observed").length;
     const bounds = listed.flatMap(f => [f.window.from, f.window.to]).filter((t): t is string => !!t).sort();
     if (across !== null) facts.push({ class: "ai_interpretation", standing: notSeenAgain ? "stale" : "current", at: null, values: { customersAcrossFindings: {
-      distinct: across, findings: listed.length, sumOfSupport: listed.reduce((n, f) => n + f.support.customers, 0), notSeenAgain,
+      distinct: across.count, exact: across.exact, findings: listed.length, sumOfSupport: listed.reduce((n, f) => n + f.support.customers, 0), notSeenAgain,
       readingsSpan: { from: bounds[0] ?? null, to: bounds.at(-1) ?? null },
-      basis: "Customers cited by each finding's latest reading, each counted once across these findings. Readings cover different windows within readingsSpan, so this is not a count for any one period and has no shared denominator; notSeenAgain findings were not seen by the latest run, so their customers are historical." } } });
+      basis: "Identified customers cited by each finding's latest reading, each counted once across these findings. A quote whose customer is not identified may be any customer, an identified one included, so it is never counted as another person: exact false means distinct is at least this many, never the exact number. Readings cover different windows within readingsSpan, so this is not a count for any one period and has no shared denominator; notSeenAgain findings were not seen by the latest run, so their customers are historical." } } });
     for (const f of listed) {
       const cite: Citation = { type: "finding", id: f.id, label: dated(f.level === "hypothesis" ? "Hipotezë nga bisedat" : "Zbulim nga bisedat", f.newestSupportAt), href: home(scope.slug) };
       facts.push({ class: f.level === "hypothesis" ? "hypothesis" : "recurring_observation", standing: f.status === "observed" ? "current" : "stale",
         at: f.newestSupportAt, text: cut(f.statement, TEXT), cite, values: {
-          level: f.level, observation: f.status, support: { customers: f.support.customers, ofCustomers: f.support.of, contradicting: f.support.contradicting, timesObserved: f.support.timesObserved },
+          level: f.level, observation: f.status, support: { customers: f.support.customers, exact: f.support.exact, ofCustomers: f.support.of, contradictingQuotes: f.support.contradicting, timesObserved: f.support.timesObserved },
           window: f.window, firstSeenAt: f.firstSeenAt, ...(f.safety ? { safety: true } : {}),
           ...(f.hypothesis ? { wouldContradict: cut(f.hypothesis.wouldContradict, 160), test: cut(f.hypothesis.test, 160) } : {}),
           ...(f.recommendation ? { recommendation: cut(f.recommendation, 160) } : {}) } });
@@ -235,8 +232,12 @@ const experience: Reader<Record<string, never>> = {
       const [kind, , notice] = f.subject.split(":");
       // What the fact counts and what its label means, as the Mësimet panel names them: the planner says these, not the codes.
       const about = [subjectText(f, titles), kind === "feedback" && notice && isDetector(notice) ? detectorLabels[notice] : null].filter(Boolean).join(" — ");
-      return { class: f.label === "observed" ? "verified" : "measured_outcome", standing: "current", at: null,
-        values: { about, ...(LABEL_TEXT[f.label] ? { meaning: LABEL_TEXT[f.label] } : {}), counted: countsText(f.counts), counts: f.counts, records: f.evidence.length, causal: false },
+      // The findings fact counts AI readings of conversations and the customers they cite: an interpretation, not a
+      // verified record, whose customer count is each customer once and, when named customers_at_least, a lower bound.
+      const findings = kind === "findings";
+      return { class: findings ? "ai_interpretation" : f.label === "observed" ? "verified" : "measured_outcome", standing: "current", at: null,
+        values: { about, ...(LABEL_TEXT[f.label] ? { meaning: LABEL_TEXT[f.label] } : {}), counted: countsText(f.counts), counts: f.counts, records: f.evidence.length, causal: false,
+          ...(findings ? { basis: "Discovery findings of the last 90 days, read by AI from customer conversations. customers counts each identified customer once across them (never the sum of their support); customers_at_least means some quotes have no identified customer, so the true number may be higher." } : {}) },
         // The counts are shown on the owner's Home (Mësimet); the label is the server's own name for what they count.
         cite: { type: "experience", id: f.subject, label: `Historia e biznesit · ${about}`.slice(0, 120), href: home(scope.slug) } };
     }));

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { countCustomers, type SupporterList } from "./customer-count";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { withModelBudget } from "@/lib/ai/budget";
 import { authenticatedReadClient } from "@/lib/auth/read-client";
@@ -211,8 +212,9 @@ function stored(finding: Finding, sources: BusinessSources) {
 type Row = {
   id: string; level: Level; statement: string; consequence: "normal" | "safety"; because: string | null; would_contradict: string | null; test: string | null;
   recommendation: string | null; record_aspect: Aspect | null; knowledge_relation: Relation | null; knowledge_refs: string[]; context_scope: ShownContextVersion | null;
-  evidence: { message_id: string; conversation_id: string; customer_id: string; at: string; quote: string }[]; contradicting: unknown[];
-  customers: string[]; times_observed: number; newest_support_at: string; verifier: { supports: number; contradicts: number; unrelated: number };
+  evidence: { message_id: string; conversation_id: string; customer_id: string | null; at: string; quote: string }[]; contradicting: unknown[];
+  /** Every reading's supporters; null for a supporter the window could not identify (customer-count.ts). */
+  customers: (string | null)[]; times_observed: number; newest_support_at: string; verifier: { supports: number; contradicts: number; unrelated: number };
   last_run_id: string; first_run_id: string; created_at: string;
 };
 type Run = { id: string; status: string; window_from: string | null; window_to: string | null; customers: number | null; coverage: number | null; finished_at: string | null;
@@ -225,8 +227,9 @@ export type OwnerFinding = {
   records: { aspect: Aspect; relation: Relation; sources: { ref: string; kind: string; title: string }[]; changed: boolean } | null;
   /** Each quote with who wrote it, read now from the conversation (absent when it cannot be read). */
   evidence: { conversationId: string; at: string; quote: string; who?: Speaker }[];
-  /** Distinct customers cited in the latest run, out of the customers who wrote in that run's window. */
-  support: { customers: number; of: number | null; contradicting: number; unrelated: number; allRuns: number; timesObserved: number };
+  /** Customers cited in the latest run (customer-count.ts: exact false = at least), out of the customers who wrote in that
+   * run's window; allRuns the same over every reading. */
+  support: { customers: number; exact: boolean; of: number | null; contradicting: number; unrelated: number; allRuns: number; allRunsExact: boolean; timesObserved: number };
   window: { from: string | null; to: string | null; coverage: number | null };
   newestSupportAt: string; firstSeenAt: string;
   status: ObservationStatus;
@@ -259,17 +262,15 @@ async function ownerAccess(slug: string, request?: Request) {
 export const findingFingerprint = (id: string) => createHash("md5").update("finding:" + id).digest("hex");
 
 /**
- * The customers each finding's latest reading cited (its support.customers), by finding id: kept on the server for
- * the Assistant's discovery reader to count customers across findings once (readers.ts), never returned by the route
- * nor sent to the model. Null for a finding whose evidence may not name every supporter: a quote without its
- * customer, or the evidence at its stored cap (EVIDENCE_CAP), where support is already a lower bound.
+ * Who each finding's latest reading cited (its support.customers), by finding id: kept on the server for the Assistant's
+ * discovery reader to count customers across findings once (customer-count.ts), never returned by the route nor sent to
+ * the model. Partial when the evidence is at its stored cap (EVIDENCE_CAP): support may then name more customers.
  */
-export type FindingSupporters = Map<string, string[] | null>;
+export type FindingSupporters = Map<string, SupporterList>;
 const EVIDENCE_CAP = 40; // business_attention_findings.evidence: jsonb_array_length between 1 and 40
-export function findingSupporters(evidence: readonly { customer_id?: string | null }[]): string[] | null {
-  if (evidence.length >= EVIDENCE_CAP || evidence.some(e => typeof e.customer_id !== "string" || !e.customer_id)) return null;
-  return [...new Set(evidence.map(e => e.customer_id as string))];
-}
+const CUSTOMERS_CAP = 500; // business_attention_findings.customers: cardinality between 1 and 500
+export const findingSupporters = (evidence: readonly { customer_id?: string | null }[]): SupporterList =>
+  ({ ids: evidence.map(e => e.customer_id), partial: evidence.length >= EVIDENCE_CAP });
 
 export async function loadFindings(slug: string, request?: Request, now = Date.now(), supporters?: FindingSupporters): Promise<FindingsView> {
   const { userId, businessId } = await ownerAccess(slug, request);
@@ -326,7 +327,8 @@ export function observationStatus(row: Pick<Row, "last_run_id">, finished: reado
 
 const KIND_OF: Record<string, string> = { knowledge: "knowledge", product: "product", service: "service" };
 function ownerFinding(row: Row, run: Run | null, status: ObservationStatus, sources: BusinessSources | null, useful: boolean, speakers: Map<string, Speaker> = new Map()): OwnerFinding {
-  const latestCustomers = new Set(row.evidence.map(e => e.customer_id)).size;
+  const latest = countCustomers([findingSupporters(row.evidence)]);
+  const allRuns = countCustomers([{ ids: row.customers, partial: row.customers.length >= CUSTOMERS_CAP }]);
   const titles = new Map<string, string>(sources ? [
     ...sources.grounding.knowledge.records.map(k => [`knowledge:${k.id}`, k.title] as [string, string]),
     ...sources.grounding.products.records.map(p => [`product:${p.id}`, String(p.name ?? "")] as [string, string]),
@@ -343,8 +345,8 @@ function ownerFinding(row: Row, run: Run | null, status: ObservationStatus, sour
       changed: row.knowledge_refs.length > 0 && (!sources || !sameShownContext(row.context_scope, sources)),
     } : null,
     evidence: row.evidence.map(e => { const who = speakers.get(e.conversation_id); return { conversationId: e.conversation_id, at: e.at, quote: e.quote, ...(who ? { who } : {}) }; }),
-    support: { customers: latestCustomers, of: run?.customers ?? null, contradicting: row.contradicting.length, unrelated: row.verifier?.unrelated ?? 0,
-      allRuns: row.customers.length, timesObserved: row.times_observed },
+    support: { customers: latest.count, exact: latest.exact, of: run?.customers ?? null, contradicting: row.contradicting.length, unrelated: row.verifier?.unrelated ?? 0,
+      allRuns: allRuns.count, allRunsExact: allRuns.exact, timesObserved: row.times_observed },
     window: { from: run?.window_from ?? null, to: run?.window_to ?? null, coverage: run?.coverage === null || run?.coverage === undefined ? null : Number(run.coverage) },
     newestSupportAt: row.newest_support_at, firstSeenAt: row.created_at, status, feedback: useful ? "useful" : null,
   };
