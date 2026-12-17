@@ -36,14 +36,14 @@ export function referencedEvidence(text: string, turn: Pick<ReaderTurn, "citatio
 const withHref = (href: string | undefined) => href === undefined ? {} : { href };
 
 export function applyCitations(message: string, turn: ReaderTurn, shown: string[] = []):
-  { message: string; shown: string[]; block: MetricsBlock | null; cited: number; fabricated: number; quoted: number } {
+  { message: string; shown: string[]; block: MetricsBlock | null; cited: number; citedUnique: number; omitted: number; fabricated: number; quoted: number } {
   const known = new Map([...turn.citations.values()].map(c => [c.marker, c]));
   const order: string[] = [];
   let fabricated = 0, quoted = 0;
   const reference = (marker: string) => {
     if (!order.includes(marker)) order.push(marker);
-    const n = order.indexOf(marker) + 1;
-    return n <= MAX_METRICS ? ` [${n}]` : "";
+    // Every reference keeps its number: one past the Sources' 8 items is named in their note, never removed.
+    return ` [${order.indexOf(marker) + 1}]`;
   };
   // `counted` is the text the owner sees: the composed prose when there is one, otherwise the message.
   const resolve = (input: string, counted: boolean) => input.replace(MARKER, (match, marker: string) => {
@@ -63,12 +63,17 @@ export function applyCitations(message: string, turn: ReaderTurn, shown: string[
 
   const item = (c: { citation: { label: string; href: string }; cls: EvidenceClass }, i: number) => ({ label: `${i + 1}. ${c.citation.label}`.slice(0, 200), value: null, note: CLASS_LABEL[c.cls], ...withHref(storableHref(c.citation.href)) });
   if (order.length) {
-    const listed = order.slice(0, MAX_METRICS).map(marker => known.get(marker)!);
-    return { message: text, shown: resolvedShown, block: { type: "metrics", version: 1, title: "Burimet", items: listed.map(item) }, cited: listed.length, fabricated, quoted };
+    // Unique cited records, numbered in reading order; the block holds 8 items, the rest are named in its note
+    // (omissionNote, the same wording as partsWithSources), so every [n] in the text resolves to an item or to the note.
+    const all = order.map(marker => item(known.get(marker)!, order.indexOf(marker)));
+    const shownItems = all.slice(0, MAX_METRICS), rest = all.slice(MAX_METRICS);
+    const note = rest.length ? omissionNote(undefined, rest, MAX_METRICS, all.length) : null;
+    return { message: text, shown: resolvedShown, block: { type: "metrics", version: 1, title: "Burimet", items: shownItems, ...(note ? { note } : {}) },
+      cited: shownItems.length, citedUnique: all.length, omitted: rest.length, fabricated, quoted };
   }
   const read = [...turn.citations.values()].slice(0, MAX_METRICS);
   return { message: text, shown: resolvedShown, block: read.length ? { type: "metrics", version: 1, title: "Burimet e lexuara", note: "Të lexuara për këtë përgjigje, jo të lidhura me fjali të veçanta.", items: read.map(item) } : null,
-    cited: 0, fabricated, quoted };
+    cited: 0, citedUnique: 0, omitted: 0, fabricated, quoted };
 }
 
 /**
@@ -118,6 +123,24 @@ export function valuesRead(parts: MetricsBlock | null, datasets: Record<string, 
 const READ_TITLE = "Vlerat e lexuara", READ_NOTE = "Të lexuara para se përgjigjja të ndërpritej: të dhëna, jo përgjigje e plotë.";
 
 /**
+ * The Sources left out of a block, named in its note: their numbered labels (without link or class) as far as 400
+ * characters hold, past that by number only. `rest` are the items after the first `room`, of `total` in all.
+ * Null when even the numbers do not fit beside `base`.
+ */
+function omissionNote(base: string | undefined, rest: { label: string }[], room: number, total: number): string | null {
+  const lead = [base, rest.length === 1 ? "Pa vend si burim më vete:" : "Pa vend si burime më vete:"].filter(Boolean).join(" ");
+  const labels = rest.map(i => i.label);
+  for (let n = labels.length; n >= 0; n--) {
+    const listed = labels.slice(0, n), unlisted = rest.length - n;
+    const tail = unlisted === 0 ? "" : n === 0 ? (rest.length === 1 ? ` burimi ${room + 1}.` : ` burimet ${room + 1}–${total}.`)
+      : unlisted === 1 ? ` Edhe burimi ${total}.` : ` Edhe burimet ${room + n + 1}–${total}.`;
+    const text = `${lead}${n ? ` ${listed.join("; ")}.` : ""}${tail}`;
+    if (text.length <= 400) return text;
+  }
+  return null;
+}
+
+/**
  * P0-4 residual: the currency parts and the Sources as one metrics block, for a reply that would otherwise have more
  * blocks than are stored (MAX_BLOCKS) and lose its last one (the Sources) when the fold into the surface steps back.
  * Same items, labels, links and notes, in the same order (values first, then the numbered Sources the text's [n] refer
@@ -137,20 +160,7 @@ export function partsWithSources(parts: MetricsBlock, sources: MetricsBlock): Me
   // With the values filling every item (room 0), no Source is shown as an item: all are named in the note.
   const room = Math.max(0, MAX_METRICS - parts.items.length);
   const shown = sources.items.slice(0, room), rest = sources.items.slice(room);
-  // The ones left out keep their reference (its numbered label, without its link) as far as the note holds; past that
-  // they are named by number only. Neither is the Source itself: its link and class are not kept.
-  const omitted = (base: string | undefined) => {
-    const lead = [base, rest.length === 1 ? "Pa vend si burim më vete:" : "Pa vend si burime më vete:"].filter(Boolean).join(" ");
-    const labels = rest.map(i => i.label);
-    for (let n = labels.length; n >= 0; n--) {
-      const listed = labels.slice(0, n), unlisted = rest.length - n;
-      const tail = unlisted === 0 ? "" : n === 0 ? (rest.length === 1 ? ` burimi ${room + 1}.` : ` burimet ${room + 1}–${sources.items.length}.`)
-        : unlisted === 1 ? ` Edhe burimi ${sources.items.length}.` : ` Edhe burimet ${room + n + 1}–${sources.items.length}.`;
-      const text = `${lead}${n ? ` ${listed.join("; ")}.` : ""}${tail}`;
-      if (text.length <= 400) return text;
-    }
-    return null;
-  };
+  const omitted = (base: string | undefined) => omissionNote(base, rest, room, sources.items.length);
   // Everything fits but the two notes together do not: the Sources' own note yields.
   const fitting = (text?: string) => text === undefined || text.length <= 400 ? text ?? "" : null;
   const finalNote = rest.length === 0 ? fitting(parts.note) : omitted(note || undefined) ?? omitted(parts.note);

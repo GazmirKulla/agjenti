@@ -763,7 +763,7 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
     shortened = true;
   } else if (surface) trackPresentation(planning, "composed", composedReason(composed?.completed, unshown,
     surface.narrative && cited ? { message: cited.message.length, prose: cited.shown.join("\n\n").length } : null, longer));
-  if (cited) Object.assign(planning.readers, { cited: cited.cited, fabricated: cited.fabricated, quoted: cited.quoted });
+  if (cited) Object.assign(planning.readers, { cited: cited.cited, citedUnique: cited.citedUnique, sourcesOmitted: cited.omitted, fabricated: cited.fabricated, quoted: cited.quoted });
   // What is stored as the reply's text is exactly what the owner sees: a narrative's text form in reading order, each
   // prose component once and whole (blockReply), so the history, copying and other channels cannot say more or less
   // than the screen. The joined prose is the summary only if the blocks are not stored. The model's separate message
@@ -1319,7 +1319,7 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
     cache: PLANNER_CACHE_SETTINGS, usage: reconcilePlannerCalls(planning.calls, usage),
     searches: planning.readers.kinds,
     reads: readers.reads.map(r => [r.kind, r.status, r.ms, r.tokens]), evidenceTokens: readers.tokens, repeated: readers.repeated, limited: readers.limited,
-    cited: readers.cited, fabricated: readers.fabricated, quoted: readers.quoted,
+    cited: readers.cited, citedUnique: readers.citedUnique, sourcesOmitted: readers.sourcesOmitted, fabricated: readers.fabricated, quoted: readers.quoted,
     // Analytics and other datasets on the turn: shapes and sizes only, never values.
     datasets: Object.values(readers.datasets).map(d => [d.shape, JSON.stringify(d).length]),
     // Generative UI: datasets offered on the last answer call and what became of the composition (codes only).

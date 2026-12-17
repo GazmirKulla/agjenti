@@ -441,7 +441,7 @@ export type ReaderTurn = { tokens: number; reads: { kind: string; status: Reader
    * not show every part (text only, or a surface that left one out) still carries each one (citations.ts currencyParts). */
   readings: { ids: string[]; label: string; totals: { currency: string; value: number | null }[]; complete: boolean }[];
   /** Searches refused as the same as an earlier one, or past the limit; and the reply's references (citations.ts). */
-  repeated: number; limited: number; cited: number; fabricated: number; quoted: number;
+  repeated: number; limited: number; cited: number; citedUnique?: number; sourcesOmitted?: number; fabricated: number; quoted: number;
   /** Every kind this turn searched, in order (operational kinds and readers): codes only. */
   kinds: string[];
   /** S2: the entity behind a dataset id whose key is a hash of it (a finding's id), so a collision is never a reading. */
