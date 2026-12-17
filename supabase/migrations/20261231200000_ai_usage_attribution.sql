@@ -6,12 +6,14 @@
 --   role       customer | assistant | utility | none    (the model group the request asked for; utility serves both agents)
 --   workload   a capability code (customer.reply, assistant.planning, …) or unknown
 --   execution  live | isolated | unknown                (Chat Lab, agent tests and reply suggestions are isolated)
--- record_ai_usage_attributed adds to both tables in one statement, so from the day it is used the attributed rows of a
--- (business, day, model) add up to that day's increment in ai_usage_daily. Rows from before have no attribution and are
+-- record_ai_usage_attributed adds to both tables in one call, so from the day it is used the attributed rows of a
+-- (business, day, model) add up to that day's increment in ai_usage_daily, unless an attributed write failed. Rows from before have no attribution and are
 -- reported as unattributed (ai_usage_unattributed), never guessed.
 --
--- A label the table cannot hold becomes 'unknown' instead of failing: attribution can never stop the totals from being
--- counted.
+-- Two different things: a label the table cannot hold is normalized to 'unknown' (still attributed, as unknown); a
+-- failure of the attributed write itself (lock, constraint, missing table) is caught in a subtransaction, so the totals
+-- are still counted and that call appears as unattributed. Neither can stop the totals from being counted; a failure of
+-- the totals insert itself fails the call exactly as record_ai_usage does today.
 --
 -- Deploy: the code calls record_ai_usage_attributed and falls back to record_ai_usage while this function does not
 -- exist, so the order of migration and deploy does not lose usage. Old instances keep calling record_ai_usage.
@@ -66,41 +68,47 @@ create or replace function public.record_ai_usage_attributed(
   p_workload text default null,
   p_execution text default null
 ) returns void
-language sql
+language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
-  with v as (
-    select
-      (now() at time zone 'Europe/Tirane')::date as day,
-      left(coalesce(nullif(p_model, ''), 'unknown'), 120) as model,
-      greatest(coalesce(p_input, 0), 0) as input,
-      greatest(coalesce(p_output, 0), 0) as output,
-      least(greatest(coalesce(p_cached, 0), 0), greatest(coalesce(p_input, 0), 0)) as cached,
-      case when p_agent in ('customer', 'assistant', 'system') then p_agent else 'unknown' end as agent,
-      case when p_role in ('customer', 'assistant', 'utility') then p_role else 'none' end as role,
-      case when p_workload ~ '^[a-z][a-z0-9_.]{0,63}$' then p_workload else 'unknown' end as workload,
-      case when p_execution in ('live', 'isolated') then p_execution else 'unknown' end as execution
-  ),
-  daily as (
-    insert into public.ai_usage_daily as usage (business_id, day, model, calls, input_tokens, output_tokens, cached_tokens)
-    select p_business, v.day, v.model, 1, v.input, v.output, v.cached from v
-    on conflict (business_id, day, model) do update set
-      calls = usage.calls + 1,
-      input_tokens = usage.input_tokens + excluded.input_tokens,
-      output_tokens = usage.output_tokens + excluded.output_tokens,
-      cached_tokens = usage.cached_tokens + excluded.cached_tokens,
-      updated_at = now()
-    returning 1
-  )
-  insert into public.ai_usage_attributed as a (business_id, day, model, agent, role, workload, execution, calls, input_tokens, cached_tokens, output_tokens)
-  select p_business, v.day, v.model, v.agent, v.role, v.workload, v.execution, 1, v.input, v.cached, v.output from v, daily
-  on conflict (business_id, day, model, agent, role, workload, execution) do update set
-    calls = a.calls + 1,
-    input_tokens = a.input_tokens + excluded.input_tokens,
-    cached_tokens = a.cached_tokens + excluded.cached_tokens,
-    output_tokens = a.output_tokens + excluded.output_tokens,
+declare
+  v_day date := (now() at time zone 'Europe/Tirane')::date;
+  v_model text := left(coalesce(nullif(p_model, ''), 'unknown'), 120);
+  v_input bigint := greatest(coalesce(p_input, 0), 0);
+  v_output bigint := greatest(coalesce(p_output, 0), 0);
+  v_cached bigint := least(greatest(coalesce(p_cached, 0), 0), greatest(coalesce(p_input, 0), 0));
+begin
+  -- The totals first, exactly as record_ai_usage counts them: billing and budgets read only these.
+  insert into public.ai_usage_daily as usage (business_id, day, model, calls, input_tokens, output_tokens, cached_tokens)
+  values (p_business, v_day, v_model, 1, v_input, v_output, v_cached)
+  on conflict (business_id, day, model) do update set
+    calls = usage.calls + 1,
+    input_tokens = usage.input_tokens + excluded.input_tokens,
+    output_tokens = usage.output_tokens + excluded.output_tokens,
+    cached_tokens = usage.cached_tokens + excluded.cached_tokens,
     updated_at = now();
+  -- Then the attribution, in its own subtransaction. A label it cannot hold is normalized to unknown above; any other
+  -- failure of this write (a lock, a constraint, the table missing) rolls back only this part: the totals stay counted,
+  -- and the call shows up in ai_usage_unattributed, where it can be measured, instead of being lost.
+  begin
+    insert into public.ai_usage_attributed as a (business_id, day, model, agent, role, workload, execution, calls, input_tokens, cached_tokens, output_tokens)
+    values (p_business, v_day, v_model,
+      case when p_agent in ('customer', 'assistant', 'system') then p_agent else 'unknown' end,
+      case when p_role in ('customer', 'assistant', 'utility') then p_role else 'none' end,
+      case when p_workload ~ '^[a-z][a-z0-9_.]{0,63}$' then p_workload else 'unknown' end,
+      case when p_execution in ('live', 'isolated') then p_execution else 'unknown' end,
+      1, v_input, v_cached, v_output)
+    on conflict (business_id, day, model, agent, role, workload, execution) do update set
+      calls = a.calls + 1,
+      input_tokens = a.input_tokens + excluded.input_tokens,
+      cached_tokens = a.cached_tokens + excluded.cached_tokens,
+      output_tokens = a.output_tokens + excluded.output_tokens,
+      updated_at = now();
+  exception when others then
+    raise warning 'ai_usage_attributed not written: %', sqlstate;
+  end;
+end;
 $$;
 
 revoke all on function public.record_ai_usage_attributed(uuid, text, bigint, bigint, bigint, text, text, text, text) from public, anon, authenticated;

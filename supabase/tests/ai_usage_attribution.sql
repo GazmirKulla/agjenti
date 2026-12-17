@@ -41,5 +41,36 @@ do $$ declare b uuid:=(select b from f); o uuid:=(select other from f); d record
  delete from public.businesses where id=o;
  if exists(select 1 from public.ai_usage_attributed where business_id=o) then raise exception 'cascade'; end if;
  raise notice 'PASS business deletion removes its rows';
+
+ -- A failure of the attributed write itself (not a label): the totals are still counted, the call is unattributed.
+ execute 'create function pg_temp.fail_attribution() returns trigger language plpgsql as $f$ begin raise exception ''injected''; end $f$';
+ execute 'create trigger fail_attribution before insert on public.ai_usage_attributed for each row execute function pg_temp.fail_attribution()';
+ perform public.record_ai_usage_attributed(b,'gpt-y',20,2,0,'assistant','assistant','assistant.turn','live');
+ if (select calls from public.ai_usage_daily where business_id=b and model='gpt-y')<>1 then raise exception 'totals lost to an attribution failure'; end if;
+ if exists(select 1 from public.ai_usage_attributed where business_id=b and model='gpt-y') then raise exception 'attributed row written'; end if;
+ if (select calls from public.ai_usage_unattributed where business_id=b and model='gpt-y')<>1 then raise exception 'failure not visible as unattributed'; end if;
+ execute 'drop trigger fail_attribution on public.ai_usage_attributed';
+ raise notice 'PASS an attributed-write failure keeps the totals and shows as unattributed';
 end $$;
+-- Row level security as an owner: only their own business's attributed rows; the reconciliation view not at all.
+create temp table owner_id as select gen_random_uuid() u;
+create temp table stranger as select gen_random_uuid() b;
+insert into public.businesses(id,name,slug) select b,'Stranger','stranger-'||b from stranger;
+select public.record_ai_usage_attributed((select b from stranger),'gpt-s',1,1,0,'customer','customer','customer.reply','live');
+insert into auth.users(id) select u from owner_id;
+insert into public.business_users(business_id,user_id,role) select (select b from f),u,'owner' from owner_id;
+grant select on owner_id, f, stranger to authenticated;
+select set_config('request.jwt.claim.sub',(select u::text from owner_id),true);
+set local role authenticated;
+do $$ begin
+ if exists(select 1 from public.ai_usage_attributed where business_id<>(select b from f)) then raise exception 'other business visible'; end if;
+ if not exists(select 1 from pg_temp.stranger) then raise exception 'setup'; end if;
+ if not exists(select 1 from public.ai_usage_attributed where business_id=(select b from f)) then raise exception 'own rows not visible'; end if;
+ begin perform 1 from public.ai_usage_unattributed limit 1; raise exception 'view readable by authenticated';
+ exception when insufficient_privilege then null; end;
+ begin insert into public.ai_usage_attributed(business_id,day,model,agent,role,workload,execution) values((select b from f),current_date,'m','unknown','none','unknown','live'); raise exception 'insert allowed';
+ exception when insufficient_privilege then null; end;
+ raise notice 'PASS an owner reads only their own attributed rows, cannot write or read the reconciliation view';
+end $$;
+reset role;
 rollback;
