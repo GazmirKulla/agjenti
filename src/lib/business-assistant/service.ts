@@ -67,7 +67,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyParts, currencyPartsInSurface, referencedEvidence } from "./citations";
+import { applyCitations, currencyParts, currencyPartsInSurface, partsWithSources, referencedEvidence } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -277,7 +277,7 @@ type Planning = {
   failure?: { reason: string; issues?: ContractIssue[]; kind?: string; restriction?: true };
   /** A proposal of this turn could prepare, save or execute (handleProposal): no partial answer is made after it. */
   effectPossible?: true;
-  /** Dataset ids of readings the evidence budget cut (readers.ts fit): their datasets may hold more than reached the model. */
+  /** Dataset ids of readings the evidence budget cut (readers.ts fit): kept from partial answers (their datasets rest on the fitted facts only). */
   cutReads: string[];
   /** P0-3: the reply is only the readings already collected (recoverFromReadings); `failure` keeps why planning stopped. */
   recovered?: "partial_from_readings";
@@ -736,11 +736,20 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
     const folded = currencyPartsInSurface(planning.readers, surface, planning.access.businessId);
     if (folded && (!folded.narrative || narrativeFits(folded))) { surface = folded; parts = currencyPartsOf(planning, surface); }
   }
+  // P0-4 residual: when the fold stepped back (an incomplete reading, a part outside the offer, a surface that would not
+  // validate) or there is no surface (a partial reply), the currency parts and the Sources become one block, so neither
+  // is the one cut. Only when the reply would overflow and both fit one block whole; any other reply is as before.
+  let sources = cited?.block ?? null;
+  if (parts.block && sources && planning.resultBlocks.length + (surface ? 1 : 0) + 2 > MAX_BLOCKS) {
+    const merged = partsWithSources(parts.block, sources);
+    // As the parts block: what the supplementary section counts as shown (withSupplementaryData) is then still bound.
+    if (merged) { parts = { ...parts, block: merged }; sources = null; }
+  }
   return {
     ...result,
     ...(reply
       ? withSupplementaryData(planning, proposal, formatOwnerReply(shownText || (cited?.message ?? result.message), proposal.action === "clarify"
-        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(parts.block ? [parts.block] : []), ...(cited?.block ? [cited.block] : [])] : [], planning.access.businessId, shortened), parts) : {}),
+        ? [...planning.resultBlocks, ...(surface ? [surface] : []), ...(parts.block ? [parts.block] : []), ...(sources ? [sources] : [])] : [], planning.access.businessId, shortened), parts) : {}),
     ...(proposal.planRelation === "new" ? { replacePlan: true } : {}),
     ...(reply && proposal.action === "clarify" ? signedCalculations(planning) : {}),
   };
@@ -1035,7 +1044,8 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
     repairProposal(planning, `unsupported_search: ${error.message}`, proposal);
     return RETRY;
   }
-  // A reading the evidence budget cut keeps datasets built from the whole result (S1): never shown by a partial answer.
+  // A reading the evidence budget cut: its datasets rest only on the fitted facts (readers.ts runReader), and a partial
+  // answer still never shows them, as it cannot say what the cut left out.
   if (checked?.ok && "reason" in searched && typeof searched.reason === "string" && searched.reason.startsWith("evidence_budget:"))
     planning.cutReads.push(...Object.keys(planning.readers.datasets).filter(id => !collectedBefore.has(id)));
   readDataCollected(planning, checked?.ok ? String(search.kind) : null, searched as ReadResult, collectedBefore);

@@ -464,16 +464,20 @@ export async function runReader(access: Access, kind: string, args: unknown, tur
   const reader = byKind.get(kind)!;
   const started = Date.now();
   const output = await readAuthorized(access, reader, args).catch((): ReaderOutput => off("unavailable", "read_failed"));
-  const fitted = fit(output, turn);
-  // Datasets only for a result whose fact reached the model: what is shown never says more than the evidence.
-  if (fitted.facts.length) collectDatasets(kind, output, access.businessId, turn.datasets, { args, into: turn.queries }, turn);
+  const { kept, ...fitted } = fit(output, turn);
+  // Datasets only from the facts that reached the model: what is shown and offered never says more than the evidence.
+  // When the budget left facts out, the builders read only the fitted ones (marked incomplete); a reader that hands in
+  // its own datasets cannot say which fact each rests on, so its datasets are left out (its fitted evidence stays).
+  const cut = kept.length < output.facts.length;
+  const usable = cut ? (output.datasets ? null : { ...output, complete: false, facts: kept }) : output;
+  if (kept.length && usable) collectDatasets(kind, usable, access.businessId, turn.datasets, { args, into: turn.queries }, turn);
   // A calculation whose result reached the model keeps its descriptor beside its first dataset that entered the offer.
-  if (fitted.facts.length && output.calculation) {
+  if (kept.length && usable && output.calculation) {
     const first = Object.keys(output.datasets ?? {}).find(id => id in turn.datasets);
     if (first) turn.calculations[first] = output.calculation;
   }
-  // Only a reading whose fact reached the model (fitted), with the server's own values and record (output).
-  const fact = fitted.facts.length ? output.facts[0] : undefined;
+  // Only a reading whose datasets entered on fitted evidence, with the server's own values and record (output).
+  const fact = kept.length && usable ? kept[0] : undefined;
   const totals = fact?.values?.total;
   if (kind === "analytics" && Array.isArray(totals) && totals.length > 1 && fact?.cite)
     turn.readings.push({ ids: Object.keys(output.datasets ?? {}), label: fact.cite.label, complete: output.complete,
@@ -509,9 +513,10 @@ async function readAuthorized(access: Access, reader: Reader<unknown>, args: unk
 
 /** Keeps the facts that fit what is left of the turn's budget, in the reader's order, and gives each cited record its marker. */
 type ShownFact = Omit<Fact, "cite"> & { cite?: string; quoteMarker?: string };
-function fit(output: ReaderOutput, turn: ReaderTurn): Omit<ReaderOutput, "facts"> & { facts: ShownFact[] } {
+/** kept: the reader's own facts that fitted, in order (for the datasets built from them); never sent to the model. */
+function fit(output: ReaderOutput, turn: ReaderTurn): Omit<ReaderOutput, "facts"> & { facts: ShownFact[]; kept: Fact[] } {
   let left = MAX_EVIDENCE_TOKENS - turn.tokens - 120;
-  const facts: ShownFact[] = [];
+  const facts: ShownFact[] = [], kept: Fact[] = [];
   let dropped = 0;
   for (const fact of output.facts) {
     const key = fact.cite ? `${fact.cite.type}:${fact.cite.id}` : null;
@@ -527,8 +532,9 @@ function fit(output: ReaderOutput, turn: ReaderTurn): Omit<ReaderOutput, "facts"
     if (key && !known) turn.citations.set(key, { marker: marker!, citation: fact.cite!, cls: fact.class });
     if (quote && quoteMarker) turn.quotes.set(quoteMarker, { text: quote, ...(marker ? { cite: marker } : {}) });
     facts.push(shown);
+    kept.push(fact);
   }
-  return dropped ? { ...output, complete: false, reason: `evidence_budget:${dropped}_facts_left_out`, facts } : { ...output, facts };
+  return dropped ? { ...output, complete: false, reason: `evidence_budget:${dropped}_facts_left_out`, facts, kept } : { ...output, facts, kept };
 }
 
 /** Tracking never delays or fails a read: a lost event is a lost count, not a failed answer. */

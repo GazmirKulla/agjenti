@@ -58,6 +58,16 @@ const uuid = (value: unknown) => typeof value === "string" && /^[0-9a-f]{8}-[0-9
 const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 /** Links stay inside this business's dashboard; nothing external or scriptable. */
 const dashboardHref = (value: unknown) => value === undefined || typeof value === "string" && /^\/b\/[a-z0-9-]+(\/[\w\-./?=&]*)?$/i.test(value) && !value.includes("..");
+/**
+ * A link a stored metrics item can keep: the link itself, the same page without its fragment (#…, which the stored
+ * blocks do not hold), or none. One refused link would make the whole block invalid when stored (parseBlocks), so a
+ * Sources block keeps every item and loses at most a link's anchor.
+ */
+export function storableHref(href: string | undefined): string | undefined {
+  if (href === undefined || dashboardHref(href)) return href;
+  const page = href.split("#")[0];
+  return page && dashboardHref(page) ? page : undefined;
+}
 const columnKey = (value: unknown) => typeof value === "string" && /^[a-z][a-z0-9_]{0,40}$/i.test(value);
 
 function metrics(raw: Raw): MetricsBlock | null {

@@ -40,8 +40,8 @@ const findings = (...list: ReturnType<typeof finding>[]) => m.loadFindings.mockR
 m.ownerAccess.mockResolvedValue({ userId: ME, businessId: BUSINESS, name: "Zana" });
 m.events.mockResolvedValue(undefined);
 
-describe("S1 · a dataset is built for evidence the fitting budget kept from the model (readers.ts runReader → collectDatasets)", () => {
-  it("finding 2's fact is left out, its dataset enters the offer, and its label (with the statement) is described to the planner", async () => {
+describe("S1 (fixed) · no dataset is built for evidence the fitting budget kept from the model (readers.ts runReader → collectDatasets)", () => {
+  it("finding 2's fact is left out, so neither its dataset nor its label (with the statement) reaches the offer", async () => {
     const long = "Një deklaratë e gjatë ".repeat(14).trim();
     // 460 tokens left: the run fact, finding 1 and both quotes fit; finding 2's fact (a long statement) does not.
     const turn = { ...newReaderTurn(), tokens: MAX_EVIDENCE_TOKENS - 460 };
@@ -49,9 +49,11 @@ describe("S1 · a dataset is built for evidence the fitting budget kept from the
     const result = await runReader(access(), "discovery", {}, turn) as { reason?: string; facts?: { text?: string }[] };
     expect(result.reason).toBe("evidence_budget:1_facts_left_out");
     expect((result.facts ?? []).some(f => f.text?.startsWith("Një deklaratë"))).toBe(false);
-    expect(Object.keys(turn.datasets)).toEqual(["finding1_support", "finding2_support"]);
-    expect(describeOffer(turn.datasets).map(d => d.id)).toContain("finding2_support");
-    expect(turn.datasets.finding2_support.label).toContain("Një deklaratë");
+    expect(Object.keys(turn.datasets)).toEqual(["finding1_support"]);
+    expect(describeOffer(turn.datasets).map(d => d.id)).not.toContain("finding2_support");
+    expect(JSON.stringify(describeOffer(turn.datasets))).not.toContain("Një deklaratë");
+    // The kept finding's dataset says the reading was cut (partial), so it is never read as the whole result.
+    expect(turn.datasets.finding1_support.provenance.partial).toBe(true);
   });
 });
 
@@ -68,7 +70,7 @@ describe("S2 · non-analytics dataset keys are positional, so a later read canno
   });
 });
 
-describe("S3 · a scalar or series drawn by its default component shows no evidence class (presentation-surface.tsx Metric, Chart)", () => {
+describe("S3 (renderer fixed) · a scalar or series drawn by its default component shows its evidence class (presentation-surface.tsx Metric, Chart)", () => {
   const html = (id: string, dataset: Dataset) => {
     const read = readSurface({ type: "surface", version: 2, root: "r", components: [{ id: "r", type: "stack", direction: "vertical", children: ["c"] },
       defaultComponent("c", id, dataset)], data: { [id]: dataset } }, BUSINESS);
@@ -77,24 +79,27 @@ describe("S3 · a scalar or series drawn by its default component shows no evide
   };
   const p = { reader: "assistant.reader.discovery", businessId: BUSINESS, generatedAt: "2026-12-17T00:00:00Z", partial: true, evidence: "ai_interpretation" as const };
 
-  it("a discovery support count (ai_interpretation) renders without 'Interpretim i AI-së'; its label carries 'të paktën' only as text", async () => {
+  it("a discovery support count (ai_interpretation) renders 'Interpretim i AI-së' beside its label, and 'të paktën'", async () => {
     const turn = newReaderTurn();
     findings(finding({ support: support(4, false) }));
     await runReader(access(), "discovery", {}, turn);
     const markup = html("finding1_support", turn.datasets.finding1_support);
     expect(turn.datasets.finding1_support.provenance.evidence).toBe("ai_interpretation");
-    expect(markup).not.toContain("Interpretim i AI");
+    expect(markup).toContain("Interpretim i AI");
     expect(markup).toContain("të paktën");
   });
 
-  it("an ai_interpretation series renders without it too; a distribution (Status) does render it", () => {
+  it("an ai_interpretation series renders it too, as a distribution (Status) does; a verified metric renders no badge", () => {
+    expect(html("v", { shape: "scalar", provenance: { ...p, evidence: "verified", partial: false }, label: "Porositë", unit: "count", value: 3 } as Dataset)).not.toContain("presentation-evidence");
+    expect(html("n", { shape: "scalar", provenance: { ...p, evidence: undefined, partial: false }, label: "Porositë", unit: "count", value: 3 } as Dataset)).not.toContain("presentation-evidence");
+    expect(html("e", { shape: "scalar", provenance: { ...p, evidence: "declared", partial: false }, label: "Fusha", unit: "count", value: 1 } as Dataset)).toContain('data-evidence="declared"');
     expect(html("s", { shape: "series", provenance: p, label: "Seri", unit: "count", categories: [{ key: "a", label: "A" }, { key: "b", label: "B" }],
-      series: [{ key: "x", label: "X", values: [1, 2] }] } as Dataset)).not.toContain("Interpretim i AI");
+      series: [{ key: "x", label: "X", values: [1, 2] }] } as Dataset)).toContain("Interpretim i AI");
     expect(html("d", { shape: "distribution", provenance: p, label: "Ndarje", parts: [{ key: "a", label: "A", tone: "accent", value: 3 }] } as Dataset)).toContain("Interpretim i AI");
   });
 });
 
-describe("S7 · the discovery note is cut at 160 characters, and the stale notice is its last sentence (reader-datasets.ts discoveryDatasets)", () => {
+describe("S7 (fixed) · a discovery note that does not fit keeps whole sentences by importance, the stale notice first (reader-datasets.ts discoveryDatasets)", () => {
   const noteOf = (s: ReturnType<typeof support>) => {
     const offer: Record<string, Dataset> = {};
     collectDatasets("discovery", { status: "read", complete: true, facts: [{ class: "recurring_observation", standing: "stale", at: null, text: "Gjetje",
@@ -102,12 +107,15 @@ describe("S7 · the discovery note is cut at 160 characters, and the stale notic
     BUSINESS, offer);
     return (offer.finding1_support as Extract<Dataset, { shape: "scalar" }>).note ?? "";
   };
-  it("with small counts the whole stale notice is kept", () => {
-    expect(noteOf(support(4, false, 146, 12))).toMatch(/Nuk u pa në leximin e fundit\.$/);
+  it("with small counts every sentence is kept, in today's order (a note that fits is unchanged)", () => {
+    expect(noteOf(support(4, false, 146, 12))).toBe("Klientë që shkruan në atë lexim: 146. Citime kundër: 12. Disa citime nuk kanë klient të identifikuar, ndaj mund të jenë më shumë. Nuk u pa në leximin e fundit.");
   });
-  it("with large counts the stale notice is cut mid-word", () => {
+  it("with large counts the stale notice and the lower bound stay whole; the least important sentence is left out, never cut", () => {
     const note = noteOf(support(400, false, 1460, 120));
-    expect(note).toHaveLength(160);
-    expect(note).not.toMatch(/Nuk u pa në leximin e fundit\.$/);
+    expect(note.length).toBeLessThanOrEqual(160);
+    expect(note.startsWith("Nuk u pa në leximin e fundit. Disa citime nuk kanë klient të identifikuar")).toBe(true);
+    expect(note).toContain("Citime kundër: 120.");
+    expect(note).toMatch(/\.$/);
+    expect(note).not.toContain("1460");
   });
 });
