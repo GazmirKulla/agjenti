@@ -445,8 +445,10 @@ export type ReaderTurn = { tokens: number; reads: { kind: string; status: Reader
   /** Every kind this turn searched, in order (operational kinds and readers): codes only. */
   kinds: string[];
   /** S2: the entity behind a dataset id whose key is a hash of it (a finding's id), so a collision is never a reading. */
-  entities: Record<string, string> };
-export const newReaderTurn = (): ReaderTurn => ({ tokens: 0, reads: [], citations: new Map(), quotes: new Map(), datasets: {}, queries: {}, parts: {}, calculations: {}, readings: [], entities: {}, repeated: 0, limited: 0, cited: 0, fabricated: 0, quoted: 0, kinds: [] });
+  entities: Record<string, string>;
+  /** S2: a later reading's dataset id → the id of the first reading of the same entity (describeOffer marks it). */
+  versions: Record<string, string> };
+export const newReaderTurn = (): ReaderTurn => ({ tokens: 0, reads: [], citations: new Map(), quotes: new Map(), datasets: {}, queries: {}, parts: {}, calculations: {}, readings: [], entities: {}, versions: {}, repeated: 0, limited: 0, cited: 0, fabricated: 0, quoted: 0, kinds: [] });
 
 /** The checked arguments, or the reason the model is told. */
 /** field: the first argument the contract refused (its key, or "arguments"), for tracking; never its value. */

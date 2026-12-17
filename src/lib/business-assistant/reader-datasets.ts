@@ -170,13 +170,13 @@ function idKey(id: string) {
  * falls through to a reading version (_r2) of the other entity.
  */
 export function readingId(key: string, dataset: Dataset, offer: Record<string, Dataset>,
-  identity: { entity?: string; entities?: Record<string, string>; alternate?: string } = {}): string | null {
+  identity: { entity?: string; entities?: Record<string, string>; alternate?: string; reading?: { of?: string } } = {}): string | null {
   const same = (held: Dataset | undefined) => held !== undefined
     && JSON.stringify({ ...held, provenance: { ...held.provenance, generatedAt: null } }) === JSON.stringify({ ...dataset, provenance: { ...dataset.provenance, generatedAt: null } });
   const { entity, entities } = identity;
   // A key held by another entity: not a reading of this one.
   if (entity !== undefined && entities && key in entities && entities[key] !== entity)
-    return identity.alternate && identity.alternate !== key ? readingId(identity.alternate, dataset, offer, { entity, entities }) : null;
+    return identity.alternate && identity.alternate !== key ? readingId(identity.alternate, dataset, offer, { entity, entities, reading: identity.reading }) : null;
   if (!(key in offer)) return key;
   // Bounded: an offer never holds more than LIMITS.datasets, so no more readings of one key can be needed. The suffix is
   // kept whole and the key shortened instead, so a long key (workflow_…, up to 48) never truncates back to a held id.
@@ -187,7 +187,10 @@ export function readingId(key: string, dataset: Dataset, offer: Record<string, D
     const suffix = `_r${n}`;
     const id = `${key.slice(0, 48 - suffix.length)}${suffix}`;
     if (id in offer) { latest = id; continue; }
-    return same(offer[latest]) ? null : id;
+    if (same(offer[latest])) return null;
+    // A new reading of a record already offered: the server marks it as superseding the first (S2 marker).
+    if (identity.reading) identity.reading.of = key;
+    return id;
   }
   return null;
 }
@@ -314,7 +317,7 @@ const BUILDERS: Record<string, (out: Output, businessId: string, timezone?: stri
 export function collectDatasets(kind: string, out: Output, businessId: string, offer: Record<string, Dataset>,
   /** Phase 3: the reader's checked arguments by dataset id, for a reader whose query can be read again (analytics). */
   queries?: { args: unknown; into: Record<string, { kind: string; args: Record<string, unknown> }> },
-  turn: { timezone?: string; parts?: Record<string, string[]>; entities?: Record<string, string> } = {}) {
+  turn: { timezone?: string; parts?: Record<string, string[]>; entities?: Record<string, string>; versions?: Record<string, string> } = {}) {
   if (out.status !== "read" || !(out.datasets || BUILDERS[kind])) return;
   try {
     // A dataset the protocol cannot hold is left out (the evidence stays); the readers' own are already parsed.
@@ -325,7 +328,9 @@ export function collectDatasets(kind: string, out: Output, businessId: string, o
     const fresh = kind === "analytics" ? built.filter(([key]) => !(key in offer))
       : built.flatMap(([key, dataset]) => {
         const entity = findingOf.get(key);
-        const id = readingId(key, dataset, offer, entity ? { entity, entities: turn.entities, alternate: findingSupportLongId(entity) } : {});
+        const reading: { of?: string } = {};
+        const id = readingId(key, dataset, offer, { reading, ...(entity ? { entity, entities: turn.entities, alternate: findingSupportLongId(entity) } : {}) });
+        if (id && reading.of && turn.versions) turn.versions[id] = reading.of;
         return id ? [[id, dataset, entity] as const] : [];
       });
     const together = kind === "analytics" && built.length > 1;
@@ -342,8 +347,17 @@ export function collectDatasets(kind: string, out: Output, businessId: string, o
 }
 
 /** What the model reads about the offer: ids, shapes, labels and the keys it may bind; values are in the evidence. */
-export function describeOffer(offer: Record<string, Dataset>, adjustable: ReadonlySet<string> = new Set(), parts: Record<string, string[]> = {}) {
+export function describeOffer(offer: Record<string, Dataset>, adjustable: ReadonlySet<string> = new Set(), parts: Record<string, string[]> = {},
+  /** S2: a later reading's id → the id of the first reading of the same entity (collectDatasets). */
+  versions: Record<string, string> = {}) {
+  // The readings of one entity in the order read: the first id, then each later one. Only the last is current.
+  const readingsOf = new Map<string, string[]>();
+  for (const [id, of] of Object.entries(versions)) if (id in offer && of in offer) readingsOf.set(of, [...readingsOf.get(of) ?? [of], id]);
+  const current = new Map([...readingsOf.values()].flatMap(ids => ids.slice(0, -1).map(old => [old, ids.at(-1)!] as const)));
   return Object.entries(offer).map(([id, d]) => ({ id, shape: d.shape, label: d.label, ...(adjustable.has(id) ? { adjustable: true } : {}),
+    // A record read more than once and changed: which reading this is, and the later reading that replaces it.
+    ...(versions[id] && versions[id] in offer ? { reading: (readingsOf.get(versions[id]) ?? []).indexOf(id) + 1 } : {}),
+    ...(current.has(id) ? { supersededBy: current.get(id) } : {}),
     // The same result in another currency: shown together (the server adds a part left out).
     ...("currency" in d && d.currency ? { currency: d.currency } : {}),
     ...(parts[id]?.length ? { partsWith: parts[id] } : {}),

@@ -306,6 +306,7 @@ export const PRESENTATION_GUIDE = "Choose the form from the shape of the data yo
   + "One number, a yes or no, or a fact that fits in a sentence stays a sentence: leave presentation null. "
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
   + "A dataset with partsWith is one part of a result split by currency: show every part (one component each, side by side), never one currency as the whole; if you show one, the server adds the others. A label in parentheses (only ALL, a status, a channel) names the subset the query counted: keep it when you name the number. "
+  + "A dataset with supersededBy is an earlier reading of a record that changed during this request: show the reading it names (reading counts them), unless the owner asks what changed. "
   + "A composed surface replaces your message only when its prose components carry everything the message says (every explanation, caveat, cite and quote marker), in reading order around the data they explain; otherwise the message is shown with the surface under it. message stays the plain answer used if the surface cannot be shown. "
   + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows. "
   + "A calculation dataset is shown with a calculator (the owner changes its editable inputs; its formula is the server's), a form dataset with a form (the owner fills it, then sees the change before confirming): place them only when offered, next to the prose that explains them, and never present a hypothetical result as the business's figure.";
@@ -611,7 +612,7 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
           history: planning.activeView ? [...planning.history, viewNotice(planning.activeView)] : planning.history,
           ...(planning.activeView ? { activeView: planning.activeView } : {}),
           request: text,
-          ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts),
+          ...(offered ? { presentation: { datasets: describeOffer(offered, new Set(interactionsOn() ? Object.keys(planning.readers.queries) : []), planning.readers.parts, planning.readers.versions),
             guide: interactionsOn() ? `${PRESENTATION_GUIDE} ${CONTROLS_GUIDE}` : PRESENTATION_GUIDE } } : {}),
           materials: planning.materials.map(m => /\.csv$/i.test(m.name) ? { ...m, text: m.text.slice(0, 2000), note: "CSV excerpt for routing only. product_import reads the complete file and compares the full catalog." } : m),
           attemptsRemaining: 4 - attempt,

@@ -507,3 +507,21 @@ describe("owner knowledge reaches the planner with its evidence per entry (owner
     for (const text of ["TEKST-I-FAQES-SE-WEBIT", "TEKST-I-INSTAGRAMIT", "example.test"]) expect(sent).not.toContain(text);
   });
 });
+
+describe("S2 follow-up · the offer marks a superseded reading (planner input; held for owner approval)", () => {
+  it("an order that changed between reads: the first reading says supersededBy the second; the second says reading 2", async () => {
+    const script = () => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" }))
+      .mockImplementationOnce(async () => { (m.tables.orders as Record<string, unknown>[])[0].total_amount = 5200; return search("order_detail", { order_id: ORDER }); })
+      .mockImplementationOnce(async () => proposal({ action: "clarify", message: "Totali u ndryshua." }));
+    const { error, inputs } = await turn(script, "off");
+    expect(error).toBeUndefined();
+    const offer = ((inputs.at(-1) as { presentation: { datasets: { id: string; reading?: number; supersededBy?: string }[] } }).presentation.datasets);
+    const byId = Object.fromEntries(offer.map(d => [d.id, d]));
+    expect(byId.order123_total.supersededBy).toBe("order123_total_r2");
+    expect(byId.order123_total_r2.reading).toBe(2);
+    expect(byId.order123_total_r2.supersededBy).toBeUndefined();
+    // Unchanged datasets of the same order carry neither.
+    expect(byId.order123_items.supersededBy).toBeUndefined();
+    expect(byId.order123_items.reading).toBeUndefined();
+  });
+});
