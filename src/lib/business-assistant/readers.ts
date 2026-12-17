@@ -441,8 +441,10 @@ export type ReaderTurn = { tokens: number; reads: { kind: string; status: Reader
   /** Searches refused as the same as an earlier one, or past the limit; and the reply's references (citations.ts). */
   repeated: number; limited: number; cited: number; fabricated: number; quoted: number;
   /** Every kind this turn searched, in order (operational kinds and readers): codes only. */
-  kinds: string[] };
-export const newReaderTurn = (): ReaderTurn => ({ tokens: 0, reads: [], citations: new Map(), quotes: new Map(), datasets: {}, queries: {}, parts: {}, calculations: {}, readings: [], repeated: 0, limited: 0, cited: 0, fabricated: 0, quoted: 0, kinds: [] });
+  kinds: string[];
+  /** S2: the entity behind a dataset id whose key is a hash of it (a finding's id), so a collision is never a reading. */
+  entities: Record<string, string> };
+export const newReaderTurn = (): ReaderTurn => ({ tokens: 0, reads: [], citations: new Map(), quotes: new Map(), datasets: {}, queries: {}, parts: {}, calculations: {}, readings: [], entities: {}, repeated: 0, limited: 0, cited: 0, fabricated: 0, quoted: 0, kinds: [] });
 
 /** The checked arguments, or the reason the model is told. */
 /** field: the first argument the contract refused (its key, or "arguments"), for tracking; never its value. */

@@ -465,3 +465,20 @@ describe("S2 · persisted replies from before content-derived ids stay readable 
     expect(read.ok && Object.keys(read.surface.data)).toEqual(["finding1_support"]);
   });
 });
+
+describe("S2 follow-up · analytics keeps its first holder only because a repeated query is never read again", () => {
+  it("the same analytics query asked again (after its values changed) is refused as repeated: one read, one id, no stale binding", async () => {
+    const rpc = (n: number) => ({ timezone: "Europe/Tirane", businessSince: "2025-06-01T00:00:00Z", countedUntil: "2026-12-16T12:00:00Z", generatedAt: "2026-12-16T12:00:00Z",
+      totals: [{ currency: null, n, total: n, value: n }], previous: null, pending: null, excluded: null, gaps: {}, groups: null, groupCounts: null });
+    m.analytics = { "orders.count": rpc(57) };
+    let asked = 0;
+    const script = () => m.model.mockResolvedValueOnce(search("analytics", { metric: "orders.count", period: "this_month" }))
+      .mockImplementationOnce(async () => { m.analytics = { "orders.count": rpc(60) }; return search("analytics", { period: "this_month", metric: "orders.count" }); })
+      .mockImplementationOnce(async (req: { input: string }) => { asked = (JSON.parse(req.input) as { presentation?: { datasets: unknown[] } }).presentation?.datasets.length ?? 0;
+        return proposal({ action: "clarify", message: "57 porosi." }); });
+    const { error, inputs } = await turn(script, "off");
+    expect(error).toBeUndefined();
+    expect(asked).toBe(1);
+    expect(JSON.stringify(inputs.at(-1))).not.toContain("\"value\":60");
+  });
+});

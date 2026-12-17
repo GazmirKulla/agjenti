@@ -83,6 +83,42 @@ describe("S2 (fixed) · dataset keys come from the entity, not its place in a re
   });
 });
 
+describe("S2 follow-up · a hash collision is another entity, never a new reading of the first (reader-datasets.ts readingId)", () => {
+  // Two finding ids whose 8-hex FNV-1a keys are equal (eda9388b), found by search: a real collision.
+  const A = "finding-1522789", B = "finding-1739192";
+  it("the colliding finding is offered under its longer id, never as A's _r2; both keep their own statements", async () => {
+    expect(findingSupportId(A)).toBe(findingSupportId(B));
+    const turn = newReaderTurn();
+    findings(finding({ id: A, statement: "Gjetja A" }));
+    await runReader(access(), "discovery", {}, turn);
+    findings(finding({ id: B, statement: "Gjetja B" }));
+    await runReader(access(), "discovery", { status: "observed" }, turn);
+    const ids = Object.keys(turn.datasets);
+    expect(ids).toHaveLength(2);
+    expect(ids).not.toContain(`${findingSupportId(A)}_r2`);
+    expect(turn.datasets[findingSupportId(A)].label).toContain("Gjetja A");
+    const other = ids.find(id => id !== findingSupportId(A))!;
+    expect(other).toMatch(/^finding_[0-9a-f]{16}_support$/);
+    expect(turn.datasets[other].label).toContain("Gjetja B");
+    for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9_]{0,47}$/);
+  });
+  it("the same colliding finding read again unchanged adds nothing; changed, it is a reading of its own longer id", async () => {
+    const turn = newReaderTurn();
+    findings(finding({ id: A, statement: "Gjetja A" }));
+    await runReader(access(), "discovery", {}, turn);
+    findings(finding({ id: B, statement: "Gjetja B" }));
+    await runReader(access(), "discovery", {}, turn);
+    findings(finding({ id: B, statement: "Gjetja B" }));
+    await runReader(access(), "discovery", {}, turn);
+    expect(Object.keys(turn.datasets)).toHaveLength(2);
+    findings(finding({ id: B, statement: "Gjetja B, e rishikuar" }));
+    await runReader(access(), "discovery", {}, turn);
+    const ids = Object.keys(turn.datasets);
+    expect(ids).toHaveLength(3);
+    expect(ids.at(-1)).toMatch(/^finding_[0-9a-f]{16}_support_r2$/);
+  });
+});
+
 describe("S3 (renderer fixed) · a scalar or series drawn by its default component shows its evidence class (presentation-surface.tsx Metric, Chart)", () => {
   const html = (id: string, dataset: Dataset) => {
     const read = readSurface({ type: "surface", version: 2, root: "r", components: [{ id: "r", type: "stack", direction: "vertical", children: ["c"] },

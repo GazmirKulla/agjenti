@@ -147,6 +147,8 @@ function wholeSentences(sentences: (string | null)[], max: number) {
 
 /** A finding's support dataset id (S2): from the finding's own id, so it is the same in every read and attempt. */
 export const findingSupportId = (findingId: string) => `finding_${idKey(findingId)}_support`;
+/** The same finding's longer id, used only when its short id is held by another finding (a hash collision). */
+const findingSupportLongId = (findingId: string) => `finding_${idKey(findingId)}${idKey(`${findingId}#2`)}_support`;
 
 /** A stable key part from any record id (FNV-1a, 8 hex): the same id always gives the same key, and no text of the record. */
 function idKey(id: string) {
@@ -156,15 +158,23 @@ function idKey(id: string) {
 }
 
 /**
- * The id a dataset enters the offer under (S2). A dataset's logical identity is its key (the entity it describes: an
- * order's number, a finding's or a product's id, an analytics query); a reading is one read of it. The same reading again
- * (equal but for when it was generated) keeps the key and adds nothing; a reading that differs (the record changed, a
- * cut read then a whole one) is a new reading of it, `<key>_r2`, `_r3`, …, so it is never shown as the earlier one and
- * never shadowed by it. Null: already offered as this reading.
+ * The id a dataset enters the offer under (S2). A dataset's logical identity is the entity it describes (an order's
+ * number, a finding's or a product's id, an analytics query), carried by its key; a reading is one read of it. The same
+ * reading again (equal but for when it was generated) keeps the key and adds nothing; a reading of the same entity that
+ * differs (the record changed, a cut read then a whole one) is a new reading of it, `<key>_r2`, `_r3`, …, so it is never
+ * shown as the earlier one and never shadowed by it. `entity` is the entity's own identity when the key is a hash of it
+ * (a finding): a key held by another entity (a hash collision) is never taken for a reading of this one; the entity
+ * gets its longer key instead (`alternate`), or is left out (its evidence stays). Null: already offered as this
+ * reading, or no id is free.
  */
-export function readingId(key: string, dataset: Dataset, offer: Record<string, Dataset>): string | null {
+export function readingId(key: string, dataset: Dataset, offer: Record<string, Dataset>,
+  identity: { entity?: string; entities?: Record<string, string>; alternate?: string } = {}): string | null {
   const same = (held: Dataset | undefined) => held !== undefined
     && JSON.stringify({ ...held, provenance: { ...held.provenance, generatedAt: null } }) === JSON.stringify({ ...dataset, provenance: { ...dataset.provenance, generatedAt: null } });
+  const { entity, entities } = identity;
+  // A key held by another entity: not a reading of this one.
+  if (entity !== undefined && entities && key in entities && entities[key] !== entity)
+    return identity.alternate && identity.alternate !== key ? readingId(identity.alternate, dataset, offer, { entity, entities }) : null;
   if (!(key in offer)) return key;
   // Bounded: an offer never holds more than LIMITS.datasets, so no more readings of one key can be needed. The suffix is
   // kept whole and the key shortened instead, so a long key (workflow_…, up to 48) never truncates back to a held id.
@@ -299,19 +309,26 @@ const BUILDERS: Record<string, (out: Output, businessId: string, timezone?: stri
 export function collectDatasets(kind: string, out: Output, businessId: string, offer: Record<string, Dataset>,
   /** Phase 3: the reader's checked arguments by dataset id, for a reader whose query can be read again (analytics). */
   queries?: { args: unknown; into: Record<string, { kind: string; args: Record<string, unknown> }> },
-  turn: { timezone?: string; parts?: Record<string, string[]> } = {}) {
+  turn: { timezone?: string; parts?: Record<string, string[]>; entities?: Record<string, string> } = {}) {
   if (out.status !== "read" || !(out.datasets || BUILDERS[kind])) return;
   try {
     // A dataset the protocol cannot hold is left out (the evidence stays); the readers' own are already parsed.
     const built = Object.entries(out.datasets ?? BUILDERS[kind](out, businessId, turn.timezone)).filter(([, d]) => DatasetSchema.safeParse(d).success);
+    // A finding's key is a hash of its id: the id itself is its identity (a collision is another entity, not a reading).
+    const findingOf = new Map(kind === "discovery" ? out.facts.flatMap(f => f.cite?.type === "finding" ? [[findingSupportId(f.cite.id), f.cite.id] as const] : []) : []);
     // Analytics ids are already the query's own hash, and a result's parts enter together: first holder kept, as before.
     const fresh = kind === "analytics" ? built.filter(([key]) => !(key in offer))
-      : built.flatMap(([key, dataset]) => { const id = readingId(key, dataset, offer); return id ? [[id, dataset] as const] : []; });
+      : built.flatMap(([key, dataset]) => {
+        const entity = findingOf.get(key);
+        const id = readingId(key, dataset, offer, entity ? { entity, entities: turn.entities, alternate: findingSupportLongId(entity) } : {});
+        return id ? [[id, dataset, entity] as const] : [];
+      });
     const together = kind === "analytics" && built.length > 1;
     if (together && Object.keys(offer).length + fresh.length > LIMITS.datasets) return; // a part alone would misstate the result; the evidence stays
-    for (const [key, dataset] of fresh)
+    for (const [key, dataset, entity] of fresh as (readonly [string, Dataset, string?])[])
       if (Object.keys(offer).length < LIMITS.datasets) {
         offer[key] = dataset;
+        if (entity && turn.entities) for (const id of [key, key.replace(/_r\d+$/, "")]) turn.entities[id] ??= entity;
         if (queries && out.datasets && kind === "analytics" && queries.args && typeof queries.args === "object")
           queries.into[key] = { kind, args: queries.args as Record<string, unknown> };
       }
