@@ -68,7 +68,7 @@ Normalizing labels alone would not have protected the totals.
 | Customer workflow / prefill | workflow-queue, prefill route | unknown (next: `customer.workflow`, `customer.reply_suggestion`) |
 | Admin test tools | test chat, agent-test turns/upload | unknown (next: `system.agent_test`) |
 
-The five labelled entry points carry the bulk of the spend: replies, the Assistant and the background queues.
+Counts: 37 files open a metering scope. 5 are labelled; 4 are nested and counted under their caller's label; 28 are unknown. The coverage test lists 32 files because it lists the 4 nested ones too. How much of the spend the 5 labels cover is **not known yet**; production attribution will establish it.
 
 **Measurable path to full attribution:**
 1. The ratchet test stops new unknown entry points.
@@ -95,7 +95,7 @@ The totals are untouched (tested). If only the SQL is rolled back, the code fall
 
 - If the totals insert itself fails, the call is lost, the same as today.
 - The `WARNING` is only in the Postgres log; unattributed rows are the measurable signal.
-- Tokens from 32 entry points are `unknown` until they are labelled.
+- Tokens from 28 entry points are `unknown` until they are labelled (the 4 nested ones inherit their caller's label).
 
 ## 2. Title off the critical path — `feat/title-off-critical-path` @ `bd99e4d8`
 
