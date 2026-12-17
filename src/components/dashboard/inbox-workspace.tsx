@@ -31,11 +31,11 @@ export async function InboxWorkspace({
     readInboxWorkspace(businessId, selected),
     // Customers who wait for the owner's answer to a question the Agent did not know; unreadable shows none.
     waitingConversations(businessId).catch(() => new Map<string, string | null>()),
-    selected ? waitingInConversation(businessId, selected).catch(() => []) : Promise.resolve([]),
+    selected ? waitingInConversation(businessId, selected, { candidates: true }).catch(() => []) : Promise.resolve([]),
     readInboxFilters(businessId),
   ]);
   const waiting = [...waitingList.keys()];
-  const waits = waitingHere.map(wait => ({ id: wait.id, question: wait.question, deadline: wait.chat.deadline }));
+  const waits = waitingHere.map(wait => ({ id: wait.id, question: wait.question, deadline: wait.chat.deadline, candidates: wait.candidates }));
   const escalations = (escalationResult.error ? [] : escalationResult.data ?? []).flatMap((row) => {
     const messageId = String(row.ref).slice("message:".length);
     return /^[0-9a-f-]{36}$/i.test(messageId) ? [{ messageId, reason: String(row.reason ?? ""), handedOff: row.point === "handed_off" }] : [];

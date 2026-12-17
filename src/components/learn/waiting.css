@@ -9,6 +9,9 @@
 .answer-question-actions { display: flex; align-items: center; gap: 12px; }
 .answer-question-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .answer-question-link { background: none; border: 0; padding: 6px 0; color: var(--ink-muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.answer-candidate { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--ui-control-radius); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.answer-candidate blockquote { margin: 0; font-size: var(--ui-text-sm); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow: auto; }
+.answer-candidate-head { margin: 0; font-size: var(--ui-text-xs); color: var(--ink-muted); }
 .answer-question-review { display: grid; gap: 6px; font-size: 13px; }
 .answer-question-review p, .answer-question-review ul { margin: 0; }
 .answer-result { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, #10b981 55%, transparent); background: color-mix(in srgb, #10b981 10%, transparent); margin-bottom: 10px; }
