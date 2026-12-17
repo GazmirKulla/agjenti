@@ -253,7 +253,7 @@ only when the hash is unchanged.
 Any instruction change starts a new prefix. Whether the new prefix is cached as often must be measured again after
 deploy (validation case V11), not assumed.
 
-## 11. Coordination with Progressive Verified Data (`research/full-progressive-rendering`, 2fc8451f)
+## 11. Coordination with Progressive Verified Data (`research/full-progressive-rendering`, 2fc8451f; requirement 3 aligned 2026-12-17)
 
 **Their plan.** One hook in `service.ts` `runSearch`, after `collectDatasets` (feasibility §7.7, §13).
 
@@ -271,9 +271,16 @@ deploy (validation case V11), not assumed.
    (or any outcome other than an answer) are not the answer's evidence. If shown progressively, they must be cleared
    or marked as "read, not used" when `done` arrives, and never stored with the reply. Today `planAutomation` stores
    none.
-3. **Retrieved data vs evidence used.** A dataset shown during the turn is "retrieved". Only what the final answer cites
-   (numbered sources) or composes (its surface `data`) is "evidence used". The progress area must not number sources
-   or call retrieved data the answer's basis before `done`, and the stored reply keeps only the evidence used.
+3. **Retrieved data vs evidence used.** A dataset read during the turn is "retrieved". It is not necessarily evidence the
+   answer used. Only what the final answer cites (numbered sources) or composes (its surface `data`) is "evidence used".
+   The progress area must not number sources or call retrieved data the answer's basis before `done`.
+   - *Aligned 2026-12-17 with the owner's Stage 1 decisions (B3–B6, `progressive-verified-data-stage1-spec.md`).*
+   - A `clarify` reply may also store retrieved analytics data the answer does not show, in one supplementary,
+     collapsed section ("Të dhëna shtesë të lexuara").
+   - That section is a separate block after the Sources block. It is not part of Sources and carries no citation numbers.
+   - It is excluded from the stored message text, the model history and copy.
+   - The answer's own text, surface, Sources and evidence guarantees are unchanged.
+   - Requirement 2 still holds: a turn whose outcome is not an answer stores no such section.
 
 **What this branch changes for them.**
 - `runSearch`, `collectDatasets`, `finish` and the SSE protocol are untouched.
