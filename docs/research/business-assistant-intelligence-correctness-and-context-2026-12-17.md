@@ -408,6 +408,10 @@ which is what is sent today) and `usage` = reconciliation with the turn sums.
 | No prompt/answer/business data | Only codes, numbers and hashes; test asserts the request and answer text are absent | `planner-calls.test.ts` |
 | Prompt, schema, model, cache configuration unchanged | The request object is the same literal, now typed `ResponseCreateParamsNonStreaming`; the planner-input characterization snapshot passes unchanged | `business-assistant` suite (1,014 tests) |
 
+Review correction (`34244554`): the first version built the request outside the `planner_model` timing window; it is
+built inside it again, and every telemetry step runs in `recordCall`, which never throws. 33 planner request bodies
+(R1–R7, fixed clock) are byte-identical at `2e9d5c21` and after the change.
+
 What it does **not** give yet: a measured cache hit per call in production (needs a deploy and real turns), and the
 same telemetry for the Customer Agent or other Model Port callers (see §12, item 1).
 
@@ -419,8 +423,9 @@ Kinds, set by the code that throws (a non-enumerable mark; the first, innermost 
 | Throw site | Kind | assistant.planning | assistant.turn |
 |---|---|---|---|
 | `assertEnabled`: module not in package / external catalog (pre-write; now also `withOutcome(…,"failed")`) | restriction | **refused** (neutral), `module_off` / `external_catalog` | **refused** (neutral) |
-| `OperationError` `check_failed` / `unauthorized` / `limit` with outcome `failed` (e.g. V10, catalog managed outside) | restriction | **refused** (neutral), code | **refused** (neutral) |
-| Same codes with outcome `uncertain`, or after a possible change without `failed` | — | gave_up | interrupted |
+| `prepareOperation` external catalog (V10): `OperationError` with the non-enumerable `restriction: "external_catalog"`, outcome `failed` (operationTicket) | restriction | **refused** (neutral), `external_catalog` | **refused** (neutral) |
+| Any other `OperationError` (`check_failed` default, `unauthorized`, `limit`, …), even with outcome `failed` | — | gave_up | read_failed / interrupted |
+| A marked restriction with outcome `uncertain`, or after a possible change without `failed` | — | gave_up | interrupted |
 | Repairs exhausted (`repairProposal`, `repairWorkflow`), unreadable JSON | model_contract | gave_up, code unchanged | read_failed/interrupted, `model_contract:<code>` |
 | Response not `completed`; provider status / timeout | provider | gave_up `model_incomplete` / `model_call_failed:provider_503` | `provider:<code>` |
 | Missing API key; any other throw in the planner | infrastructure | gave_up `<stage>:<code>` (was `error`) | `infrastructure:<code>` |
@@ -429,7 +434,12 @@ Kinds, set by the code that throws (a non-enumerable mark; the first, innermost 
 Operation preparations (`assistant.<operation>`) gain the neutral exit `restricted`, decided by a classifier the
 Assistant passes to `trackAssistantPreparation` (tracking/ keeps no domain import; dependency rules unchanged).
 
-Safety argument: `isHarmlessRestriction(error, effectPossible)` returns false for any `uncertain` outcome, and when an
+Review correction (`ad9280b8`): the first version (`cd0a8278`) also took the codes `check_failed`, `unauthorized` and
+`limit` as restrictions. `check_failed` is `OperationError`'s default and also covers invalid model input
+(`configuration-policy.ts`) and failed reads/writes (`plans.ts`, `removal.ts`); `unauthorized` also covers a failed
+membership read (`access.ts:17`). Only throw sites that name the restriction count now.
+
+Safety argument: `isHarmlessRestriction(error, effectPossible)` requires the restriction mark, and returns false for any `uncertain` outcome, and when an
 effect was possible it requires the throw site's explicit `failed` outcome. `turnFailureEvent` uses `!readOnly` (the
 existing `markPossibleEffect` state) as `effectPossible`. Nothing reads HTTP status or message text. The HTTP response,
 the stored reply, billing, the stream event and execution paths are not touched (the functions only choose the
