@@ -374,3 +374,22 @@ describe("an order with more than ten recorded changes (review gap)", () => {
     for (const value of PRIVATE) expect(JSON.stringify(order)).not.toContain(value);
   });
 });
+
+describe("Sources of a follow-up answer (A5: a link the stored blocks refuse must not take the whole Sources block with it)", () => {
+  it("a follow-up whose link has a fragment (#…): the Sources block is stored, every item listed; the link keeps its page", async () => {
+    m.loadAttention.mockResolvedValue({ more: {}, unavailable: [], items: [
+      { id: "fu-1", kind: "unanswered_customer", title: "Klient pa përgjigje", detail: "pret", severity: "normal", evidence: { since: "2026-12-16T09:00:00Z" }, href: "/b/biz/inbox/x" },
+      { id: "fu-q", kind: "knowledge_request", title: "Pyetje pa përgjigje", detail: "2 pyetje", severity: "normal", evidence: { since: "2026-12-16T09:00:00Z" }, href: "/b/biz/agents/learn?tab=shqyrtim#pyetjet" },
+    ] });
+    const script = () => m.model.mockResolvedValueOnce(search("follow_up"))
+      .mockImplementationOnce(async () => proposal({ action: "clarify", message: "Ke dy punë për t’u ndjekur." }));
+    for (const readers of ["off", STAGE2A] as const) {
+      const { result, error } = await turn(script, readers);
+      expect(error).toBeUndefined();
+      const sources = (result!.blocks ?? []).find(b => b.type === "metrics" && (b as { title: string }).title.startsWith("Burimet")) as { items: { label: string; href?: string }[] } | undefined;
+      expect(sources?.items).toHaveLength(2);
+      expect(sources!.items.map(i => i.href)).toEqual(["/b/biz/inbox/x", "/b/biz/agents/learn?tab=shqyrtim"]);
+      expect(result!.message).toContain("Burimet");
+    }
+  });
+});

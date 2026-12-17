@@ -1,5 +1,5 @@
 import type { MetricsBlock } from "./blocks";
-import { MAX_METRICS } from "./blocks";
+import { MAX_METRICS, storableHref } from "./blocks";
 import type { EvidenceClass, ReaderTurn } from "./readers";
 import { formatValue } from "@/lib/presentation/format";
 import { defaultComponent } from "@/lib/presentation/composition";
@@ -31,6 +31,8 @@ export function referencedEvidence(text: string, turn: Pick<ReaderTurn, "citatio
   return new Set([...text.matchAll(MARKER)].map(m => m[1]).filter(marker => marker.startsWith("q") ? turn.quotes.has(marker) : known.has(marker)));
 }
 
+const withHref = (href: string | undefined) => href === undefined ? {} : { href };
+
 export function applyCitations(message: string, turn: ReaderTurn, shown: string[] = []):
   { message: string; shown: string[]; block: MetricsBlock | null; cited: number; fabricated: number; quoted: number } {
   const known = new Map([...turn.citations.values()].map(c => [c.marker, c]));
@@ -57,7 +59,7 @@ export function applyCitations(message: string, turn: ReaderTurn, shown: string[
   const resolvedShown = shown.map(t => resolve(t, true));
   const text = resolve(message, !shown.length);
 
-  const item = (c: { citation: { label: string; href: string }; cls: EvidenceClass }, i: number) => ({ label: `${i + 1}. ${c.citation.label}`.slice(0, 200), value: null, note: CLASS_LABEL[c.cls], href: c.citation.href });
+  const item = (c: { citation: { label: string; href: string }; cls: EvidenceClass }, i: number) => ({ label: `${i + 1}. ${c.citation.label}`.slice(0, 200), value: null, note: CLASS_LABEL[c.cls], ...withHref(storableHref(c.citation.href)) });
   if (order.length) {
     const listed = order.slice(0, MAX_METRICS).map(marker => known.get(marker)!);
     return { message: text, shown: resolvedShown, block: { type: "metrics", version: 1, title: "Burimet", items: listed.map(item) }, cited: listed.length, fabricated, quoted };
