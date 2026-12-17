@@ -2,6 +2,7 @@ import { outcomeOf } from "@/lib/actions/operations/outcome";
 import { failureCode } from "@/lib/tracking/failure";
 import { controlledReasons } from "@/lib/tracking/labels";
 import { stageOf } from "./failure-stage";
+import { OperationError } from "@/lib/actions/operations/error";
 
 /**
  * What kind of failure ended an Assistant turn, set by the code that threw it (never read from a message or an HTTP
@@ -18,7 +19,8 @@ const KEY = "assistantFailureKind";
 
 /** Marks an error with its kind and an optional code (letters, digits, _ . : -). The first, innermost mark wins. */
 export function withFailureKind<E>(error: E, kind: AssistantFailureKind, detail?: string): E {
-  if (error && typeof error === "object" && !(KEY in error))
+  // A frozen or sealed error is left as it is: marking must never replace the error being thrown.
+  if (error && typeof error === "object" && Object.isExtensible(error) && !(KEY in error))
     Object.defineProperty(error, KEY, { value: { kind, ...(detail ? { detail: detail.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 60) } : {}) }, enumerable: false, configurable: true });
   return error;
 }
@@ -27,20 +29,20 @@ export function failureKindOf(error: unknown): { kind: AssistantFailureKind; det
   return value && (ASSISTANT_FAILURE_KINDS as readonly unknown[]).includes(value.kind) ? value as { kind: AssistantFailureKind; detail?: string } : undefined;
 }
 
-/** The controlled operation checks that are business restrictions (OperationError codes), not a fault of the turn. */
-const RESTRICTION_CODES = new Set(["check_failed", "unauthorized", "limit"]);
-
 /**
- * A business restriction that changed nothing: neutral in Agent Health. Only when the server knows nothing was written:
- * the turn reached no step that could change data, or the throw site marked the outcome failed (refused before
- * writing). An uncertain outcome, or a failure after a possible effect without that mark, is never a refusal.
+ * A business restriction that changed nothing: neutral in Agent Health. Two conditions, both required:
+ * - the throw site said it is a restriction: withFailureKind(…, "restriction") or OperationError's `restriction`. An
+ *   error code alone never is: "check_failed" is OperationError's default and also covers invalid model input and
+ *   failed reads or writes, and "unauthorized" also covers a failed membership read;
+ * - the server knows nothing was written: the turn reached no step that could change data, or the throw site marked
+ *   the outcome failed (refused before writing). An uncertain outcome, or a possible effect without that mark, never is.
  */
 export function isHarmlessRestriction(error: unknown, effectPossible: boolean): boolean {
   const known = outcomeOf(error);
   if (known === "uncertain" || (effectPossible && known !== "failed")) return false;
   const marked = failureKindOf(error);
   if (marked) return marked.kind === "restriction";
-  return RESTRICTION_CODES.has(failureCode(error));
+  return error instanceof OperationError && typeof error.restriction === "string";
 }
 
 /** A failure of the model call itself: the provider's code (provider_503, timeout) makes it provider, else infrastructure. */
@@ -58,8 +60,12 @@ export function turnFailureEvent(error: unknown, readOnly: boolean, fallbackStag
   const code = failureCode(error);
   const restricted = isHarmlessRestriction(error, !readOnly);
   const kind = failureKindOf(error);
-  const reason = restricted ? kind?.detail ?? code
+  const reason = restricted ? kind?.detail ?? restrictionCode(error) ?? code
     : kind ? `${kind.kind}:${kind.detail ?? code}`
     : controlledReasons.has(code) ? code : `${stageOf(error) ?? fallbackStage}:${code}`;
   return { point: restricted ? "refused" : readOnly ? "read_failed" : "interrupted", reason: reason.slice(0, 80) };
 }
+
+/** The restriction's own code where the throw site gave one (OperationError), else undefined. */
+export const restrictionCode = (error: unknown) =>
+  error instanceof OperationError && typeof error.restriction === "string" && /^[a-z_]{2,40}$/.test(error.restriction) ? error.restriction : undefined;

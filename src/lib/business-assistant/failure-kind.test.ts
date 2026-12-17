@@ -48,10 +48,29 @@ describe("the exits", () => {
 });
 
 describe("a failed turn as assistant.turn records it", () => {
-  const restriction = () => withOutcome(new OperationError("Katalogu menaxhohet jashtë.", "check_failed"), "failed");
-  it("a restriction refused before writing: refused, with its code, whether or not the turn could have changed data", () => {
-    expect(turnFailureEvent(restriction(), false, "request")).toEqual({ point: "refused", reason: "check_failed" });
-    expect(turnFailureEvent(new OperationError("Nuk ke leje.", "unauthorized"), true, "request")).toEqual({ point: "refused", reason: "unauthorized" });
+  const restriction = () => withOutcome(new OperationError("Katalogu menaxhohet jashtë.", "check_failed", { restriction: "external_catalog" }), "failed");
+  it("a restriction the throw site named, refused before writing: refused with its own code, with or without a possible change", () => {
+    expect(turnFailureEvent(restriction(), false, "request")).toEqual({ point: "refused", reason: "external_catalog" });
+    expect(turnFailureEvent(new OperationError("Katalogu.", "check_failed", { restriction: "external_catalog" }), true, "request")).toEqual({ point: "refused", reason: "external_catalog" });
+  });
+  it("a code alone is never a restriction: check_failed is the default for invalid model input and failed reads or writes, and unauthorized also covers a failed membership read", () => {
+    // configuration-policy.ts: a plan shape the model wrote; plans.ts: "Plani nuk u ruajt" (a failed write); access.ts: member read error.
+    for (const error of [withOutcome(new OperationError("Konfigurimi duhet të ketë hapa."), "failed"), withOutcome(new OperationError("Plani nuk u ruajt për shqyrtim."), "failed"),
+      withOutcome(new OperationError("Nuk ke qasje në këtë biznes.", "unauthorized"), "failed"), withOutcome(new OperationError("x", "limit"), "failed")]) {
+      expect(isHarmlessRestriction(error, false)).toBe(false);
+      expect(turnFailureEvent(error, true, "request").point).toBe("read_failed");
+      expect(turnFailureEvent(error, false, "request").point).toBe("interrupted");
+    }
+  });
+  it("the error is never replaced: a frozen error is left unmarked", () => {
+    const frozen = Object.freeze(new AssistantError("x"));
+    expect(withFailureKind(frozen, "restriction")).toBe(frozen);
+    expect(failureKindOf(frozen)).toBeUndefined();
+  });
+  it("the restriction code is not enumerable: nothing that serializes the error changes", () => {
+    const error = new OperationError("Katalogu.", "check_failed", { restriction: "external_catalog" });
+    expect(Object.keys(error)).toEqual(Object.keys(new OperationError("Katalogu.", "check_failed")));
+    expect(JSON.stringify(error)).toBe(JSON.stringify(new OperationError("Katalogu.", "check_failed")));
   });
   it("assertEnabled's refusals are restrictions marked failed (nothing prepared)", () => {
     let error: unknown;
@@ -90,18 +109,28 @@ describe("a failed turn as assistant.turn records it", () => {
 
 describe("planning, through the real planner path", () => {
   it("a product edit refused by the catalog check (V10): planning refused, check_failed; the owner still gets the refusal", async () => {
-    m.prepare.mockRejectedValueOnce(new OperationError("Ky katalog menaxhohet nga burimi i jashtëm.", "check_failed"));
+    m.prepare.mockRejectedValueOnce(new OperationError("Ky katalog menaxhohet nga burimi i jashtëm.", "check_failed", { restriction: "external_catalog" }));
     m.model.mockResolvedValueOnce(proposal({ action: "operation", changes: [{ field: "key", value: "product.edit" }, { field: "input", value: JSON.stringify({ id: "00000000-0000-4000-8000-000000000001", price_amount: 5 }) }] }));
     const error = await planRequest(access, "Ndrysho çmimin.", []).catch(e => e);
     expect(error).toBeInstanceOf(OperationError);
     expect((error as Error).message).toContain("burimi i jashtëm");
     expect(outcomeOf(error)).toBe("failed");
-    expect(planningEvents()).toEqual([expect.objectContaining({ point: "refused", reason: "check_failed" })]);
+    expect(planningEvents()).toEqual([expect.objectContaining({ point: "refused", reason: "external_catalog" })]);
     // The operation's own preparation event is neutral too, with the same code.
     const edit = m.track.mock.calls.flatMap(([events]) => events as { capability: string; point: string; reason?: string }[]).filter(e => e.capability === "assistant.product.edit");
-    expect(edit.map(e => [e.point, e.reason])).toEqual([["requested", undefined], ["restricted", "check_failed"]]);
+    expect(edit.map(e => [e.point, e.reason])).toEqual([["requested", undefined], ["restricted", "external_catalog"]]);
     expect(exitOutcome("assistant.product.edit", "restricted")).toBe("neutral");
-    expect(turnFailureEvent(error, false, "request")).toEqual({ point: "refused", reason: "check_failed" });
+    expect(turnFailureEvent(error, false, "request")).toEqual({ point: "refused", reason: "external_catalog" });
+  });
+
+  it("the same prepare refusal without the restriction mark (any other check_failed) stays a failure everywhere", async () => {
+    m.prepare.mockRejectedValueOnce(new OperationError("Konfigurimi duhet të ketë hapa."));
+    m.model.mockResolvedValueOnce(proposal({ action: "operation", changes: [{ field: "key", value: "product.edit" }, { field: "input", value: JSON.stringify({ id: "00000000-0000-4000-8000-000000000001", price_amount: 5 }) }] }));
+    const error = await planRequest(access, "Ndrysho çmimin.", []).catch(e => e);
+    expect(planningEvents()).toEqual([expect.objectContaining({ point: "gave_up" })]);
+    const edit = m.track.mock.calls.flatMap(([events]) => events as { capability: string; point: string; reason?: string }[]).filter(e => e.capability === "assistant.product.edit");
+    expect(edit.map(e => e.point)).toEqual(["requested", "failed"]);
+    expect(turnFailureEvent(error, false, "request").point).toBe("interrupted");
   });
 
   it("exhausted repairs: gave_up with the contract code, marked model_contract", async () => {

@@ -29,7 +29,7 @@ import { loadAssistantWorkflow, prepareWorkflow, executeWorkflow, simulateAutoma
 import { buildAutomationProposal, automationMessage, type AutomationProposal } from "./automation-proposal";
 import { summarizeWorkflowChanges } from "./semantic-summary";
 import { toActionPlan, type ActionPlan } from "./action-plan";
-import { callFailureKind, failureKindOf, isHarmlessRestriction, withFailureKind } from "./failure-kind";
+import { callFailureKind, failureKindOf, isHarmlessRestriction, restrictionCode, withFailureKind } from "./failure-kind";
 import { failureCode } from "@/lib/tracking/failure";
 import { stageOf } from "./failure-stage";
 import { PLANNER_CACHE_SETTINGS, reconcilePlannerCalls, recordCall, type PlannerCall } from "./planner-calls";
@@ -1200,7 +1200,7 @@ export async function planRequest(
   } catch (error) {
     // A business restriction refused before anything changed is neutral (refused); anything else stays gave_up, with
     // its kind: model contract and provider failures are marked where they are thrown, the rest is infrastructure.
-    if (!planning.failure && isHarmlessRestriction(error, true)) planning.failure = { reason: failureKindOf(error)?.detail ?? failureCode(error), kind: "restriction", restriction: true };
+    if (!planning.failure && isHarmlessRestriction(error, true)) planning.failure = { reason: failureKindOf(error)?.detail ?? restrictionCode(error) ?? failureCode(error), kind: "restriction", restriction: true };
     else if (!planning.failure && !(error instanceof AssistantError)) {
       const code = failureCode(error);
       withFailureKind(error, "infrastructure", code);
@@ -1284,7 +1284,8 @@ export async function prepareBookingSelection(access: Access, selection: unknown
 /** Every request the Assistant prepares is recorded as a capability entry and exit. */
 export async function prepareProposal(access: Access, p: Proposal, timezone: string, expected?: Row): Promise<PlanResult> {
   return trackAssistantPreparation(access.businessId, assistantCapability(p.action, proposalOperationKey(p)), randomUUID(),
-    () => prepareProposalOnce(access, p, timezone, expected), error => isHarmlessRestriction(error, true));
+    () => prepareProposalOnce(access, p, timezone, expected),
+    error => isHarmlessRestriction(error, true) ? failureKindOf(error)?.detail ?? restrictionCode(error) ?? failureCode(error) : undefined);
 }
 async function prepareProposalOnce(
   access: Access,
