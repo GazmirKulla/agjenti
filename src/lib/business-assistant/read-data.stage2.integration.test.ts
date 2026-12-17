@@ -1,0 +1,331 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Progressive Tool Results, Stage 2a (follow_up, order_detail), on the real planner path: the harness of
+ * read-data.integration.test.ts (Stage 1) with the real order and follow-up readers. readProposal, runSearch, the
+ * readers, fitting, dataset builders, composition, citations and finish are the real code; only the model, the
+ * database, the courier read and the follow-up snapshot are stand-ins. Each case runs the same scripted turn with
+ * Stage 2a off (no session), Stage 1 only and Stage 2a, so what the reader allowlist changes is what the assertions name.
+ */
+const ME = "11111111-1111-4111-8111-111111111111", BUSINESS = "22222222-2222-4222-8222-222222222222";
+const m = vi.hoisted(() => ({
+  model: vi.fn(), events: vi.fn(), writes: [] as string[], tables: {} as Record<string, unknown>,
+  analytics: {} as Record<string, unknown>, shipment: null as unknown,
+  loadAttention: vi.fn(), loadFindings: vi.fn(), loadLearning: vi.fn(),
+}));
+vi.mock("openai", () => ({ default: class { responses = { create: m.model }; } }));
+vi.mock("@/lib/capabilities/assessment", () => ({ assessBusinessCapabilities: async () => [], summarizeCapabilityAssessments: () => [] }));
+vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: async (events: unknown) => void m.events(events) }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({
+  from: (table: string) => {
+    const filters: [string, unknown][] = [];
+    const chain: Record<string, unknown> = {};
+    for (const name of ["select", "neq", "gte", "in", "or", "order", "limit", "range", "returns", "is", "ilike"]) chain[name] = () => chain;
+    chain.eq = (key: string, value: unknown) => { filters.push([key, value]); return chain; };
+    for (const name of ["insert", "update", "upsert", "delete"]) chain[name] = () => { m.writes.push(`${table}.${name}`); throw new Error("wrote"); };
+    const rows = () => {
+      const data = m.tables[table];
+      if (!Array.isArray(data)) return data ?? null;
+      return data.filter(row => filters.every(([k, v]) => !(k in (row as object)) || (row as Record<string, unknown>)[k] === v));
+    };
+    chain.maybeSingle = () => Promise.resolve({ data: Array.isArray(rows()) ? (rows() as unknown[])[0] ?? null : rows(), error: null });
+    chain.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: rows() ?? [], error: null }).then(resolve);
+    return chain;
+  },
+  // The analytics function answers from the fixture's rows; any other function is refused as a possible write.
+  rpc: (name: string, args: { p_metric?: string }) => name === "allowed_business_modules" ? Promise.resolve({ data: null, error: null })
+    : name === "assistant_analytics" ? { abortSignal: () => Promise.resolve(args.p_metric && m.analytics[args.p_metric]
+      ? { data: m.analytics[args.p_metric], error: null } : { data: null, error: { message: "analytics_unknown_metric" } }) }
+    : (m.writes.push(`rpc.${name}`), Promise.resolve({ data: null, error: null })),
+}) }));
+vi.mock("@/lib/actions/operations/access", () => ({
+  operationActor: async (businessId: string) => {
+    if (businessId !== BUSINESS) throw new Error("Nuk ke qasje në këtë biznes.");
+    return { userId: ME, business: { id: BUSINESS, name: "Biznesi", catalog_source: "internal" } };
+  },
+  configurationActor: async () => { throw new Error("not in this test"); },
+}));
+vi.mock("./proactive-actions-service", async original => ({
+  ...await original<typeof import("./proactive-actions-service")>(),
+  ownerAccess: async (slug: string) => {
+    if (slug !== "biz") throw Object.assign(new Error("Briefing unavailable"), { status: 403 });
+    return { userId: ME, businessId: BUSINESS, name: "Biznesi" };
+  },
+  actionsEnabled: async () => true,
+}));
+vi.mock("./attention", () => ({ loadAttention: m.loadAttention }));
+vi.mock("./attention-findings-service", () => ({ loadFindings: m.loadFindings }));
+vi.mock("./learning-service", () => ({ loadLearning: m.loadLearning }));
+vi.mock("@/lib/couriers/shipments", () => ({ readShipment: async () => m.shipment }));
+
+import { planRequest } from "./service";
+import { readDataSession, type ReadDataReader, type ReadDataSession } from "./read-data";
+import { dataReaders } from "./stream-policy";
+import { readStoredSurface } from "@/lib/presentation/validate";
+import { createStreamDecoder, encodeEvent, isDataUnit } from "./stream-protocol";
+import type { Access } from "./ticket";
+import type { Surface } from "@/lib/presentation/protocol";
+
+const ORDER = "33333333-3333-4333-8333-333333333333", CONV = "44444444-4444-4444-8444-444444444444";
+const request = new Request("https://agjenti.app/api/business-assistant?slug=biz");
+const accessWith = (data?: ReadDataSession): Access => ({ userId: ME, businessId: BUSINESS, modules: ["inbox", "orders", "customers", "knowledge"], catalogSource: "internal",
+  session: { slug: "biz", request, ...(data ? { data } : {}) } });
+const proposal = (fields: Record<string, unknown>) => ({ status: "completed", output_text: JSON.stringify({ planRelation: null, automation: null, choices: [], id: null, message: "", changes: [], ...fields }),
+  usage: { input_tokens: 10, output_tokens: 5 } });
+const search = (kind: string, args: Record<string, string> = {}) => proposal({ action: "search", changes: [{ field: "kind", value: kind }, ...Object.entries(args).map(([field, value]) => ({ field, value }))] });
+type Input = { presentation?: { datasets: { id: string }[] } } & Record<string, unknown>;
+/** The answer binds one offered dataset (by id) in a metric or table, and nothing else. */
+const composeBinding = (id: string, type: "table" | "metric" = "table") => async (req: { input: string }) => {
+  const input = JSON.parse(req.input) as Input;
+  if (!input.presentation!.datasets.some(d => d.id === id)) throw new Error(`not offered: ${id}`);
+  return proposal({ action: "clarify", message: "Porosia #123 ka dy artikuj; punët për t’u ndjekur u lexuan gjithashtu.",
+    presentation: { root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["c"] },
+      type === "table" ? { id: "c", type: "table", data: id, fields: ["product", "quantity"], rows: null, sort: null, filter: null, adjust: null }
+        : { id: "c", type: "metric", data: id, delta: false }] } });
+};
+const orderThenFollowUps = () => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValueOnce(search("follow_up"));
+const inputs = () => m.model.mock.calls.map(([req]) => { const { now: _now, ...rest } = JSON.parse(req.input); void _now; return rest; });
+const readDataEvents = () => m.events.mock.calls.flat(2).filter((e: { capability?: string }) => e.capability === "assistant.read_data");
+
+/** off: no session (switch off); a reader list: the switch on with that allowlist (as the route builds it). */
+async function turn(script: () => void, readers: readonly ReadDataReader[] | "off", emit: "capture" | "none" = "capture") {
+  m.model.mockReset(); m.events.mockClear();
+  script();
+  const units: { unit: string; surface: Surface }[] = [];
+  const data = readers === "off" ? undefined : readDataSession(true, "sq", performance.now(), readers);
+  if (data && emit === "capture") data.emit = (unit, surface) => { units.push({ unit, surface }); return true; };
+  let result: Awaited<ReturnType<typeof planRequest>> | undefined, error: unknown;
+  try { result = await planRequest(accessWith(data), "Ku është porosia 123 dhe çfarë kam për të ndjekur?", []); } catch (e) { error = e; }
+  return { result, error, units, data, inputs: inputs(), calls: m.model.mock.calls.length, events: readDataEvents() };
+}
+const STAGE1 = dataReaders(undefined), STAGE2A = dataReaders("analytics,follow_up,order_detail");
+
+// Private and internal values in the fixture that must never travel in a unit (they may be in the database row).
+const PRIVATE = ["Ana Hoxha", "+355691234567", "Rruga e Durrësit", "Tiranë", "WEB-998877", CONV, "Thirr klientin", "Rruga e re 5", "pret përgjigje"];
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-16T12:00:00Z")); });
+afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.writes = [];
+  process.env.OPENAI_API_KEY = "synthetic-key"; process.env.TOKEN_ENCRYPTION_KEY = "synthetic-test-key";
+  m.tables = {
+    businesses: { product_fields: [], timezone: "Europe/Tirane", assistant_analytics: true, assistant_surfaces: true, attention_findings: false,
+      attention_understanding: true, proactive_actions: true, learning_reflection: false },
+    orders: [{ id: ORDER, business_id: BUSINESS, order_number: 123, status: "submitted", total_amount: 4500, currency: "ALL", created_at: "2026-12-10T09:00:00Z",
+      updated_at: "2026-12-11T09:00:00Z", conversation_id: CONV, external_system: "external", external_order_id: "WEB-998877", external_status: "processing",
+      external_status_label: "Në përpunim", external_status_at: "2026-12-11T10:00:00Z", external_removed_at: null, fulfillment: null, payment: null,
+      customer: { name: "Ana Hoxha", phone: "+355691234567", address: "Rruga e Durrësit 12", city: "Tiranë" }, delivery: null,
+      order_items: [{ quantity: 2, position: 0, options: null, products: { name: "Fustan liri" } }, { quantity: 1, position: 1, options: { website_product: "Shall leshi" }, products: null }] }],
+    order_changes: [{ business_id: BUSINESS, order_id: ORDER, source: "owner", status: "applied", changes: { address: "Rruga e re 5", phone: "+355691234567" }, created_at: "2026-12-11T08:00:00Z" }],
+  };
+  m.shipment = { state: "created", courier: "Express 24", status: { id: 3, label: "Në dorëzim", at: "2026-12-12T09:00:00Z" },
+    events: [{ statusId: 3, label: "Në dorëzim", notes: "Thirr klientin para mbërritjes", at: "2026-12-12T09:00:00Z" }] };
+  m.loadAttention.mockResolvedValue({ items: [
+    { id: "fu-1", kind: "unanswered_customer", title: "Klient pa përgjigje", detail: "Ana Hoxha pret përgjigje që prej 3 orësh", severity: "urgent", evidence: { since: "2026-12-16T09:00:00Z" }, href: "/b/biz/inbox/x" },
+    { id: "fu-2", kind: "conversation", title: "Ana Hoxha: propozim i hapur", detail: "Fustan liri", evidence: { since: "2026-12-15T09:00:00Z" }, href: "/b/biz/inbox/y" },
+  ], more: {}, unavailable: [] });
+  m.loadFindings.mockResolvedValue({ enabled: false });
+  m.loadLearning.mockResolvedValue({ enabled: false });
+});
+
+describe("the reader allowlist changes nothing the planner sees", () => {
+  it("off, Stage 1 and Stage 2a: the same model requests, inputs and message; Stage 1 stores today's reply; 2a adds only the section", async () => {
+    const script = () => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items"));
+    const off = await turn(script, "off"), stage1 = await turn(script, STAGE1), on = await turn(script, STAGE2A);
+    expect(off.error ?? stage1.error ?? on.error).toBeUndefined();
+    expect(off.calls).toBe(3);
+    expect(stage1.calls).toBe(off.calls);
+    expect(on.calls).toBe(off.calls);
+    expect(stage1.inputs).toEqual(off.inputs);
+    expect(on.inputs).toEqual(off.inputs);
+    // Stage 1 (analytics only): nothing collected, nothing sent, the reply exactly as off.
+    expect(stage1.units).toEqual([]);
+    expect(stage1.data!.collected).toBe(0);
+    expect(stage1.result).toEqual(off.result);
+    // Stage 2a: the answer's message and blocks kept exactly, then one section.
+    expect(on.result!.message).toBe(off.result!.message);
+    const offBlocks = off.result!.blocks!, onBlocks = on.result!.blocks!;
+    expect(onBlocks.slice(0, -1)).toEqual(offBlocks);
+    const section = onBlocks.at(-1) as Surface;
+    expect(section).toMatchObject({ type: "surface", root: "read_data" });
+    // Only units can be sectioned: the order's total and the follow-ups (§15.8: items and timeline are never units).
+    expect(Object.keys(section.data).sort()).toEqual(["follow_ups", "order123_total"]);
+    expect(readStoredSurface(section).ok).toBe(true);
+    expect(m.writes).toEqual([]);
+  });
+
+  it("units: one per sendable dataset, after each read, valid for this business and reader; dispositions reconcile them", async () => {
+    const on = await turn(() => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items")), STAGE2A);
+    // §15.8 (owner decision R1): of an order only its total is sent; the answer still binds its items, as without 2a.
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total", "follow_ups"]);
+    const reader = (u: { surface: Surface }) => Object.values(u.surface.data)[0].provenance.reader;
+    expect(on.units.map(reader)).toEqual(["assistant.reader.order_detail", "assistant.reader.follow_up"]);
+    for (const u of on.units) {
+      expect(readStoredSurface(u.surface).ok).toBe(true); // what the Stage 1 panel (and an old tab) checks before showing
+      expect(Object.values(u.surface.data).every(d => d.provenance.businessId === BUSINESS)).toBe(true);
+      expect(JSON.stringify(u.surface)).not.toMatch(/"(prose|queries|adjust|calculator|form|choices|token|preview|actionPlan)"/);
+      // Through the real wire encoder and decoder, as one data event.
+      expect(isDataUnit(u.unit)).toBe(true);
+      const [decoded] = createStreamDecoder().push(new TextEncoder().encode(encodeEvent({ type: "data", unit: u.unit, surface: u.surface }, 1)));
+      expect(decoded).toEqual({ type: "data", unit: u.unit, surface: u.surface });
+    }
+    expect(on.data!.collected).toBe(2);
+    expect(on.data!.skipped).toEqual({});
+    expect(on.data!.transport).toMatchObject({ attempted: 2, invalid: 0, enqueued: 2, dropped: 0 });
+    expect(on.data!.dispositions).toEqual({ order123_total: "sectioned", follow_ups: "sectioned" });
+    expect(on.events).toEqual([expect.objectContaining({ capability: "assistant.read_data", point: "sectioned", reason: expect.stringMatching(/^b:0:s:2:nr:0:bytes:\d+$/) })]);
+  });
+
+  it("a JSON request stores the same reply as a streamed one", async () => {
+    const script = () => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items"));
+    const streamed = await turn(script, STAGE2A, "capture"), json = await turn(script, STAGE2A, "none");
+    expect(json.units).toEqual([]);
+    expect(json.data!.transport.attempted).toBe(0);
+    expect(json.result).toEqual(streamed.result);
+  });
+});
+
+describe("what an order unit carries", () => {
+  it("no customer name, phone, address, city, conversation, external order id, change values or courier notes; the identifiers it does carry are named", async () => {
+    const on = await turn(() => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items")), STAGE2A);
+    const wire = JSON.stringify(on.units);
+    for (const value of PRIVATE) expect(wire).not.toContain(value);
+    // Carried: the business id (provenance, the tenant check) and the order number (key and label). The order's own
+    // UUID was carried only by the items table, which is no longer sent (§15.8).
+    const uuids = [...new Set(wire.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g))].sort();
+    expect(uuids).toEqual([BUSINESS]);
+    expect(wire).toContain("Porosia #123 · totali");
+    // No product name, website status, courier label or change: none of them is sent before the answer.
+    for (const text of ["Fustan liri", "Shall leshi", "Në faqen e biznesit", "Korrieri", "Ndryshim nga ti"]) expect(wire).not.toContain(text);
+  });
+});
+
+describe("eligibility on the real readers", () => {
+  it("an order pending verification with its order system: nothing of it is sent or kept in the section; it stays bindable; follow-ups go on", async () => {
+    (m.tables.orders as Record<string, unknown>[])[0].status = "pending_reconciliation";
+    const script = () => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_total", "metric"));
+    const off = await turn(script, "off"), on = await turn(script, STAGE2A);
+    expect(on.inputs).toEqual(off.inputs);
+    expect(on.units.map(u => u.unit)).toEqual(["follow_ups"]);
+    expect(on.data!.skipped).toEqual({ standing: 1 });
+    // The answer binds the order's total exactly as off (the dataset is offered as today); only follow-ups are sectioned.
+    expect(on.result!.blocks!.slice(0, -1)).toEqual(off.result!.blocks);
+    expect(Object.keys((on.result!.blocks!.at(-1) as Surface).data)).toEqual(["follow_ups"]);
+    expect(on.data!.dispositions).toEqual({ follow_ups: "sectioned" });
+  });
+
+  it("rollback of one reader: removing order_detail from the list sends and keeps only follow-ups", async () => {
+    const script = () => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items"));
+    const on = await turn(script, dataReaders("analytics,follow_up")), off = await turn(script, "off");
+    expect(on.inputs).toEqual(off.inputs);
+    expect(on.units.map(u => u.unit)).toEqual(["follow_ups"]);
+    expect(on.data!.skipped).toEqual({});
+    expect(Object.keys((on.result!.blocks!.at(-1) as Surface).data)).toEqual(["follow_ups"]);
+  });
+
+  it("an unknown or empty setting is Stage 1: nothing of these readers is sent or kept", async () => {
+    const script = () => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items"));
+    const off = await turn(script, "off");
+    for (const value of ["", " ", "orders,followups", "discovery", "ORDER_DETAIL"]) {
+      const on = await turn(script, dataReaders(value));
+      expect(on.units).toEqual([]);
+      expect(on.result).toEqual(off.result);
+    }
+  });
+});
+
+describe("non-answer outcomes keep nothing", () => {
+  it("repairs exhausted after the reads: today's error, units were live, no dispositions, nothing stored", async () => {
+    const on = await turn(() => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValue(search("order_detail", { order_number: "123" })), STAGE2A);
+    expect(on.error).toBeInstanceOf(Error);
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total"]);
+    expect(on.data!.dispositions).toBeUndefined();
+    expect(on.events).toEqual([]);
+  });
+
+  it("an order that does not exist (or is another business's): no read, no unit", async () => {
+    const on = await turn(() => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "999" })).mockImplementationOnce(async () => proposal({ action: "clarify", message: "Nuk e gjeta." })), STAGE2A);
+    expect(on.error).toBeUndefined();
+    expect(on.units).toEqual([]);
+    expect(on.data!.collected).toBe(0);
+  });
+});
+
+describe("external-system text in an order unit (adversarial)", () => {
+  const hostile = "<img src=x onerror=alert(1)> Ana +355 69 123 4567 ana@example.com https://evil.example/x?id=33333333";
+  it("is never sent before the answer (§15.8); the authorized answer still shows it, as text, escaped", async () => {
+    const row = (m.tables.orders as Record<string, unknown>[])[0];
+    row.external_status_label = hostile;
+    row.order_items = [{ quantity: 1, position: 0, options: { website_product: hostile }, products: null }];
+    m.shipment = { state: "created", courier: "Express 24", status: { id: 3, label: hostile, at: "2026-12-12T09:00:00Z" },
+      events: [{ statusId: 3, label: hostile, notes: "Thirr klientin para mbërritjes", at: "2026-12-12T09:00:00Z" }] };
+    const on = await turn(() => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items")), STAGE2A);
+    const wire = JSON.stringify(on.units);
+    // Text no platform mapping controls (website product name and status, courier labels) can hold anything a business
+    // system wrote, so units that carry it are not sent at all; nothing here filters or classifies the text.
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total", "follow_ups"]);
+    for (const text of ["<img", "+355", "ana@example.com", "evil.example", "Thirr klientin"]) expect(wire).not.toContain(text);
+    // The final answer is unchanged by 2a: it binds the items as it would without it, and draws them as text.
+    const answer = (on.result!.blocks ?? []).filter(b => b.type === "surface" && (b as Surface).root !== "read_data");
+    expect(JSON.stringify(answer)).toContain("<img src=x onerror=alert(1)> Ana +355 69 123 4567");
+    for (const u of [...on.units, ...answer.map(b => ({ surface: b as Surface }))]) {
+      const { renderToStaticMarkup } = await import("react-dom/server");
+      const { createElement } = await import("react");
+      const { PresentationSurface } = await import("@/components/business-assistant/presentation-surface");
+      const html = renderToStaticMarkup(createElement(PresentationSurface, { surface: u.surface }));
+      expect(html).not.toMatch(/<img src=x/);
+      expect(html).not.toMatch(/onerror=alert\(1\)>/);
+    }
+  });
+});
+
+describe("dataset identity in Stage 2a (S2; E-FRESH sends only what a read added, it does not fix identity)", () => {
+  const ORDER2 = "33333333-3333-4333-8333-333333333334";
+  const second = () => (m.tables.orders as Record<string, unknown>[]).push({ ...(m.tables.orders as Record<string, unknown>[])[0], id: ORDER2, order_number: 124, total_amount: 1200,
+    order_items: [{ quantity: 1, position: 0, options: null, products: { name: "Këmishë pambuku" } }] });
+
+  it("two different orders: each its own total; the answer binds one order's items; the totals are sectioned", async () => {
+    second();
+    const script = () => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValueOnce(search("order_detail", { order_number: "124" }))
+      .mockImplementationOnce(composeBinding("order124_items"));
+    const off = await turn(script, "off"), on = await turn(script, STAGE2A);
+    expect(on.inputs).toEqual(off.inputs);
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total", "order124_total"]);
+    expect(on.data!.dispositions).toEqual({ order123_total: "sectioned", order124_total: "sectioned" });
+    expect(JSON.stringify(on.result!.blocks)).toContain("Këmishë pambuku");
+  });
+
+  it("the same order again (by id after by number): no new dataset, so no new unit; the first read's datasets stand", async () => {
+    const script = () => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValueOnce(search("order_detail", { order_id: ORDER }))
+      .mockImplementationOnce(composeBinding("order123_items"));
+    const on = await turn(script, STAGE2A);
+    expect(on.calls).toBe(3);
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total"]);
+    expect(on.data!.collected).toBe(1);
+  });
+
+  it("the same order number asked twice: a repeated search (repaired, not read), so nothing new", async () => {
+    const script = () => m.model.mockResolvedValueOnce(search("order_detail", { order_number: "123" })).mockResolvedValueOnce(search("order_detail", { order_number: "123" }))
+      .mockImplementationOnce(composeBinding("order123_items"));
+    const on = await turn(script, STAGE2A);
+    expect(on.units.map(u => u.unit)).toEqual(["order123_total"]);
+  });
+
+  it("follow-ups take no filter: a second follow-up read is the same search, repaired, never a second unit", async () => {
+    const script = () => m.model.mockResolvedValueOnce(search("follow_up")).mockResolvedValueOnce(search("follow_up"))
+      .mockImplementationOnce(async () => proposal({ action: "clarify", message: "Ke dy punë për t’u ndjekur." }));
+    const on = await turn(script, STAGE2A);
+    expect(on.units.map(u => u.unit)).toEqual(["follow_ups"]);
+    expect(m.loadAttention).toHaveBeenCalledTimes(1);
+  });
+
+  it("partial: an order whose parcel could not be read is sent, marked partial (not skipped)", async () => {
+    m.shipment = undefined; // readShipment failed (the reader catches it): complete false, reason shipment_unavailable
+    const on = await turn(() => orderThenFollowUps().mockImplementationOnce(composeBinding("order123_items")), STAGE2A);
+    const order = on.units.filter(u => u.unit.startsWith("order123"));
+    expect(order.length).toBeGreaterThan(0);
+    for (const u of order) expect(Object.values(u.surface.data).every(d => d.provenance.partial)).toBe(true);
+    expect(on.data!.skipped).toEqual({});
+  });
+});

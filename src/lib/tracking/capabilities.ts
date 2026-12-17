@@ -260,6 +260,9 @@ export const capabilities: Record<string, CapabilitySpec> = {
     // (any transport; reason: bound, sectioned and not-retained counts, the bytes added, why units were left out). streamed:
     // one streamed request's transport counts (built, invalid, enqueued on the response, refused) and the reply's
     // dispositions, with its end; durationMs is the first enqueued unit, server time, never browser receipt.
+    // Stage 2a (ASSISTANT_STREAM_DATA_READERS adds follow_up, order_detail): the same points; a follow-up or order unit is
+    // one dataset; a read left out by an eligibility rule (evidence budget, standing) adds ":sk:<n>" before the end, only
+    // when there were any, so a Stage 1 reason is unchanged.
     exits: { sectioned: "success", not_sectioned: "neutral", streamed: "neutral" },
     emittedBy: ["src/lib/business-assistant/service.ts", "src/app/api/business-assistant/route.ts"] },
   "assistant.configuration_review": { agent: "assistant", module: "assistant", label: "Kontrolli i pavarur para një ndryshimi konfigurimi", entry: null,

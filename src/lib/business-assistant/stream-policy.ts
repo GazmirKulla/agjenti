@@ -1,5 +1,6 @@
 import { isUuid } from "./persistence";
 import { STREAM_MEDIA_TYPE } from "./stream-protocol";
+import { isReadDataReader, READ_DATA_READERS, STAGE1_READERS, type ReadDataReader } from "./read-data";
 
 /**
  * Which Assistant requests may be answered as a stream (Phase 5A). The route decides on the server; the panel always
@@ -52,4 +53,19 @@ export function streamEligible({ rollout, admin, accept, contentType, body }: St
  */
 export function dataAdmitted(rollout: StreamRollout, admin: boolean): boolean {
   return rollout === "on" || (rollout === "admins" && admin);
+}
+
+/**
+ * Progressive Tool Results, Stage 2a (amendment 3 §15): ASSISTANT_STREAM_DATA_READERS, read at each request, names the
+ * readers whose data a request admitted by ASSISTANT_STREAM_DATA may send early and keep in its section. A comma list of
+ * reader kinds, e.g. "analytics,follow_up,order_detail".
+ * - Analytics (Stage 1) is always included: this setting only adds readers, so no value of it can turn Stage 1 off or
+ *   change it (that is ASSISTANT_STREAM_DATA's job).
+ * - A kind this code cannot send (any other reader, discovery included, or a misspelling) is ignored; unset, empty or
+ *   nothing recognised is exactly Stage 1. Fails closed: a wrong value never widens what is sent.
+ * - Rolling one reader back is removing it from the list (read at the next request; no deploy).
+ */
+export function dataReaders(value: string | undefined): readonly ReadDataReader[] {
+  const listed = new Set((value ?? "").split(",").map(part => part.trim()).filter(isReadDataReader));
+  return READ_DATA_READERS.filter(kind => STAGE1_READERS.includes(kind) || listed.has(kind));
 }

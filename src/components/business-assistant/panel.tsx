@@ -11,9 +11,8 @@ import { AssistantFollowUps } from "./attention";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { useDashboardLanguage, useDashboardTranslator } from "@/components/dashboard/language";
 import { canStream, postAnswer, progressLabel, settle, type OnData, type Progress } from "./stream-reader";
-import { PresentationSurface } from "./presentation-surface";
+import { WaitingBubble, type ProvisionalUnit } from "./waiting-bubble";
 import { readStoredSurface } from "@/lib/presentation/validate";
-import type { Surface } from "@/lib/presentation/protocol";
 import { AssistantHistory, type ChatMessage, useAssistantHistory } from "./history";
 import { hasRecoverableWork, type ConversationView } from "@/lib/business-assistant/persistence-model";
 import { PersonalAssistantAvatar, PersonalAssistantWidget } from "./personal-assistant";
@@ -31,7 +30,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AssistantMessageBody } from "./message-blocks";
 import { ActionProvider, prepareOperation, registryCalculate, type ActionAdapter, type ConfirmResult } from "./action-adapter";
-import { InteractionProvider, ViewReporter, type ViewReport } from "./interaction-adapter";
+import { ViewReporter, type ViewReport } from "./interaction-adapter";
 import { nextActiveView, withActiveView } from "./active-view";
 import { parseBlocks, type MessageBlock } from "@/lib/business-assistant/blocks";
 import { FileCard } from "./file-card";
@@ -181,7 +180,7 @@ export function BusinessAssistant({
   const [progress, setProgress] = useState<Progress | null>(null);
   /** Verified readings the server sent before the answer (amendment 2): shown only as data read so far, in the waiting
    * bubble, and cleared at every end of the request. What the answer keeps comes from the stored reply alone. */
-  const [provisional, setProvisional] = useState<{ unit: string; surface: Surface }[]>([]);
+  const [provisional, setProvisional] = useState<ProvisionalUnit[]>([]);
   const addProvisional = (unit: string, raw: unknown) => {
     const read = readStoredSurface(raw);
     if (!read.ok) return;
@@ -828,13 +827,7 @@ export function BusinessAssistant({
                 <small className="chat-receipt">Po dërgohet…</small>
               </div>
             )}
-            {busy === "plan" && <div className="chat-typing" role="status" aria-label={step ? undefined : "Po shkruan"}>
-              <i /><i /><i />{step && <span className="chat-typing-step">{t(step)}</span>}
-              {provisional.length > 0 && <div className="chat-provisional">
-                <small>{t("Të dhënat e lexuara deri tani")}</small>
-                {provisional.map(p => <InteractionProvider key={p.unit} slug={slug}><PresentationSurface surface={p.surface} /></InteractionProvider>)}
-              </div>}
-            </div>}
+            {busy === "plan" && <WaitingBubble step={step} provisional={provisional} slug={slug} t={t} />}
           </div></ViewReporter>
           {result?.moduleHint && !busy && moduleShown !== "dismissed" && (
             <div className="assistant-module-hint" role="status">

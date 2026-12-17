@@ -45,9 +45,9 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
-import { narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
+import { MAX_BLOCKS, narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
-import { dispositionCounts, emitUnit, READ_DATA_READERS, withReadData, type ReadUnit } from "./read-data";
+import { allowed, dispositionCounts, eligibility, emitUnit, isReadDataReader, unitsOf, withReadData, type ReadResult, type ReadUnit } from "./read-data";
 import OpenAI from "@/lib/ai/openai";
 import type { ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
 import { randomUUID } from "node:crypto";
@@ -67,7 +67,7 @@ import { defaultSettings, zonedParts } from "@/lib/calendar/model";
 import { serviceColumns } from "@/lib/services/model";
 import { atStage } from "./failure-stage";
 import { isReaderKind, newReaderTurn, trackQuietly, operationalSearchModule, readerArgs, readerCatalog, runReader, searchIdentity, type ReaderTurn } from "./readers";
-import { applyCitations, currencyParts, referencedEvidence } from "./citations";
+import { applyCitations, currencyParts, currencyPartsInSurface, referencedEvidence } from "./citations";
 import { answerContract, composedSurface } from "@/lib/presentation/composition";
 import { describeOffer, searchDatasets } from "./reader-datasets";
 import { activeViewContext, viewNotice } from "./interaction-view";
@@ -722,7 +722,14 @@ function finish(planning: Planning, proposal: Proposal, result: PlanResult): Pla
   // than the screen. The joined prose is the summary only if the blocks are not stored. The model's separate message
   // is only the answer when there is no surface.
   const shownText = surface?.narrative ? surface.components.flatMap(c => c.type === "prose" && c.text ? [c.text] : []).join("\n\n") : null;
-  const parts = reply && proposal.action === "clarify" ? currencyPartsOf(planning, surface) : { block: null, listed: [] };
+  let parts = reply && proposal.action === "clarify" ? currencyPartsOf(planning, surface) : { block: null, listed: [] as string[] };
+  // P0-4: more blocks than are stored would lose the last one (the Sources). The currency parts then go inside the
+  // surface (same values, labels and note), so every block the answer assembled is kept. Only when it would overflow:
+  // any other reply is exactly as before. If they cannot go inside whole, the blocks stay as they were.
+  if (parts.block && surface && planning.resultBlocks.length + 1 + 1 + (cited?.block ? 1 : 0) > MAX_BLOCKS) {
+    const folded = currencyPartsInSurface(planning.readers, surface, planning.access.businessId);
+    if (folded && (!folded.narrative || narrativeFits(folded))) { surface = folded; parts = currencyPartsOf(planning, surface); }
+  }
   return {
     ...result,
     ...(reply
@@ -753,18 +760,27 @@ function signedCalculations(planning: Planning): Pick<PlanResult, "calculations"
  * prose as written; any marker left unresolved is dropped by applyCitations, never shown.
  */
 /**
- * Progressive Verified Data, Stage 1: a reading of an allowlisted reader whose datasets this search collected becomes a
- * unit. It is sent at once when this request streams (a data event, display only), and offered to the stored answer's
- * supplementary section in `finish`. Reads nothing and calls nothing: the datasets are the reader's own.
+ * Progressive Verified Data, Stage 1 and 2a: a read of an allowlisted reader (this request's `session.readers`) whose
+ * datasets this search collected becomes units (an analytics reading: one; any other reader: one per dataset). Each is
+ * sent at once when this request streams (a data event, display only), and offered to the stored answer's supplementary
+ * section in `finish`. `read` is what runReader returned to the planner (status, reason code, fitted facts); a read that
+ * fails eligibility is counted and left out. Reads nothing and calls nothing: the datasets are the reader's own.
  */
-function readDataCollected(planning: Planning, kind: string | null, before: ReadonlySet<string>) {
+function readDataCollected(planning: Planning, kind: string | null, read: ReadResult, before: ReadonlySet<string>) {
   const session = planning.access.session?.data;
-  if (!session?.on || !planning.surfaces || !kind || !READ_DATA_READERS.includes(kind)) return;
-  const ids = Object.keys(planning.readers.datasets).filter(id => !before.has(id));
+  if (!session?.on || !planning.surfaces || !isReadDataReader(kind) || !session.readers.includes(kind)) return;
+  const added = Object.keys(planning.readers.datasets).filter(id => !before.has(id));
+  // Stage 2a: a dataset of a shape its reader may not send (§15.8) never becomes a unit; analytics stays one whole unit.
+  const ids = kind === "analytics" ? added : added.filter(id => allowed(kind, planning.readers.datasets[id]));
   if (!ids.length) return;
-  planning.readUnits.push({ ids, at: planning.modelStarted });
-  session.collected++;
-  emitUnit(session, ids, planning.readers.datasets, planning.access.businessId);
+  // Stage 2a (amendment 3 §15.4): from the read's own codes; a read left out stays bindable by the answer, as today.
+  const skipped = eligibility(kind, read);
+  if (skipped) { session.skipped[skipped] = (session.skipped[skipped] ?? 0) + 1; return; }
+  for (const unit of unitsOf(kind, ids, planning.modelStarted)) {
+    planning.readUnits.push(unit);
+    session.collected++;
+    emitUnit(session, unit.ids, planning.readers.datasets, planning.access.businessId, kind);
+  }
 }
 
 /**
@@ -1013,7 +1029,7 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
     repairProposal(planning, `unsupported_search: ${error.message}`, proposal);
     return RETRY;
   }
-  readDataCollected(planning, checked?.ok ? String(search.kind) : null, collectedBefore);
+  readDataCollected(planning, checked?.ok ? String(search.kind) : null, searched as ReadResult, collectedBefore);
   planning.resultBlocks = searchBlocks(searched, planning.productSetup ?? unknownProductSetup());
   // Phase 4: a product, customer or order search is also an entity collection a composition may bind (never sent to the model).
   if (!checked?.ok) for (const [key, dataset] of Object.entries(searchDatasets(searched as Record<string, unknown>, planning.access.businessId, planning.readers.timezone))) {

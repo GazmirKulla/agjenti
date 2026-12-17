@@ -13,7 +13,7 @@ import { BriefingError } from "@/lib/business-assistant/briefing";
 import { answerAssistantRequest } from "@/lib/business-assistant/request";
 import { meteredRoute } from "@/lib/ai/usage";
 import { turnTiming, type TurnTiming } from "@/lib/business-assistant/turn-timing";
-import { dataAdmitted, streamEligible, streamRollout } from "@/lib/business-assistant/stream-policy";
+import { dataAdmitted, dataReaders, streamEligible, streamRollout } from "@/lib/business-assistant/stream-policy";
 import { dispositionCounts, readDataSession, type ReadDataSession } from "@/lib/business-assistant/read-data";
 import { dashboardLanguage } from "@/lib/dashboard/language/core";
 import type { Access } from "@/lib/business-assistant/ticket";
@@ -76,7 +76,8 @@ type Seen = { mode?: string; business?: string; request?: string; streamed?: boo
 /** Codes and numbers only; the request id matches the panel's own request for comparison. */
 function logTiming(timing: TurnTiming, seen: Seen, status: number, stream?: StreamOutcome["point"]) {
   // Server-side moments only: `enqueued` is handed to the response stream, never a claim that the browser received it.
-  const data = seen.data?.on && seen.data.emit ? { data: { ...seen.data.transport, collected: seen.data.collected } } : {};
+  const skipped = seen.data && Object.keys(seen.data.skipped).length ? { skipped: seen.data.skipped } : {};
+  const data = seen.data?.on && seen.data.emit ? { data: { ...seen.data.transport, collected: seen.data.collected, ...skipped } } : {};
   const first = stream && seen.firstStatusMs !== undefined ? { firstStatusMs: seen.firstStatusMs } : {};
   if (seen.mode) try {
     console.info("[assistant.timing]", JSON.stringify({ business: seen.business, request: seen.request, ...timing.summary({ mode: seen.mode, status }), ...(stream ? { stream } : {}), ...first, ...data }));
@@ -126,7 +127,7 @@ async function respond(request: Request, timing: TurnTiming, seen: Seen) {
     if (isUuid(body?.requestId)) seen.request = body.requestId;
     // Stage 1 (read-data.ts): decided here for JSON and streamed requests alike, so both store the same reply.
     const readData = readDataSession(dataAdmitted(streamRollout(process.env.ASSISTANT_STREAM_DATA), membership.admin),
-      dashboardLanguage(body?.language), seen.started);
+      dashboardLanguage(body?.language), seen.started, dataReaders(process.env.ASSISTANT_STREAM_DATA_READERS));
     // Attached only when admitted: with the switch off the request's `access` is exactly today's.
     if (readData.on) { access.session!.data = readData; seen.data = readData; }
     if (streamEligible({ rollout: streamRollout(process.env.ASSISTANT_STREAM), admin: membership.admin, accept: request.headers.get("accept"),
@@ -148,15 +149,17 @@ async function respond(request: Request, timing: TurnTiming, seen: Seen) {
           logTiming(timing, seen, status, point);
           void recordCapabilityEvents([{ businessId, capability: "assistant.stream", point, mode: "live",
             ...(point === "completed" ? {} : { reason: `status_${status}` }), ...(seen.request ? { ref: seen.request } : {}) }]);
-          const reads = readData.on && readData.collected ? readData : null;
+          const reads = readData.on && (readData.collected || Object.keys(readData.skipped).length) ? readData : null;
           if (reads) {
             // Transport (built, invalid, enqueued, refused) apart from the reply's dispositions, which hold only for a reply
             // the server returned (200): a client that left still has its stored reply. Never delivery.
             const t = reads.transport, final = status === 200 ? dispositionCounts(reads.dispositions) : { bound: 0, sectioned: 0, notRetained: 0 };
             const notRetained = reads.collected - final.bound - final.sectioned;
+            // Stage 2a: reads left out by an eligibility rule, only when there were any (a Stage 1 reason is unchanged).
+            const skipped = Object.values(reads.skipped).reduce((n, v) => n + (v ?? 0), 0);
             void recordCapabilityEvents([{ businessId, capability: "assistant.read_data", point: "streamed", mode: "live",
               ...(t.firstEnqueuedMs !== undefined ? { durationMs: t.firstEnqueuedMs } : {}), ...(seen.request ? { ref: seen.request } : {}),
-              reason: `att:${t.attempted}:inv:${t.invalid}:enq:${t.enqueued}:drop:${t.dropped}:b:${final.bound}:s:${final.sectioned}:nr:${notRetained}:${point}` }]);
+              reason: `att:${t.attempted}:inv:${t.invalid}:enq:${t.enqueued}:drop:${t.dropped}:b:${final.bound}:s:${final.sectioned}:nr:${notRetained}${skipped ? `:sk:${skipped}` : ""}:${point}`.slice(0, 80) }]);
           }
         },
       });

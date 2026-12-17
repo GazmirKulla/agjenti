@@ -1,0 +1,113 @@
+import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+/**
+ * CHARACTERIZATION, not a specification: these tests pin four pre-existing behaviours found while preparing Progressive
+ * Tool Results (docs/research/progressive-correctness-handoff.md, S1, S2, S3, S7). They affect composed answers today,
+ * with every progressive switch off. Their root fixes belong to the intelligence-correctness work; when one lands, its
+ * test here must be inverted in the same change (the handoff says how), and the Stage 2 eligibility guards in
+ * read-data.ts revalidated. Nothing here calls a model or a database: the services are the same stand-ins as
+ * readers.test.ts.
+ */
+const m = vi.hoisted(() => ({ ownerAccess: vi.fn(), loadFindings: vi.fn(), events: vi.fn() }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({}) }));
+vi.mock("@/lib/actions/operations/access", () => ({ operationActor: vi.fn() }));
+vi.mock("@/lib/couriers/shipments", () => ({ readShipment: vi.fn() }));
+vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: m.events }));
+vi.mock("./attention", () => ({ loadAttention: vi.fn() }));
+vi.mock("./attention-findings-service", () => ({ loadFindings: m.loadFindings }));
+vi.mock("./learning-service", () => ({ loadLearning: vi.fn() }));
+vi.mock("./proactive-actions-service", () => ({ ownerAccess: m.ownerAccess, actionsEnabled: vi.fn() }));
+
+import { MAX_EVIDENCE_TOKENS, newReaderTurn, runReader } from "./readers";
+import { collectDatasets, describeOffer } from "./reader-datasets";
+import { defaultComponent } from "@/lib/presentation/composition";
+import { readSurface } from "@/lib/presentation/validate";
+import type { Dataset, Surface } from "@/lib/presentation/protocol";
+import type { Access } from "./ticket";
+import { PresentationSurface } from "@/components/business-assistant/presentation-surface";
+
+const ME = "11111111-1111-4111-8111-111111111111", BUSINESS = "22222222-2222-4222-8222-222222222222", CONV = "55555555-5555-4555-8555-555555555555";
+const request = new Request("https://agjenti.app/api/business-assistant?slug=zana");
+const access = (): Access => ({ userId: ME, businessId: BUSINESS, modules: ["inbox"], catalogSource: "internal", session: { slug: "zana", request } });
+const support = (customers: number, exact = true, of = 30, contradicting = 1) => ({ customers, exact, of, contradicting, unrelated: 0, allRuns: customers, timesObserved: 1 });
+const finding = (over: Record<string, unknown> = {}) => ({ id: "f1", level: "pattern", statement: "Klientët pyesin për kohën e dorëzimit.", safety: false, hypothesis: null,
+  recommendation: null, records: null, evidence: [{ conversationId: CONV, at: "2026-12-09T10:00:00Z", quote: "Kur vjen porosia?" }], support: support(4),
+  window: { from: "2026-12-01", to: "2026-12-08", coverage: 1 }, newestSupportAt: "2026-12-09T10:00:00Z", firstSeenAt: "2026-12-02T10:00:00Z", status: "observed", feedback: null, ...over });
+const run = { status: "findings", finishedAt: "2026-12-09T00:00:00Z", window: { from: "a", to: "b" }, customers: 30, knowledgeNote: null };
+const findings = (...list: ReturnType<typeof finding>[]) => m.loadFindings.mockResolvedValueOnce({ enabled: true, canRate: true, latestRun: run, findings: list });
+m.ownerAccess.mockResolvedValue({ userId: ME, businessId: BUSINESS, name: "Zana" });
+m.events.mockResolvedValue(undefined);
+
+describe("S1 · a dataset is built for evidence the fitting budget kept from the model (readers.ts runReader → collectDatasets)", () => {
+  it("finding 2's fact is left out, its dataset enters the offer, and its label (with the statement) is described to the planner", async () => {
+    const long = "Një deklaratë e gjatë ".repeat(14).trim();
+    // 460 tokens left: the run fact, finding 1 and both quotes fit; finding 2's fact (a long statement) does not.
+    const turn = { ...newReaderTurn(), tokens: MAX_EVIDENCE_TOKENS - 460 };
+    findings(finding(), finding({ id: "f2", statement: long, support: support(7, false, 30, 0) }));
+    const result = await runReader(access(), "discovery", {}, turn) as { reason?: string; facts?: { text?: string }[] };
+    expect(result.reason).toBe("evidence_budget:1_facts_left_out");
+    expect((result.facts ?? []).some(f => f.text?.startsWith("Një deklaratë"))).toBe(false);
+    expect(Object.keys(turn.datasets)).toEqual(["finding1_support", "finding2_support"]);
+    expect(describeOffer(turn.datasets).map(d => d.id)).toContain("finding2_support");
+    expect(turn.datasets.finding2_support.label).toContain("Një deklaratë");
+  });
+});
+
+describe("S2 · non-analytics dataset keys are positional, so a later read cannot add its own record under a taken key (reader-datasets.ts collectDatasets)", () => {
+  it("a second discovery read adds nothing; finding1_support still holds the first read's finding", async () => {
+    const turn = newReaderTurn();
+    findings(finding({ id: "a", statement: "Gjetja A" }));
+    await runReader(access(), "discovery", {}, turn);
+    findings(finding({ id: "b", statement: "Gjetja B" }));
+    await runReader(access(), "discovery", { status: "observed" }, turn);
+    expect(Object.keys(turn.datasets)).toEqual(["finding1_support"]);
+    expect(turn.datasets.finding1_support.label).toContain("Gjetja A");
+    expect(turn.datasets.finding1_support.label).not.toContain("Gjetja B");
+  });
+});
+
+describe("S3 · a scalar or series drawn by its default component shows no evidence class (presentation-surface.tsx Metric, Chart)", () => {
+  const html = (id: string, dataset: Dataset) => {
+    const read = readSurface({ type: "surface", version: 2, root: "r", components: [{ id: "r", type: "stack", direction: "vertical", children: ["c"] },
+      defaultComponent("c", id, dataset)], data: { [id]: dataset } }, BUSINESS);
+    if (!read.ok) throw new Error(JSON.stringify(read.issues));
+    return renderToStaticMarkup(createElement(PresentationSurface, { surface: read.surface as Surface }));
+  };
+  const p = { reader: "assistant.reader.discovery", businessId: BUSINESS, generatedAt: "2026-12-17T00:00:00Z", partial: true, evidence: "ai_interpretation" as const };
+
+  it("a discovery support count (ai_interpretation) renders without 'Interpretim i AI-së'; its label carries 'të paktën' only as text", async () => {
+    const turn = newReaderTurn();
+    findings(finding({ support: support(4, false) }));
+    await runReader(access(), "discovery", {}, turn);
+    const markup = html("finding1_support", turn.datasets.finding1_support);
+    expect(turn.datasets.finding1_support.provenance.evidence).toBe("ai_interpretation");
+    expect(markup).not.toContain("Interpretim i AI");
+    expect(markup).toContain("të paktën");
+  });
+
+  it("an ai_interpretation series renders without it too; a distribution (Status) does render it", () => {
+    expect(html("s", { shape: "series", provenance: p, label: "Seri", unit: "count", categories: [{ key: "a", label: "A" }, { key: "b", label: "B" }],
+      series: [{ key: "x", label: "X", values: [1, 2] }] } as Dataset)).not.toContain("Interpretim i AI");
+    expect(html("d", { shape: "distribution", provenance: p, label: "Ndarje", parts: [{ key: "a", label: "A", tone: "accent", value: 3 }] } as Dataset)).toContain("Interpretim i AI");
+  });
+});
+
+describe("S7 · the discovery note is cut at 160 characters, and the stale notice is its last sentence (reader-datasets.ts discoveryDatasets)", () => {
+  const noteOf = (s: ReturnType<typeof support>) => {
+    const offer: Record<string, Dataset> = {};
+    collectDatasets("discovery", { status: "read", complete: true, facts: [{ class: "recurring_observation", standing: "stale", at: null, text: "Gjetje",
+      cite: { type: "finding", id: "f", label: "Zbulim nga bisedat" }, values: { support: { customers: s.customers, exact: s.exact, ofCustomers: s.of, contradictingQuotes: s.contradicting } } }] },
+    BUSINESS, offer);
+    return (offer.finding1_support as Extract<Dataset, { shape: "scalar" }>).note ?? "";
+  };
+  it("with small counts the whole stale notice is kept", () => {
+    expect(noteOf(support(4, false, 146, 12))).toMatch(/Nuk u pa në leximin e fundit\.$/);
+  });
+  it("with large counts the stale notice is cut mid-word", () => {
+    const note = noteOf(support(400, false, 1460, 120));
+    expect(note).toHaveLength(160);
+    expect(note).not.toMatch(/Nuk u pa në leximin e fundit\.$/);
+  });
+});

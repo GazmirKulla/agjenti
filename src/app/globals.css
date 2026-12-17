@@ -4640,8 +4640,8 @@ html[data-resolved="dark"] .dashboard-shell .status-badge.status-paused {
 /* Streaming: the latest real step of the turn, beside the dots; replaced in place, so the layout never grows. */
 .chat-typing-step { margin-left: 4px; font-size: var(--ui-text-sm); line-height: 1.3; color: var(--ink-muted); }
 /* Verified readings sent before the answer (Progressive Verified Data): below the step, the full width of the bubble. */
-.chat-typing:has(.chat-provisional) { flex-wrap: wrap; width: 100%; box-sizing: border-box; }
-.chat-provisional { flex-basis: 100%; min-width: 0; display: grid; gap: var(--ui-gap); margin-top: 6px; }
+/* The data read so far sits under the waiting bubble, outside its live region (waiting-bubble.tsx). */
+.chat-provisional { min-width: 0; display: grid; gap: var(--ui-gap); margin: 0 0 12px; }
 .chat-provisional > small { font-size: var(--ui-text-sm); color: var(--ink-muted); }
 @keyframes chat-typing-dot { to { opacity: .25; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .chat-typing i { animation: none; } }

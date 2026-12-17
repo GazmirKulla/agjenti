@@ -257,3 +257,86 @@ idempotent per request (falls back to `consume_assistant_message` outside a conv
 `consumeAssistantMessage`. §4.1: in stream mode the route writes the `[assistant.timing]` line at the terminal event.
 §7: production is the Coolify standalone Docker image (`Dockerfile`; `www.agjenti.app` resolves to a VPS, no Vercel
 headers); `maxDuration` has no effect there, so the proxy's timeouts bound a stream.
+
+## 15. Amendment 3: progressive tool results, Stage 2a scope (owner decision O-S2-4, 2026-12-17)
+
+Amendment 2 ("verified data before the terminal event") is the §14 text in
+`progressive-verified-data-stage1-spec.md`. It is in production for platform administrators
+(`ASSISTANT_STREAM_DATA=admins`). This amendment extends it, **for Stage 2a only**. Discovery (Stage 2b) needs a
+separate decision. Design: `progressive-tool-results-stage2-spec.md`.
+
+**15.1 Unchanged.** These stay exactly as they are, and the version is never raised:
+- protocol v1, the `data` event, its payload grammar and its size bounds;
+- §14's rules: display only, validated per business, never in `content`, section after Sources;
+- every §3/§13 guarantee: durability, one charge per request, recovery from history, no resend.
+
+**15.2 Readers and shapes.** Besides `analytics` (Stage 1), the server may send:
+- `follow_up`: distribution;
+- `order_detail`: scalar only, i.e. the order's total (owner decision R1, §15.8). Its items (records) and timeline
+  (steps) are never sent before the answer.
+
+The setting `ASSISTANT_STREAM_DATA_READERS` (read at each request) adds them. Analytics is always included. Unset,
+empty or unrecognised values mean Stage 1. Any other reader needs a new amendment.
+
+**15.3 Units.** An analytics unit is one reading with every currency part (unchanged). A `follow_up` or `order_detail`
+unit is **one dataset**. A unit holds only datasets its read added to the turn, built by that reader
+(`provenance.reader`).
+
+**15.4 Eligibility (codes only).** A `follow_up` or `order_detail` read is sent and kept only when:
+- (a) every fact of the read reached the model's evidence, i.e. the reason is not `evidence_budget:`;
+- (b) the read's status is `read`;
+- (c) **every** fact that reached the model stands `current`.
+
+So an order pending verification with its order system is never sent early. A read that is not eligible is counted
+(`skipped`) and is neither sent nor sectioned. It stays bindable by the answer as before.
+
+**15.5 Unbound units.** As in Stage 1, a unit the answer does not show goes into the existing supplementary section
+(O-S2-3), under the same F1–F4 rules. The section always yields first, and never displaces a block of the answer.
+
+**15.6 Client duties.** As in §14, plus: provisional data is never rendered inside a live region that announces it
+whole (F2). The status region says only the step and how many readings arrived.
+
+**15.7 Not in this amendment.** Discovery and stored AI interpretations; any reader without server-built datasets;
+token or planner streaming; actions, proposals, confirmations or controls before the terminal event.
+
+**15.8 Identifiers and external text (owner decision R1, 2026-12-17).**
+
+**Rule.** A unit is sent before the answer only when every value in it is platform-controlled, or is text the business
+enters in Agjenti itself, the same class Stage 1 already sends. Text that no platform mapping controls is never sent
+before the answer. That text includes:
+- the business website's product names and status labels;
+- the courier's event labels.
+
+The rule is enforced by shape, in code (`READ_DATA_SHAPES.order_detail = ["scalar"]`). It does not classify, filter or
+pattern-match any text. Option A (forward as text, escaped) was not approved as the contract.
+
+| Order dataset | Carries | Control | Sent before the answer |
+|---|---|---|---|
+| `order<N>_total` | Order number (label, key), total, currency | Platform | **Yes** |
+| `order<N>_items` | Catalog product name, **or the website's product name** (`orderItemSummary`, `item-summary.ts:18`; the source is not kept after the read, and names are not cut: a name over 300 characters drops the dataset), quantity, the order UUID per row | Business (catalog) or **external** (website) | **No** |
+| `order<N>_timeline` | Platform steps, plus the website's status label (cut to 40) and the courier's **event** labels (cut to 50; a label can hold a recipient's name or a street) | Platform and **external** | **No** |
+| `follow_ups` | Registry and kind labels (`detectorLabels`, `FOLLOW_UP_KIND`) and counts | Platform | Yes |
+
+**The final answer is unchanged.** Items and timeline stay in the planner's offer and in the authorized final answer,
+exactly as with Stage 2a off. Because only units can be sectioned, the supplementary section never holds them.
+
+**Option C (canonical status codes) is not available from existing infrastructure.**
+- Website status keys are defined by each website. `STATUS_KEY` (`zana.ts:502`) checks only their characters.
+- Courier statuses have ids, but no trusted id-to-label mapping exists. The only constant is
+  `ELITE_POST_STATUS_PICK_UP = 14`.
+- A sanitized early timeline would differ from the final dataset, which breaks parity with the stored reply.
+
+**Possible later step (not approved, not implemented).** A catalog-only items unit could be sent once
+`OrderItemSummary` records where each name came from. That type is shared, so the change needs coordination with
+Desktop.
+
+**Identifiers in what is sent:**
+- the business id, in provenance: the tenant check on the server (`readSurface`) and on the client
+  (`readStoredSurface`, one owner);
+- the order number, in the key and label: the unit's identity.
+
+The order UUID was carried only by the items table, which is no longer sent.
+
+**R2 (accepted limitation).** Records rows require `id: z.uuid()` (`protocol.ts:94`) because entity components link
+with it (`entityPath`). The table renderer ignores it. Removing it would make `id` optional, which is a protocol change
+and is not made for this.
