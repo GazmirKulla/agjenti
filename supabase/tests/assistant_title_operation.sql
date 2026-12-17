@@ -37,4 +37,31 @@ begin
  exception when others then if sqlerrm<>'migo_request_conflict' then raise; end if; end;
  raise notice 'PASS title: after the reply only, no revision bump, never over a title or a rename, input and identity checked';
 end $$;
+-- The panel: the title update reaches it through the realtime invalidation, and its next turn (sent with the revision
+-- it had) is not mistaken for an edit in another window. Old instances still send the title with 'finish'.
+do $$ declare b uuid:=(select b from f); u uuid:=(select u from f); c2 uuid:=gen_random_uuid(); c3 uuid:=gen_random_uuid();
+ r uuid:=gen_random_uuid(); r2 uuid:=gen_random_uuid(); v jsonb; rev integer; sent bigint; fp text:=repeat('b',64);
+begin
+ v:=public.write_assistant_conversation(b,u,c2,'create');
+ v:=public.write_assistant_conversation(b,u,c2,'begin',(v->>'revision')::int,r,jsonb_build_object('content','Pyetje','fingerprint',fp));
+ v:=public.write_assistant_conversation(b,u,c2,'finish',null,r,'{"content":"Përgjigje."}');
+ rev:=(v->>'revision')::int;
+ if to_regclass('realtime.messages') is not null then
+  execute 'select count(*) from realtime.messages' into sent;
+  v:=public.write_assistant_conversation(b,u,c2,'title',null,r,'{"title":"Titull"}');
+  rev:=(v->>'revision')::int;
+  if (select count(*) from realtime.messages)<=sent then raise exception 'no realtime invalidation for the title'; end if;
+ else
+  v:=public.write_assistant_conversation(b,u,c2,'title',null,r,'{"title":"Titull"}');
+  rev:=(v->>'revision')::int;
+ end if;
+ v:=public.write_assistant_conversation(b,u,c2,'begin',rev,r2,jsonb_build_object('content','Tjetër','fingerprint',repeat('c',64)));
+ if v->>'pending_request'<>r2::text then raise exception 'next turn refused after the title'; end if;
+ -- Old instance: finish carries the title (unchanged behaviour).
+ v:=public.write_assistant_conversation(b,u,c3,'create');
+ v:=public.write_assistant_conversation(b,u,c3,'begin',(v->>'revision')::int,r,jsonb_build_object('content','Pyetje','fingerprint',fp));
+ v:=public.write_assistant_conversation(b,u,c3,'finish',null,r,'{"content":"Përgjigje.","title":"Nga finish"}');
+ if v->>'title'<>'Nga finish' then raise exception 'finish title broken'; end if;
+ raise notice 'PASS realtime invalidation sent, next turn accepted with the same revision, finish with a title still works';
+end $$;
 rollback;
