@@ -525,3 +525,56 @@ describe("S2 follow-up · the offer marks a superseded reading (planner input; h
     expect(byId.order123_items.reading).toBeUndefined();
   });
 });
+
+describe("S2 · a superseded reading is never presented as current (deterministic server label and standing)", () => {
+  const changedOrder = (bind: (offer: { id: string }[]) => string) => () => m.model
+    .mockImplementationOnce(async () => { (m.tables.orders as Record<string, unknown>[])[0].total_amount = 4500; return search("order_detail", { order_number: "123" }); })
+    .mockImplementationOnce(async () => { (m.tables.orders as Record<string, unknown>[])[0].total_amount = 5200; return search("order_detail", { order_id: ORDER }); })
+    .mockImplementationOnce(async (req: { input: string }) => {
+      const offer = (JSON.parse(req.input) as { presentation: { datasets: { id: string }[] } }).presentation.datasets;
+      return proposal({ action: "clarify", message: "Totali i porosisë.",
+        presentation: { root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["m"] }, { id: "m", type: "metric", data: bind(offer), delta: false }] } });
+    });
+  const answerLabel = (blocks: unknown[] | undefined) => {
+    const surface = (blocks ?? []).find(b => (b as { type: string }).type === "surface" && (b as Surface).root === "root") as Surface;
+    return Object.values(surface.data)[0].label;
+  };
+
+  it("the planner sees the earlier reading labelled, its facts superseded, and the latest reading current", async () => {
+    const { error, inputs } = await turn(changedOrder(o => o.find(d => d.id === "order123_total_r2")!.id), "off");
+    expect(error).toBeUndefined();
+    const last = inputs.at(-1) as { presentation: { datasets: { id: string; label: string; supersededBy?: string }[] }; data: { searchResult: { facts: { standing: string }[] }; earlierSearchResults: { facts: { standing: string }[] }[] } };
+    const byId = Object.fromEntries(last.presentation.datasets.map(d => [d.id, d]));
+    expect(byId.order123_total.label).toMatch(/^Lexim i mëparshëm \(.+\) · /);
+    expect(byId.order123_total_r2.label).not.toMatch(/Lexim i mëparshëm/);
+    // The order's earlier facts are superseded; a record it links to (its conversation, another marker) is not.
+    const earlier = last.data.earlierSearchResults[0].facts as { standing: string; cite?: string }[];
+    const order = earlier[0].cite;
+    expect(earlier.filter(f => f.cite === order).every(f => f.standing === "superseded")).toBe(true);
+    expect(earlier.filter(f => f.cite !== order).every(f => f.standing !== "superseded")).toBe(true);
+    expect(last.data.searchResult.facts.some(f => f.standing === "superseded")).toBe(false);
+  });
+
+  it("binding the earlier reading (a comparison) is allowed and always labelled; binding the latest is not labelled", async () => {
+    const old = await turn(changedOrder(() => "order123_total"), "off");
+    expect(old.error).toBeUndefined();
+    expect(answerLabel(old.result!.blocks)).toMatch(/^Lexim i mëparshëm \(.+\) · /);
+    expect(old.result!.message).toMatch(/Lexim i mëparshëm/);
+    const now = await turn(changedOrder(() => "order123_total_r2"), "off");
+    expect(answerLabel(now.result!.blocks)).not.toMatch(/Lexim i mëparshëm/);
+  });
+
+  it("progressive and final: the earlier reading may stream as it was read, the stored reply labels it earlier", async () => {
+    const { error, result, units } = await turn(changedOrder(() => "order123_total_r2"), STAGE2A);
+    expect(error).toBeUndefined();
+    // While streaming, the first reading was the latest: it carries no earlier-reading label then.
+    const first = units.find(u => "order123_total" in u.surface.data);
+    if (first) expect(first.surface.data.order123_total.label).not.toMatch(/Lexim i mëparshëm/);
+    // In the stored reply, wherever the earlier reading appears, it is labelled.
+    for (const block of result!.blocks ?? []) {
+      const data = (block as Surface).data ?? {};
+      if ("order123_total" in data) expect(data.order123_total.label).toMatch(/^Lexim i mëparshëm/);
+      if ("order123_total_r2" in data) expect(data.order123_total_r2.label).not.toMatch(/Lexim i mëparshëm/);
+    }
+  });
+});

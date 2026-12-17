@@ -119,6 +119,24 @@ const columns: Record<string, string> = {
 export type PlanResult = { calculations?: Record<string, CalculationDescriptor & { signature: string }>; form?: OperationFormDescriptor; reportChart?: boolean; saved?: boolean; outcome?: {status: string; action: string; reference: {table: string; id?: string; request_key?: string}}; configuration?: {planId: string; state: "blocked" | "completed"; completed: string[]; total: number}; replacePlan?: boolean; briefing?: import("./briefing-model").Briefing; actionPlan?: ActionPlan; automation?: AutomationProposal; productImport?: ImportSource; clarifying?: boolean; choices?: string[]; message: string; token?: string; preview?: Preview; workflow?: WorkflowCard; editableFlow?: boolean; slots?: string[]; bookingOffer?: { serviceId: string; serviceName: string; date: string; timezone: string };
   /** Cards and tables built by the server from data it read for this reply; display only. */
   blocks?: MessageBlock[] };
+/**
+ * S2: a record this read found changed has its facts in earlier results of the request marked standing "superseded"
+ * (their cite marker is the record's), so the model never takes the earlier reading for the record as it is now.
+ * Deterministic, from the turn's own record of what was replaced (collectDatasets); the current result is untouched.
+ */
+function markSuperseded(planning: Planning) {
+  const replaced = planning.readers.superseded.splice(0);
+  const markers = new Set(replaced.flatMap(key => planning.readers.citations.get(key)?.marker ?? []));
+  if (!markers.size) return;
+  const mark = (result: unknown) => {
+    const facts = (result as { facts?: { cite?: unknown; standing?: string }[] } | undefined)?.facts;
+    if (!Array.isArray(facts)) return result;
+    return { ...(result as object), facts: facts.map(f => typeof f.cite === "string" && markers.has(f.cite) ? { ...f, standing: "superseded" } : f) };
+  };
+  if (planning.context.searchResult) planning.context.searchResult = mark(planning.context.searchResult);
+  if (Array.isArray(planning.context.earlierSearchResults)) planning.context.earlierSearchResults = planning.context.earlierSearchResults.map(mark);
+}
+
 async function loadRow(access: Access, kind: string, id: string) {
   const db = createServiceSupabase();
   let query = db
@@ -306,7 +324,7 @@ export const PRESENTATION_GUIDE = "Choose the form from the shape of the data yo
   + "One number, a yes or no, or a fact that fits in a sentence stays a sentence: leave presentation null. "
   + "Bind only the offered dataset ids, fields and rows; every number shown comes from them. Use as few components as the answer needs. "
   + "A dataset with partsWith is one part of a result split by currency: show every part (one component each, side by side), never one currency as the whole; if you show one, the server adds the others. A label in parentheses (only ALL, a status, a channel) names the subset the query counted: keep it when you name the number. "
-  + "A dataset with supersededBy is an earlier reading of a record that changed during this request: show the reading it names (reading counts them), unless the owner asks what changed. "
+  + "A dataset with supersededBy is an earlier reading of a record that changed during this request (the server labels it so, and its facts have standing superseded); supersededBy names the latest reading, which is the record as last read, not necessarily more complete (each says partial for itself). Present the latest as the current state; bind an earlier reading only to show what changed, never as the current state. "
   + "A composed surface replaces your message only when its prose components carry everything the message says (every explanation, caveat, cite and quote marker), in reading order around the data they explain; otherwise the message is shown with the surface under it. message stays the plain answer used if the surface cannot be shown. "
   + "Headings carry no digits (a dataset's own label names it). Do not restate in prose every value a component already shows. "
   + "A calculation dataset is shown with a calculator (the owner changes its editable inputs; its formula is the server's), a form dataset with a form (the owner fills it, then sees the change before confirming): place them only when offered, next to the prose that explains them, and never present a hypothetical result as the business's figure.";
@@ -1099,6 +1117,7 @@ async function runSearch(planning: Planning, proposal: Proposal): Promise<Step> 
     if (Object.keys(planning.readers.datasets).length < LIMITS.datasets && !(id in planning.readers.datasets)) planning.readers.datasets[id] = dataset;
   }
   const shownAsTable = planning.resultBlocks.length > 0;
+  markSuperseded(planning);
   // Earlier results of this request stay facts the model can combine (a customer's id, then that customer's orders).
   const earlier = planning.context.searchResult as Record<string, unknown> | undefined;
   if (earlier) {

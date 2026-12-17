@@ -7,6 +7,7 @@
  * Presentation only: a dataset authorizes nothing, and the readers stay the one source of the facts.
  */
 import { albanianDate } from "@/lib/dates/albanian-date";
+import { formatMoment } from "@/lib/presentation/format";
 import { detectorLabels, isDetector } from "./attention-model";
 import type { Dataset, DatasetOf } from "@/lib/presentation/protocol";
 import { Dataset as DatasetSchema, LIMITS, TONES } from "@/lib/presentation/protocol";
@@ -170,7 +171,7 @@ function idKey(id: string) {
  * falls through to a reading version (_r2) of the other entity.
  */
 export function readingId(key: string, dataset: Dataset, offer: Record<string, Dataset>,
-  identity: { entity?: string; entities?: Record<string, string>; alternate?: string; reading?: { of?: string } } = {}): string | null {
+  identity: { entity?: string; entities?: Record<string, string>; alternate?: string; reading?: { of?: string; previous?: string } } = {}): string | null {
   const same = (held: Dataset | undefined) => held !== undefined
     && JSON.stringify({ ...held, provenance: { ...held.provenance, generatedAt: null } }) === JSON.stringify({ ...dataset, provenance: { ...dataset.provenance, generatedAt: null } });
   const { entity, entities } = identity;
@@ -180,16 +181,15 @@ export function readingId(key: string, dataset: Dataset, offer: Record<string, D
   if (!(key in offer)) return key;
   // Bounded: an offer never holds more than LIMITS.datasets, so no more readings of one key can be needed. The suffix is
   // kept whole and the key shortened instead, so a long key (workflow_…, up to 48) never truncates back to a held id.
-  // Compared with the latest reading only: a record that changes back (A, B, then A again) is a new reading, never
-  // dropped as the first one again, so the last reading of a record is always the record as last read.
+  // Compared with the latest reading only: a record that changes back (A, B, then A again) is a third reading, never the
+  // first one again, so the latest reading is always the record as last read.
   let latest = key;
   for (let n = 2; n <= LIMITS.datasets + 1; n++) {
     const suffix = `_r${n}`;
     const id = `${key.slice(0, 48 - suffix.length)}${suffix}`;
     if (id in offer) { latest = id; continue; }
     if (same(offer[latest])) return null;
-    // A new reading of a record already offered: the server marks it as superseding the first (S2 marker).
-    if (identity.reading) identity.reading.of = key;
+    if (identity.reading) { identity.reading.of = key; identity.reading.previous = latest; }
     return id;
   }
   return null;
@@ -317,7 +317,7 @@ const BUILDERS: Record<string, (out: Output, businessId: string, timezone?: stri
 export function collectDatasets(kind: string, out: Output, businessId: string, offer: Record<string, Dataset>,
   /** Phase 3: the reader's checked arguments by dataset id, for a reader whose query can be read again (analytics). */
   queries?: { args: unknown; into: Record<string, { kind: string; args: Record<string, unknown> }> },
-  turn: { timezone?: string; parts?: Record<string, string[]>; entities?: Record<string, string>; versions?: Record<string, string> } = {}) {
+  turn: { timezone?: string; parts?: Record<string, string[]>; entities?: Record<string, string>; versions?: Record<string, string>; superseded?: string[] } = {}) {
   if (out.status !== "read" || !(out.datasets || BUILDERS[kind])) return;
   try {
     // A dataset the protocol cannot hold is left out (the evidence stays); the readers' own are already parsed.
@@ -328,22 +328,48 @@ export function collectDatasets(kind: string, out: Output, businessId: string, o
     const fresh = kind === "analytics" ? built.filter(([key]) => !(key in offer))
       : built.flatMap(([key, dataset]) => {
         const entity = findingOf.get(key);
-        const reading: { of?: string } = {};
+        const reading: { of?: string; previous?: string } = {};
         const id = readingId(key, dataset, offer, { reading, ...(entity ? { entity, entities: turn.entities, alternate: findingSupportLongId(entity) } : {}) });
-        if (id && reading.of && turn.versions) turn.versions[id] = reading.of;
-        return id ? [[id, dataset, entity] as const] : [];
+        return id ? [[id, dataset, entity, reading] as const] : [];
       });
+    // The record a reading is about, as its citation key (type:id): a finding's own; for a reader of one record, that
+    // record (its own fact comes first, before what it links to, such as an order's conversation); else the one record a
+    // read cites. Null otherwise: the reading is still labelled earlier, but no fact's standing is changed.
+    const cites = [...new Set(out.facts.flatMap(f => f.cite ? [`${f.cite.type}:${f.cite.id}`] : []))];
+    const findingCite = new Map(out.facts.flatMap(f => f.cite?.type === "finding" ? [[f.cite.id, `${f.cite.type}:${f.cite.id}`] as const] : []));
+    const citeOf = (entity?: string) => entity ? findingCite.get(entity) ?? null : RECORD_READERS.has(kind) || cites.length === 1 ? cites[0] ?? null : null;
     const together = kind === "analytics" && built.length > 1;
     if (together && Object.keys(offer).length + fresh.length > LIMITS.datasets) return; // a part alone would misstate the result; the evidence stays
-    for (const [key, dataset, entity] of fresh as (readonly [string, Dataset, string?])[])
+    for (const [key, dataset, entity, reading] of fresh as (readonly [string, Dataset, string?, { of?: string; previous?: string }?])[])
       if (Object.keys(offer).length < LIMITS.datasets) {
         offer[key] = dataset;
+        // A later reading of a changed record: the one it replaces is labelled as an earlier reading, with when it was
+        // read, wherever it is shown (a component bound to it, the supplementary section, the text form, the offer), and
+        // the record's earlier facts are marked superseded by the caller. The later reading is not assumed to be more
+        // complete: each reading keeps its own partial flag.
+        if (reading?.of && reading.previous && reading.previous in offer) {
+          if (turn.versions) turn.versions[key] = reading.of;
+          offer[reading.previous] = earlierReading(offer[reading.previous], turn.timezone);
+          const cite = citeOf(entity);
+          if (cite && turn.superseded && !turn.superseded.includes(cite)) turn.superseded.push(cite);
+        }
         if (entity && turn.entities) for (const id of [key, key.replace(/_r\d+$/, "")]) turn.entities[id] ??= entity;
         if (queries && out.datasets && kind === "analytics" && queries.args && typeof queries.args === "object")
           queries.into[key] = { kind, args: queries.args as Record<string, unknown> };
       }
     if (together && turn.parts) for (const [key] of built) turn.parts[key] = built.map(([k]) => k).filter(k => k !== key);
   } catch { /* a dataset that cannot be built is left out; the evidence stays */ }
+}
+
+/** Readers of one record (by its id): every dataset of a read describes that record. */
+const RECORD_READERS = new Set(["order_detail", "product_detail", "customer_detail"]);
+
+/** The server's own label of a reading a later one replaced: "Lexim i mëparshëm (<when read>) · <label>". */
+export const EARLIER_READING = "Lexim i mëparshëm";
+function earlierReading(d: Dataset, timezone?: string): Dataset {
+  if (d.label.startsWith(EARLIER_READING)) return d;
+  const at = d.provenance.generatedAt ? ` (${formatMoment(d.provenance.generatedAt, d.provenance.timezone ?? timezone)})` : "";
+  return { ...d, label: `${EARLIER_READING}${at} · ${d.label}`.slice(0, 200) } as Dataset;
 }
 
 /** What the model reads about the offer: ids, shapes, labels and the keys it may bind; values are in the evidence. */
