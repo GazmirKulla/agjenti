@@ -57,6 +57,10 @@ function entityLine(d: DatasetOf<"records">, row: DatasetOf<"records">["rows"][n
   return `${head || "Pa emër"}${state}${facts ? ` — ${facts}` : ""}`;
 }
 
+/** A dataset's evidence class in a line of text, when it is not a verified record (as the card shows it). */
+const evidenceText = (d: { provenance: { evidence?: keyof typeof EVIDENCE_TEXT } }) =>
+  d.provenance.evidence && EVIDENCE_TEXT[d.provenance.evidence] ? ` (${EVIDENCE_TEXT[d.provenance.evidence]})` : "";
+
 function componentText(component: Component, surface: Surface, out: string[], go: (id: string) => void, words: Map<number, "heading" | "prose">) {
   const data = "data" in component ? surface.data[component.data] : undefined;
   switch (component.type) {
@@ -68,11 +72,11 @@ function componentText(component: Component, surface: Surface, out: string[], go
       const delta = component.delta ? formatChange(change(d.value, d.previous)) : null;
       // The notes go with the number, as on the card: a coverage limit or why there is no comparison.
       const notes = [d.value !== null && d.note, !delta && d.previousNote].filter(Boolean).join(" ");
-      return void out.push(`${d.label}: ${d.value === null && d.note ? d.note : formatValue(d.value, d.unit, d.currency)}${delta ? ` (${delta} nga periudha e mëparshme)` : ""}${notes ? ` (${notes})` : ""}`);
+      return void out.push(`${d.label}${evidenceText(d)}: ${d.value === null && d.note ? d.note : formatValue(d.value, d.unit, d.currency)}${delta ? ` (${delta} nga periudha e mëparshme)` : ""}${notes ? ` (${notes})` : ""}`);
     }
     case "chart": {
       const d = data as DatasetOf<"series">;
-      out.push(d.label);
+      out.push(`${d.label}${evidenceText(d)}`);
       return d.categories.forEach((c, i) => out.push(`${c.label}: ${d.series.map(s => `${d.series.length > 1 ? `${s.label} ` : ""}${formatValue(s.values[i], d.unit, d.currency)}`).join(" · ")}`));
     }
     case "status": case "donut": {

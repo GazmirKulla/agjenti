@@ -227,8 +227,9 @@ function buildDatasets(input: { metric: MetricKey; def: AvailableMetric; args: A
   const group = args.group_by, unit = protocolUnit(def), money = unit === "money";
   const provenance = { reader: "assistant.reader.analytics", businessId, generatedAt: current.generatedAt, timezone: current.timezone, partial: !input.complete,
     ...(def.evidence === "ai_reading" ? { evidence: "ai_interpretation" as const } : {}) };
-  // A metric read by the model from conversations says so wherever it is shown, not only in the fact.
-  const title = `${def.label}${def.evidence === "ai_reading" ? " (interpretim i AI)" : ""}${scopeLabel(args)}, ${countedPeriodLabel(period)}`.slice(0, 200);
+  // A metric read by the model from conversations says so wherever it is shown, by its evidence class (provenance): the
+  // offer gives it to the planner, every component that shows the label shows the badge, and the text form says it.
+  const title = `${def.label}${scopeLabel(args)}, ${countedPeriodLabel(period)}`.slice(0, 200);
   // Asked to compare, but the records do not cover both periods: the reason goes with the number, and there is no change.
   const uncompared = input.uncompared ? { previousNote: input.uncompared === "none" ? "Pa krahasim: periudha e mëparshme është para regjistrimeve të plota (e panjohur, jo zero)."
     : input.uncompared === "partial" ? "Pa krahasim: regjistrimet e plota mbulojnë vetëm një pjesë të periudhës së mëparshme." : "Pa krahasim: regjistrimet e plota nisin brenda kësaj periudhe." } : {};

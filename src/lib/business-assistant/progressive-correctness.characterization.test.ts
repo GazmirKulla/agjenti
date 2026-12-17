@@ -146,6 +146,15 @@ describe("S3 (renderer fixed) · a scalar or series drawn by its default compone
       series: [{ key: "x", label: "X", values: [1, 2] }] } as Dataset)).toContain("Interpretim i AI");
     expect(html("d", { shape: "distribution", provenance: p, label: "Ndarje", parts: [{ key: "a", label: "A", tone: "accent", value: 3 }] } as Dataset)).toContain("Interpretim i AI");
   });
+  it("a plot of an AI-read records dataset shows the class too (its label no longer carries it)", () => {
+    const d = { shape: "records", provenance: p, label: "Produktet e kërkuara", entity: "product", total: 2,
+      fields: [{ key: "name", label: "Produkti", type: "text", role: "title" }, { key: "n", label: "Klientë", type: "count" }],
+      rows: [{ handle: "r1", id: "11111111-1111-4111-8111-111111111111", values: { name: "A", n: 3 } }, { handle: "r2", id: "11111111-1111-4111-8111-111111111112", values: { name: "B", n: 1 } }] } as unknown as Dataset;
+    const read = readSurface({ type: "surface", version: 2, root: "r", components: [{ id: "r", type: "stack", direction: "vertical", children: ["c"] },
+      { id: "c", type: "plot", data: "d", category: "name", value: "n", mark: "bar" }], data: { d } }, BUSINESS);
+    if (!read.ok) throw new Error(JSON.stringify(read.issues));
+    expect(renderToStaticMarkup(createElement(PresentationSurface, { surface: read.surface as Surface }))).toContain("Interpretim i AI");
+  });
 });
 
 describe("S7 (fixed) · a discovery note that does not fit keeps whole sentences by importance, the stale notice first (reader-datasets.ts discoveryDatasets)", () => {

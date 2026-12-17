@@ -140,7 +140,7 @@ function Plot({ c, s }: Props<"plot">) {
   const at = (v: number) => ((v - lo) / (hi - lo)) * 100;
   return <figure className="presentation-card presentation-plot" aria-label={`${d.label}: ${val.label}`}>
     {/* The field is named only when the dataset's label does not already name it. */}
-    <figcaption><span className="presentation-label">{d.label}</span>{!d.label.startsWith(val.label) && <small> · {val.label}</small>}</figcaption>
+    <figcaption><span className="presentation-label">{d.label}</span>{!d.label.startsWith(val.label) && <small> · {val.label}</small>}<Evidence d={d} /></figcaption>
     <ol>{rows.map((r, i) => { const v = values[i];
       return <li key={r.handle} data-mark={c.mark}>
         <span title={formatValue(r.values[cat.key], cat.type, cat.currency, d.provenance.timezone)}>{formatValue(r.values[cat.key], cat.type, cat.currency, d.provenance.timezone)}</span>
