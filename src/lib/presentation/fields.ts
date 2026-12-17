@@ -50,11 +50,11 @@ export function detailSections(d: Records): { key: string | null; label: string 
 }
 
 export const EVIDENCE_LABEL: Record<(typeof EVIDENCE)[number], string | null> = {
-  verified: null, declared: "Deklaruar nga klienti", ai_interpretation: "Interpretim i AI-së",
+  verified: null, declared: "Deklaruar nga klienti", ai_interpretation: "Interpretim i AI-së", owner_declared: "Deklaruar nga ti",
 };
 /** The same, inside a line of text. */
 export const EVIDENCE_TEXT: Record<(typeof EVIDENCE)[number], string | null> = {
-  verified: null, declared: "deklaruar nga klienti", ai_interpretation: "interpretim i AI-së",
+  verified: null, declared: "deklaruar nga klienti", ai_interpretation: "interpretim i AI-së", owner_declared: "deklaruar nga ti",
 };
 type Evidence = (typeof EVIDENCE)[number];
 /** A field's evidence: its own, else its dataset's, else a verified record. */

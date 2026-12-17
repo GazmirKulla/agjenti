@@ -4,6 +4,7 @@
   color: var(--ink-muted); background: color-mix(in srgb, var(--line) 55%, transparent); white-space: nowrap; }
 .presentation-evidence[data-evidence="ai_interpretation"] { color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); }
 .presentation-evidence[data-evidence="declared"] { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.presentation-evidence[data-evidence="owner_declared"] { color: var(--ink-muted); background: color-mix(in srgb, var(--ink-muted) 12%, transparent); }
 .presentation-badge { flex: none; align-self: start; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--ui-text-xs); color: var(--ink-muted); white-space: nowrap; }
 
 /* Donut: the ring beside its legend; stacked when the reply is narrow. */

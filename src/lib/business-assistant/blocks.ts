@@ -10,7 +10,7 @@ import { readChart, chartText, type ChartData } from "@/lib/charts/model";
  */
 import { readRichText, richTextPlain, type RichTextBlock } from "./rich-text";
 import { formattedCaption } from "./parse-reply";
-import type { Surface } from "@/lib/presentation/protocol";
+import { STORED_EVIDENCE, type Surface } from "@/lib/presentation/protocol";
 import { surfaceLines, surfaceText, type SurfaceLine } from "@/lib/presentation/text";
 import { readStoredSurface, readSurface } from "@/lib/presentation/validate";
 
@@ -126,10 +126,17 @@ export function parseBlocks(raw: unknown): MessageBlock[] {
   });
 }
 
+/** Whether every evidence value in a surface is one stored surfaces may carry yet (protocol STORED_EVIDENCE). */
+function storedEvidenceOnly(surface: SurfaceBlock) {
+  const allowed = new Set<string>(STORED_EVIDENCE);
+  return Object.values(surface.data).every(d => (!d.provenance.evidence || allowed.has(d.provenance.evidence))
+    && (d.shape !== "records" || d.fields.every(f => !f.evidence || allowed.has(f.evidence))));
+}
+
 /** Blocks to store with a message: only valid ones, and none at all past the size bound. A surface is kept only
  * when every dataset in it was read for `businessId` (the business the message belongs to); without one, none is. */
 export function storableBlocks(raw: unknown, businessId?: string): MessageBlock[] {
-  const blocks = parseBlocks(raw).filter(block => block.type !== "surface" || !!businessId && readSurface(block, businessId).ok);
+  const blocks = parseBlocks(raw).filter(block => block.type !== "surface" || !!businessId && readSurface(block, businessId).ok && storedEvidenceOnly(block));
   return blocks.length && new TextEncoder().encode(JSON.stringify(blocks)).length <= MAX_BLOCKS_BYTES ? blocks : [];
 }
 

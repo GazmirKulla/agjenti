@@ -38,7 +38,14 @@ export const TONES = ["accent", "muted", "success", "warning", "danger"] as cons
  * about themself ("declared"), or the Agent's own reading of conversations ("ai_interpretation"). Written by the reader,
  * never by a composition; the renderer and the text form name the last two wherever such a value is shown.
  */
-export const EVIDENCE = ["verified", "declared", "ai_interpretation"] as const;
+export const EVIDENCE = ["verified", "declared", "ai_interpretation", "owner_declared"] as const;
+/**
+ * The evidence values a stored surface may carry today. owner_declared (what the owner told the business's records,
+ * not a customer: "declared" means the customer) is read by this version's clients but not yet stored: a web tab still
+ * running an earlier version rejects a surface with a value its EVIDENCE does not list. Add it here only once no client
+ * in use predates it (blocks.ts storableBlocks enforces this list).
+ */
+export const STORED_EVIDENCE: readonly (typeof EVIDENCE)[number][] = ["verified", "declared", "ai_interpretation"];
 
 export const Provenance = z.strictObject({
   reader: z.string().min(1).max(80),
