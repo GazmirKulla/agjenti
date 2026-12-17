@@ -453,3 +453,15 @@ describe("S2 · dataset identity on the real service path (logical identity from
     expect(values.map(v => v.value)).toEqual([4500, 5200]);
   });
 });
+
+describe("S2 · persisted replies from before content-derived ids stay readable (history, reload)", () => {
+  it("a stored surface keyed finding1_support (the old positional id) still validates and keeps its data", () => {
+    const legacy = { type: "surface", version: 2, root: "r", components: [{ id: "r", type: "stack", direction: "vertical", children: ["m"] },
+      { id: "m", type: "metric", data: "finding1_support", delta: false }],
+      data: { finding1_support: { shape: "scalar", provenance: { reader: "assistant.reader.discovery", businessId: BUSINESS, generatedAt: "2026-12-16T09:00:00Z", partial: true, evidence: "ai_interpretation" },
+        label: "Zbulim nga bisedat · klientë që e mbështesin, të paktën", unit: "count", value: 3 } } };
+    const read = readStoredSurface(legacy);
+    expect(read.ok).toBe(true);
+    expect(read.ok && Object.keys(read.surface.data)).toEqual(["finding1_support"]);
+  });
+});
