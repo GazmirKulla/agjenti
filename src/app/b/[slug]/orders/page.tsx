@@ -206,9 +206,9 @@ export default async function OrdersPage({
           const chat = conversation?.business_id === access.business.id ? conversation.id : null;
           return {
             id: o.id,
-            title: `#${o.order_number}`,
-            // The website's own number next to the customer, so staff match the order there (e.g. Zana #558).
-            subtitle: `${c?.display_name || c?.username || "Klient"}${websiteNumber ? ` · web #${websiteNumber}` : ""}`,
+            // The number to the left of the customer, on one line; the website's own number below, so staff match the order there (e.g. Zana #558).
+            title: `#${o.order_number} · ${c?.display_name || c?.username || "Klient"}`,
+            subtitle: websiteNumber ? `web #${websiteNumber}` : undefined,
             leading: <ParticipantAvatar name={(c?.display_name || c?.username || "K").trim()} src={avatarUrl} size={40} />,
             facets: { status: o.status },
             cells: [

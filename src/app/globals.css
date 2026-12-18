@@ -5778,9 +5778,17 @@ button.order-photo-image:hover:not(:disabled) {
 .order-status-cell small { color: var(--danger); font-size: 12px; line-height: 1.35; max-width: 260px; }
 .order-status-cell small.order-courier-status { color: var(--ink-muted); font-size: var(--ui-text-xs); }
 /* An order's card: the amount and the date on one line, the status and the courier's word under them. */
-.record-card-meta:has(.order-status-cell) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 0.75rem; align-items: center; }
-.record-card-meta:has(.order-status-cell) > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
-.record-card-meta:has(.order-status-cell) > span:nth-child(3) { grid-column: 2; grid-row: 1; justify-self: end; }
+/* An order on a phone: two lines. «#1097 · Name» with the amount on the right; the status, the website's number and the date below. */
+.record-card-copy:has(.order-status-cell) { grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto; column-gap: 0.5rem; row-gap: 0.3rem; align-items: center; }
+.record-card-copy:has(.order-status-cell) > strong { grid-column: 1 / 4; grid-row: 1; }
+.record-card-copy:has(.order-status-cell) > small { grid-column: 2; grid-row: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.record-card-meta:has(.order-status-cell) { display: contents; }
+.record-card-meta:has(.order-status-cell) > span:nth-child(1) { grid-column: 4; grid-row: 1; justify-self: end; font-size: var(--ui-text, 14px); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.record-card-meta:has(.order-status-cell) > span:nth-child(2) { grid-column: 1; grid-row: 2; }
+.record-card-meta:has(.order-status-cell) > span:nth-child(3) { grid-column: 4; grid-row: 2; justify-self: end; font-size: var(--ui-text-xs, 12px); white-space: nowrap; }
+.record-card-copy:has(.order-status-cell) .status-badge { padding: 1px 8px; font-size: var(--ui-text-xs, 12px); }
+.record-card-shell:has(.order-status-cell) > .participant-avatar :is(img, span) { width: var(--ui-thumb, 36px); height: var(--ui-thumb, 36px); }
+.record-card-shell:has(.order-status-cell) .record-card { min-height: 0; padding: 0.7rem 1rem 0.7rem 0.75rem; }
 .record-card-meta .order-status-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
 .record-card-meta .order-status-cell small { max-width: none; line-height: inherit; }
 .order-delete { display: grid; gap: 6px; justify-items: start; }
