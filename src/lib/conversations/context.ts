@@ -5,7 +5,7 @@ import { loadAgentBehavior } from "@/lib/agents/behavior";
 import { orderDelivery, resolveContact, type ResolvedContact } from "@/lib/customers/contact";
 import type { Field, Snapshot, Value } from "@/lib/orchestration/contracts";
 import { compileProcessVersion, loadProcessVersion, readCheckoutFulfillment, readOptionalCustomerFields, withCustomerPolicy } from "@/lib/orchestration/version-store";
-import { loadThreadConversation } from "./inbox-read";
+import { loadInboxSignals, loadThreadConversation, type InboxSignals } from "./inbox-read";
 import { runtimeModules } from "@/lib/capabilities/enforcement";
 import { ORDER_ITEMS_SELECT, orderItemSummary, type OrderItemSummary } from "@/lib/orders/item-summary";
 import { orderStatusLabel } from "@/lib/orders/status";
@@ -79,6 +79,8 @@ export type ConversationContext = {
     createdAt: string;
   } | null;
   prospectScans: { username: string; status: string; statusLabel: string; posts: number; fetchedAt: string | null }[];
+  /** The Inbox list's indicators for this conversation (a phone or email the customer sent, by format; orders); null when unavailable. */
+  signals: InboxSignals | null;
   /** What the owner's "Krijo porosi" and "Cakto takim" forms start from. */
   forms: {
     order: { enabled: boolean; productId: string | null; productName: string | null; quantity: number;
@@ -206,7 +208,7 @@ function text(value: unknown, max = 500) {
 export async function loadConversationContext(db: SupabaseClient, businessId: string, conversationId: string): Promise<ConversationContext | null> {
   const conversation = await loadThreadConversation(db, businessId, conversationId);
   if (!conversation) return null;
-  const [identity, state, orders, effects, executions, scans] = await Promise.all([
+  const [identity, state, orders, effects, executions, scans, signals] = await Promise.all([
     db.from("conversations").select("instagram_participant_id,whatsapp_participant_id")
       .eq("business_id", businessId).eq("id", conversationId).maybeSingle(),
     db.from("conversation_states").select("collected").eq("business_id", businessId).eq("conversation_id", conversationId).maybeSingle(),
@@ -220,6 +222,8 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       .eq("conversation_id", conversationId).eq("status", "succeeded").order("created_at", { ascending: false }).limit(5),
     db.from("prospect_scans").select("username,status,posts,fetched_at").eq("business_id", businessId)
       .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(5),
+    // The same indicators as the Inbox list; they never fail the panel (an empty map when unavailable).
+    loadInboxSignals(db, businessId, [conversationId]),
   ]);
   for (const result of [identity, state, orders, effects, executions, scans])
     if (result.error) throw new Error("conversation_context_unavailable");
@@ -477,6 +481,7 @@ export async function loadConversationContext(db: SupabaseClient, businessId: st
       posts: Array.isArray(scan.posts) ? scan.posts.length : 0,
       fetchedAt: scan.fetched_at,
     })),
+    signals: signals.get(conversationId)?.signals ?? null,
     forms,
   };
 }

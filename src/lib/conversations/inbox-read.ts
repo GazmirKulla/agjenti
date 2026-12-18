@@ -62,7 +62,7 @@ type SignalRow = {
 };
 
 /** Reply state and indicators for one page of conversations, scoped to the business. */
-async function loadInboxSignals(db: SupabaseClient, businessId: string, ids: string[]) {
+export async function loadInboxSignals(db: SupabaseClient, businessId: string, ids: string[]) {
   const signals = new Map<string, { awaitingReply: boolean; signals: InboxSignals }>();
   if (!ids.length) return signals;
   const { data, error } = await db.rpc("inbox_row_signals", { p_business: businessId, p_conversations: ids });
