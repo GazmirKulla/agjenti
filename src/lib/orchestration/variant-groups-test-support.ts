@@ -44,6 +44,9 @@ export type VariantVerdict = {
   failures: string[];
 };
 
+/** A product or service name slot: its id is not an amount and names no variant (live run 2026-12-18: the digits of
+ * [[product:3333…]] were read as prices the model wrote). */
+const NAME_SLOT = /\[\[\s*(?:product|service)\s*:[^\]\[]*\]\]/g;
 const SLOT = /\[\[\s*price\s*:\s*([^\]\[\s:]+)\s*(?::\s*([^\]\[]+?)\s*)?\]\]/g;
 const spaced = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -99,14 +102,20 @@ function slotPrice(id: string, name: string | undefined, c: VariantCase): number
 /**
  * raw: the reply's text as the model wrote it (slots unfilled). rendered: what the customer would read.
  */
-export function judgeVariantReply(raw: string, rendered: string, c: VariantCase): VariantVerdict {
+export function judgeVariantReply(written: string, rendered: string, c: VariantCase): VariantVerdict {
+  const raw = written.replace(NAME_SLOT, " ");
   const failures: string[] = [];
   let invalidSlots = 0;
   const priced = new Map<string, number>();
   const slotsPerPrice = new Map<number, number>();
-  const lines = raw.split(/\n+/);
+  const lines = raw.split("\n");
+  // What lines without a price named above in the same paragraph: a heading ("Për ngjyrën blu:") applies to the lines
+  // under it until a blank line (live run 2026-12-18).
+  let headings: Record<string, Set<string>>[] = [];
   lines.forEach((line, lineIndex) => {
+    if (!line.trim()) { headings = []; return; }
     const slots = [...line.matchAll(SLOT)];
+    if (!slots.length) { const named = mentioned(line, c); if (Object.keys(named).length) headings.push(named); return; }
     // What the earlier passages of this line named: "sizes 2–8: white [slot], blue [slot]" prices blue at sizes 2–8.
     const earlier: Record<string, Set<string>>[] = [];
     slots.forEach((slot, index) => {
@@ -116,7 +125,7 @@ export function judgeVariantReply(raw: string, rendered: string, c: VariantCase)
       const start = index ? slots[index - 1].index! + slots[index - 1][0].length : 0;
       const before = line.slice(start, slot.index).replace(SLOT, " ");
       const after = line.slice(slot.index! + slot[0].length, index + 1 < slots.length ? slots[index + 1].index : line.length).replace(SLOT, " ");
-      const previous = lineIndex && !new RegExp(SLOT.source).test(lines[lineIndex - 1]) ? lines[lineIndex - 1] : "";
+      const previous = lineIndex && lines[lineIndex - 1].trim() && !new RegExp(SLOT.source).test(lines[lineIndex - 1]) ? lines[lineIndex - 1] : "";
       const own = [before, after, previous].map(text => mentioned(text, c)).find(values => Object.keys(values).length);
       if (own) earlier.push(own);
       if (price === "overall") return;
@@ -125,7 +134,8 @@ export function judgeVariantReply(raw: string, rendered: string, c: VariantCase)
       const values = { ...own };
       for (const choice of Object.keys(c.spellings)) {
         if (values[choice]) continue;
-        const inherited = earlier.slice(0, -1).reverse().find(passage => passage[choice]);
+        // The nearest first: an earlier passage of this line, then the paragraph's headings from the closest up.
+        const inherited = [...headings, ...earlier.slice(0, -1)].reverse().find(passage => passage[choice]);
         if (inherited) values[choice] = inherited[choice];
       }
       for (const combo of combinations(values, c)) {
@@ -141,7 +151,8 @@ export function judgeVariantReply(raw: string, rendered: string, c: VariantCase)
     const number = Number(amount.replace(/[ .,]/g, ""));
     if (!values.has(number)) failures.push(`amount ${amount} written outside a slot`);
   }
-  if (/\[\[|#\p{N}/u.test(rendered)) failures.push("a slot or slot name reaches the customer");
+  // Product and service slots are filled by the app's renderer, not by the price renderer this harness uses.
+  if (/\[\[|#\p{N}/u.test(rendered.replace(NAME_SLOT, " "))) failures.push("a slot or slot name reaches the customer");
 
   const all = c.variants.map(key);
   const listed = (() => { const combos = named(raw.replace(SLOT, " "), c); return new Set(combos?.flatMap(combo => combo.variant ? [key(combo.variant)] : []) ?? []); })();
@@ -248,7 +259,7 @@ export const variantMessages: { fixture: keyof typeof variantFixtures; intent: V
  * model wrote it ("validated"), also when compose then throws because the server refused it. */
 export type VariantCompose = (input: { message: string; product: GroundedProduct; capture: (stage: string, value: unknown) => void }) =>
   Promise<{ inputTokens: number; outputTokens: number }>;
-export type VariantRow = { fixture: string; intent: VariantIntent; message: string; verdict?: VariantVerdict; reply?: string; error?: string };
+export type VariantRow = { fixture: string; intent: VariantIntent; message: string; verdict?: VariantVerdict; written?: string; reply?: string; error?: string };
 export type VariantReport = {
   calls: number; maxCalls: number; spentUsdUpperBound: number; budgetUsd: number; notRun: number; errors: number; invalidSlots: number;
   correct: { yes: number; of: number }; complete: { yes: number; of: number }; groupedAllPrices: { yes: number; of: number }; focusedSubset: { yes: number; of: number };
@@ -302,6 +313,7 @@ export async function runVariantEvaluation(options: {
       if (!replyText(validated)) { row.error = failureText(error); stopped = true; continue; }
     }
     const raw = replyText(validated);
+    row.written = raw;
     row.reply = options.render(raw, product);
     row.verdict = judgeVariantReply(raw, row.reply, variantCase(m.fixture, product, m.intent, m.asked));
     options.log?.(`${m.message}\n→ ${row.reply}\n  ${JSON.stringify({ ...row.verdict, failures: row.verdict.failures.slice(0, 5) })}`);

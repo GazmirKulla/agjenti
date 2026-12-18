@@ -73,6 +73,20 @@ describe("all prices asked", () => {
     expect(leaked.failures).toContain("a slot or slot name reaches the customer");
   });
 
+  it("reads the live run's replies (2026-12-18) as the customer would: a product name slot and a heading", () => {
+    const product = "[[product:44444444-4444-4444-8444-444444444444]]";
+    const shirt = `Përshëndetje!\n\n${product} është prej pambuku.\n\n• Masat 2, 4, 6, 8 në të bardhë: ${slot("shirt", "#1")}\n• Masat 2, 4, 6, 8 në blu: ${slot("shirt", "#2")}\n• Masat 10 dhe 12 në të bardhë ose blu: ${slot("shirt", "#3")}`;
+    expect(judge("shirt", "all_prices", shirt)).toMatchObject({ correct: true, complete: true, grouped: true, failures: [] });
+    // A heading prices the lines under it, for its colour only: the reply is right but leaves white out.
+    const blueOnly = `${product} është prej pambuku.\n\nPër ngjyrën blu:\n• Masat 2, 4, 6 dhe 8: ${slot("shirt", "#2")}\n• Masat 10 dhe 12: ${slot("shirt", "#3")}`;
+    expect(judge("shirt", "all_prices", blueOnly)).toMatchObject({ correct: true, complete: false });
+    // A blank line ends the heading: the lines after it name all colours again.
+    const ended = `Për ngjyrën blu:\n• Masat 10 dhe 12: ${slot("shirt", "#3")}\n\n• Masat 2, 4, 6 dhe 8: ${slot("shirt", "#2")}`;
+    expect(judge("shirt", "all_prices", ended).failures.join("; ")).toContain("priced 1300, is 1200");
+    // A price written beside a product slot is still a price the model wrote.
+    expect(judge("puzzle", "all_prices", `${product}\n• 24, 54 ose 96 copëza: 2200 ALL`).failures).toEqual(["amount 2200 written outside a slot"]);
+  });
+
   it("rejects a price with no variant named beside it", () => {
     expect(judge("puzzle", "all_prices", `Çmimi: ${slot("puzzle", "#2")}`).failures.join("; ")).toContain("no variant named");
   });
