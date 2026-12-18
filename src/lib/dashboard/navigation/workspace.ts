@@ -39,7 +39,7 @@ export function agentWorkspaceLinks(ids: readonly string[]): WorkspaceLink[] {
   ];
 }
 
-export const agentBusinessLink: WorkspaceLink = { id: "agent-business", path: "agents/business", label: "Biznesi", icon: "store" };
+export const agentBusinessLink: WorkspaceLink = { id: "agent-business", path: "agents/business", label: "Profili i biznesit", icon: "store" };
 
 /** Presentation only: keep module permissions and existing URLs. */
 export function organizeWorkspace(allItems: NavItem[]) {

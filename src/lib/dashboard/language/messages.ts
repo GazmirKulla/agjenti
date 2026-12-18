@@ -140,6 +140,7 @@ export const english: Record<string, string> = {
   "Duke dalë…": "Signing out…",
   "Dalja dështoi. Provo përsëri.": "Sign out failed. Try again.",
   "Biznesi": "Business",
+  "Mjetet": "Tools",
   "Llogaria": "Account",
   "← Integrimet": "← Integrations",
   "Menuja kryesore": "Main menu",

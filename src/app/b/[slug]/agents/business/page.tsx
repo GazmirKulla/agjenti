@@ -20,7 +20,7 @@ export default async function AgentBusinessPage({ params }: { params: Promise<{ 
   const businessId = access.business.id, base = `/b/${access.business.slug}`;
   const loaded = await loadBusinessProfile(businessId);
   return <>
-    <AgentSpace heading={{ title: "Biznesi", hideTitle: true }} test={<TopicTest slug={access.business.slug} businessId={businessId} businessName={access.business.name} userId={user.id} profileHref="" />}>
+    <AgentSpace heading={{ title: "Profili i biznesit", hideTitle: true }} test={<TopicTest slug={access.business.slug} businessId={businessId} businessName={access.business.name} userId={user.id} profileHref="" />}>
       <ProfileEditor initial={loaded.profile} updatedAt={loaded.updatedAt} requestId={randomUUID()} timezone={loaded.timezone} suggestions={loaded.suggestions}
         settingsHref={`${base}/settings/business`} action={saveBusinessProfile.bind(null, access.business.slug)} />
       <ConfigurationHistory slug={access.business.slug} businessId={businessId} />

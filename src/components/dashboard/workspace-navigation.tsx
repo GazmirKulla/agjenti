@@ -106,7 +106,7 @@ export function WorkspaceSectionNavigation({ navigation, section, base, pathname
   if (section === "integrations") return pathname === `${base}/integrations` ? null : <div className={s.context}><BackLink inline href={`${base}/integrations`}>{t("Kanalet")}</BackLink></div>;
   const links = section === "agent" ? navigation.agent : section === "settings" ? navigation.settings : section === "business" ? navigation.business : [];
   if (!links.length) return null;
-  const title = section === "agent" ? "Agjenti i klientëve" : section === "settings" ? "Cilësimet" : "Biznesi";
+  const title = section === "agent" ? "Agjenti i klientëve" : section === "settings" ? "Cilësimet" : "Mjetet";
   const active = activeWorkspaceLink(pathname, base, links);
   const advanced = links.filter(item => item.id === "workflows");
   return <section className={s.context}>
