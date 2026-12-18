@@ -2,9 +2,9 @@ import { zonedParts } from "@/lib/calendar/model";
 import { dayBoundary, shiftDate } from "@/lib/business-assistant/briefing-model";
 
 /** Kreu: the period the numbers cover. */
-export const HOME_PERIODS = ["today", "7", "30"] as const;
+export const HOME_PERIODS = ["today", "7", "30", "90", "365"] as const;
 export type HomePeriod = (typeof HOME_PERIODS)[number];
-export const HOME_PERIOD_LABELS: Record<HomePeriod, string> = { today: "Sot", "7": "7 ditë", "30": "30 ditë" };
+export const HOME_PERIOD_LABELS: Record<HomePeriod, string> = { today: "Sot", "7": "7 ditë", "30": "30 ditë", "90": "90 ditë", "365": "12 muaj" };
 export const homePeriod = (value: unknown): HomePeriod => (HOME_PERIODS as readonly string[]).includes(String(value)) ? value as HomePeriod : "today";
 export const periodDays = (period: HomePeriod) => (period === "today" ? 1 : Number(period));
 

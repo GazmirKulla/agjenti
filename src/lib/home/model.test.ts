@@ -4,7 +4,9 @@ import { added, homePeriod, homeRange, money, placedOrdersCard } from "./model";
 it("reads the period from the address, today by default", () => {
   expect(homePeriod("7")).toBe("7");
   expect(homePeriod("30")).toBe("30");
-  expect(homePeriod("90")).toBe("today");
+  expect(homePeriod("90")).toBe("90");
+  expect(homePeriod("365")).toBe("365");
+  expect(homePeriod("14")).toBe("today");
   expect(homePeriod(undefined)).toBe("today");
 });
 
