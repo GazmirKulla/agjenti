@@ -20,6 +20,7 @@ import { buildTurnReferences, conversationToken } from "./turn-references";
 import { z } from "zod";
 import { modelJsonSchema } from "@/lib/ai/model-schema";
 import { orderFacts } from "@/lib/orders/status";
+import { storedSuggestionValid } from "./inline-suggestion";
 
 /**
  * "Sugjerim nga Agjenti" in the Inbox (web and native app): the owner asks for the next message to the customer and,
@@ -42,6 +43,8 @@ export type ReplySuggestion = {
   unanswered: { question: string; evidence: string } | null;
   /** The newest message the suggestion read; a newer one makes it stale. */
   basedOn: string | null;
+  /** The stored suggestion (reply_suggestions.id) the composer's use is measured against; null when it was not stored. */
+  id?: string | null;
 };
 export type SuggestionRefusal = "no_customer_message";
 
@@ -175,14 +178,45 @@ async function agentDraft(db: SupabaseClient, businessId: string, conversationId
  * sent in this conversation: sent as suggested, edited or not used. Measurement only: a failure to store never
  * withholds the suggestion.
  */
-async function storeSuggestion(businessId: string, conversationId: string, suggestion: ReplySuggestion) {
+async function storeSuggestion(businessId: string, conversationId: string, suggestion: ReplySuggestion): Promise<string | null> {
   try {
-    const { error } = await createServiceSupabase().from("reply_suggestions").insert({ business_id: businessId, conversation_id: conversationId,
-      based_on: suggestion.basedOn, reply: suggestion.reply.slice(0, 8000), action: suggestion.action?.kind ?? null, unanswered: Boolean(suggestion.unanswered) });
+    const { data, error } = await createServiceSupabase().from("reply_suggestions").insert({ business_id: businessId, conversation_id: conversationId,
+      based_on: suggestion.basedOn, reply: suggestion.reply.slice(0, 8000), action: suggestion.action?.kind ?? null, unanswered: Boolean(suggestion.unanswered) })
+      .select("id").single();
     if (error) console.error("reply_suggestion_store_failed", error.code);
+    return typeof data?.id === "string" ? data.id : null;
   } catch (error) {
     console.error("reply_suggestion_store_unavailable", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+    return null;
   }
+}
+
+/**
+ * The conversation's latest stored suggestion when it still answers the conversation as it is now
+ * (storedSuggestionValid), for the composer's ghost text. Reads only: no model call, nothing stored or changed.
+ * Null when there is none, it is stale or superseded, or it cannot be read (the composer then simply shows none).
+ * The caller has checked that the user belongs to the business; every read is filtered by business and conversation.
+ */
+export async function latestValidSuggestion(businessId: string, conversationId: string, now = Date.now()):
+  Promise<{ id: string; reply: string; basedOn: string; action: FormKind | null; unanswered: boolean } | null> {
+  const db = createServiceSupabase();
+  const [latest, newest] = await Promise.all([
+    db.from("reply_suggestions").select("id,reply,based_on,created_at,action,unanswered").eq("business_id", businessId).eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
+    // The same newest message suggestReply records as basedOn.
+    db.from("messages").select("id").eq("business_id", businessId).eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (latest.error || newest.error || !latest.data) return null;
+  const since = String(latest.data.created_at);
+  const changed = await db.from("messages").select("id").eq("business_id", businessId).eq("conversation_id", conversationId)
+    .or(`customer_edited_at.gt.${since},customer_deleted_at.gt.${since}`).limit(1);
+  if (changed.error) return null;
+  const row = latest.data as { id: string; reply: string; based_on: string | null; created_at: string; action: string | null; unanswered: boolean | null };
+  const valid = storedSuggestionValid({ suggestion: row,
+    newestMessageId: newest.data?.id ?? null, changedAfter: (changed.data ?? []).length > 0, now });
+  const action = (FORM_KINDS as readonly string[]).includes(row.action ?? "") ? row.action as FormKind : null;
+  return valid ? { id: String(row.id), reply: String(row.reply), basedOn: String(row.based_on), action, unanswered: Boolean(row.unanswered) } : null;
 }
 
 /** Null when the conversation is not in this business. */
@@ -232,7 +266,7 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
     };
     const [draft, next] = await Promise.all([agentDraft(db, businessId, conversationId, context.conversation.channel, all, deadline), action()]);
     const suggestion: ReplySuggestion = { ...draft, action: next, basedOn: all.at(-1)?.id ?? null };
-    await storeSuggestion(businessId, conversationId, suggestion);
+    suggestion.id = await storeSuggestion(businessId, conversationId, suggestion);
     await record(suggestion.reply || suggestion.action ? "suggested" : suggestion.unanswered ? "unanswered" : "nothing_open", suggestion.action?.kind);
     return { suggestion };
   } catch (error) {

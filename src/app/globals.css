@@ -2398,6 +2398,48 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
 }
 .composer-send:disabled { background: var(--accent-soft); color: var(--accent); opacity: 0.6; cursor: default; }
 .composer-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The Agent's suggestion as ghost text: drawn behind the owner's text with the same box metrics, clipped to the box so
+   it never grows the composer; the hint sits on the box's top edge, inside the composer's own padding. */
+.composer-box { position: relative; }
+.composer-field { position: relative; display: flex; flex: 1; min-width: 0; }
+.composer-field textarea { position: relative; z-index: 1; }
+.composer-ghost {
+  position: absolute; top: 0; left: 0; bottom: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  padding: 8px 10px; font: inherit; font-size: var(--ui-text); line-height: 22px;
+  white-space: pre-wrap; overflow-wrap: break-word;
+  /* Lines past the box are not drawn in its bottom padding: the box shows whole lines only. */
+  clip-path: inset(0 0 8px 0);
+}
+.composer-ghost-typed { color: transparent; }
+.composer-ghost-rest { color: var(--ink-muted); opacity: 0.8; }
+.composer-ghost-hint {
+  position: absolute; z-index: 2; top: 0; right: calc(var(--ui-control-h) + 6px); transform: translateY(-50%);
+  display: inline-flex; align-items: center; max-width: calc(100% - var(--ui-control-h) - 12px);
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-muted);
+  font-size: var(--ui-text-xs); line-height: 1; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.composer-ghost-hint button {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 4px 8px;
+  border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap;
+}
+.composer-ghost-hint button:hover { color: var(--accent); }
+.composer-ghost-hint button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 999px; }
+.composer-ghost-accept > span[aria-hidden] { color: var(--accent); }
+.composer-ghost-keys { overflow: hidden; text-overflow: ellipsis; }
+.composer-ghost-hint kbd {
+  padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper);
+  font: inherit; font-size: var(--ui-text-xs); color: var(--ink);
+}
+.composer-ghost-hint .composer-ghost-dismiss { padding-inline: 6px 9px; border-left: 1px solid var(--line); }
+.composer-ghost-tap { display: none; }
+/* Touch: the hint is tapped, not a key; each button's touch area reaches the control height without changing its look. */
+@media (pointer: coarse) {
+  .composer-ghost-keys { display: none; }
+  .composer-ghost-tap { display: inline; }
+  .composer-ghost-hint button::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--ui-control-h); transform: translateY(-50%);
+  }
+}
 /* "Sugjerim nga Agjenti": the agent's draft and next action, at the end of the messages. */
 .reply-suggestion { display: flex; flex-direction: column; align-items: flex-end; align-self: flex-end; flex-shrink: 0; gap: 6px; max-width: 88%; }
 /* Why the agent is silent: one quiet line, with the way back. */
@@ -2448,6 +2490,13 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
 .reply-suggestion-start:disabled { opacity: 0.55; cursor: default; }
 .reply-suggestion-result { display: grid; gap: 8px; min-width: 0; }
 .reply-suggestion-note { margin: 0; font-size: 12px; color: var(--ink); }
+/* The whole suggested draft, before it is accepted: a not-yet-sent message on the Agent's side of the thread. */
+.reply-suggestion-draft {
+  display: grid; gap: 3px; padding: 8px 11px; border: 1px dashed var(--accent); border-radius: 12px 12px 3px 12px;
+  background: var(--accent-soft); color: var(--ink);
+}
+.reply-suggestion-draft small { color: var(--ink-muted); font-size: 11px; }
+.reply-suggestion-draft p { margin: 0; font-size: var(--ui-text); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reply-suggestion-note small, .reply-suggestion-action small { display: block; color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
 .reply-suggestion-action {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;
@@ -3573,6 +3622,10 @@ html[data-resolved="dark"] .dashboard-shell select,
 html[data-resolved="dark"] .dashboard-shell textarea {
   background-color: var(--surface);
 }
+/* The composer box already has the surface; its textarea stays clear so the suggestion's ghost text shows through. */
+html[data-resolved="dark"] .dashboard-shell .composer-field textarea {
+  background-color: transparent;
+}
 html[data-resolved="dark"] .search-results,
 html[data-resolved="dark"] .settings-tabs,
 html[data-resolved="dark"] .dashboard-content .panel {
@@ -3944,6 +3997,7 @@ html.drawer-scroll-lock body {
   }
   .composer-box { grid-column: 1 / -1; }
   .composer-box textarea { max-height: 112px; padding-block: 11px; font-size: 16px; }
+  .composer-ghost { padding-block: 11px; font-size: 16px; clip-path: inset(0 0 11px 0); }
   /* The customer view replaces the chat on phones (it also has .has-selection). */
   .inbox-workspace.has-selection.is-mobile-customer .chat-panel {
     display: none;

@@ -129,6 +129,7 @@ const ROUTES: Record<string, Entry> = {
   "api/businesses/[id]/conversations/[conversationId]/products": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/conversations/[conversationId]/reactions": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/conversations/[conversationId]/suggestion": { kind: "business", checks: ["transportAccess"] },
+  "api/businesses/[id]/conversations/[conversationId]/suggestion/events": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/delete": { kind: "business", checks: ["isPlatformAdmin", "business_users"] },
   "api/businesses/[id]/inbox/version": { kind: "business", checks: ["transportAccess"] },
   "api/businesses/[id]/instagram/disconnect": { kind: "business", checks: ["isPlatformAdmin", "business_users"] },

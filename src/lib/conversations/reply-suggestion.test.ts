@@ -18,7 +18,8 @@ vi.mock("./context", () => ({ loadConversationContext: async () => context }));
 vi.mock("./process-conversation-message", () => ({ processConversationMessage: turn }));
 vi.mock("@/lib/tracking/events", () => ({ recordCapabilityEvents: async (events: { point: string; reason?: string }[]) => { recorded.push(...events); } }));
 vi.mock("@/lib/supabase/service", () => ({ createServiceSupabase: () => ({ from: (table: string) => ({
-  insert: async (row: unknown) => { if (table === "reply_suggestions") kept.push(row); return { error: keepError }; } }) }) }));
+  insert: (row: unknown) => { if (table === "reply_suggestions") kept.push(row);
+    return { select: () => ({ single: async () => keepError ? { data: null, error: keepError } : { data: { id: "s1" }, error: null } }) }; } }) }) }));
 vi.mock("@/lib/capabilities/enforcement", () => ({ runtimeModules: async () => null }));
 vi.mock("@/lib/agents/business-grounding", () => ({ readBusinessGrounding: async () => ({}) }));
 vi.mock("@/lib/discovery/load-process", () => ({ loadBusinessProcess: async () => ({ process: null }) }));
@@ -92,7 +93,7 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     expect(params.state.runtime).toMatchObject({ mode: "test", conversationId: "c", revision: 3 });
     expect(live.mode).toBe("live");
     expect(params.state.recentMessages.map((m: { content: string }) => m.content)).toEqual(["Sa kushton barriera?", "3500 lekë."]);
-    expect(result && "suggestion" in result && result.suggestion).toEqual({ reply: "Bateria zgjat *2–3 muaj*.", action: null, unanswered: null, basedOn: "4" });
+    expect(result && "suggestion" in result && result.suggestion).toEqual({ reply: "Bateria zgjat *2–3 muaj*.", action: null, unanswered: null, basedOn: "4", id: "s1" });
     // No form to open: no reading for the action.
     expect(create).not.toHaveBeenCalled();
     expect(recorded).toMatchObject([{ point: "suggested" }]);
@@ -159,7 +160,7 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     turn.mockResolvedValue(agentTurn("Rreth 2–3 muaj."));
     keepError = { code: "42P01" };
     const result = await suggestReply(db, "b", "c");
-    expect(result && "suggestion" in result && result.suggestion).toMatchObject({ reply: "Rreth 2–3 muaj." });
+    expect(result && "suggestion" in result && result.suggestion).toMatchObject({ reply: "Rreth 2–3 muaj.", id: null });
     expect(recorded).toMatchObject([{ point: "suggested" }]);
   });
 

@@ -1,0 +1,42 @@
+import type { InlineSuggestion, InlineSuggestionEvent } from "./inline-suggestion";
+
+/**
+ * The composer's requests for its ghost text, kept apart from React so they are tested on their own.
+ * The stored suggestion for one state of a conversation (business, conversation, newest message) is read once even when
+ * several mounts ask at the same time. A read, never a generation: the server answers from reply_suggestions with no model.
+ */
+const reads = new Map<string, Promise<InlineSuggestion | null>>();
+export function readStoredSuggestion(businessId: string, conversationId: string, latestMessageId: string): Promise<InlineSuggestion | null> {
+  const key = `${businessId}:${conversationId}:${latestMessageId}`;
+  const current = reads.get(key);
+  if (current) return current;
+  const read = fetch(`/api/businesses/${businessId}/conversations/${conversationId}/suggestion`, { cache: "no-store" })
+    .then(async (res) => res.ok ? ((await res.json()) as { suggestion?: InlineSuggestion | null }).suggestion ?? null : null)
+    .catch(() => null)
+    .finally(() => reads.delete(key));
+  reads.set(key, read);
+  return read;
+}
+
+/** Measurement only, fire and forget: a suggestion that was not stored (no id) is not measured. */
+export function recordSuggestionEvent(suggestion: InlineSuggestion, event: InlineSuggestionEvent) {
+  if (!suggestion.id) return;
+  void fetch(`/api/businesses/${suggestion.businessId}/conversations/${suggestion.conversationId}/suggestion/events`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ suggestionId: suggestion.id, event }), keepalive: true,
+  }).catch(() => undefined);
+}
+
+/**
+ * Before a draft taken from a suggestion is queued: the server's freshness check, the same one that offers a stored
+ * suggestion (newest message, no edits, recent). The conversation's valid suggestion now, null when none is valid,
+ * undefined when the check could not be made. Not shared with other reads: it must be a fresh answer.
+ */
+export async function currentSuggestion(businessId: string, conversationId: string): Promise<InlineSuggestion | null | undefined> {
+  try {
+    const res = await fetch(`/api/businesses/${businessId}/conversations/${conversationId}/suggestion`, { cache: "no-store" });
+    if (!res.ok) return undefined;
+    return ((await res.json()) as { suggestion?: InlineSuggestion | null }).suggestion ?? null;
+  } catch {
+    return undefined;
+  }
+}

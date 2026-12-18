@@ -46,6 +46,11 @@ export const customerCapabilities = {
   "customer.reply_suggestion": { agent: "customer", module: "inbox", label: "Sugjeron te pronari përgjigjen dhe veprimin e radhës", entry: null,
     exits: { suggested: "success", unanswered: "neutral", nothing_open: "neutral", failed: "failure" },
     emittedBy: ["src/lib/conversations/reply-suggestion.ts"] },
+  // The owner's use of a suggestion in the composer's ghost text. All neutral: accepting is not proof the text was right,
+  // dismissing is not a verdict that it was wrong. Sent as suggested or edited is measured from the messages (suggestion-outcomes.ts).
+  "customer.reply_suggestion_use": { agent: "customer", module: "inbox", label: "Pronari sheh, pranon ose largon sugjerimin në kutinë e mesazhit", entry: null,
+    exits: { displayed: "neutral", accepted: "neutral", dismissed: "neutral" },
+    emittedBy: ["src/app/api/businesses/[id]/conversations/[conversationId]/suggestion/events/route.ts"] },
   "customer.live_source": { agent: "customer", module: "knowledge", label: "Jep vlerën e përditësuar nga burimi i njohurisë", entry: null,
     exits: { used: "success", stale_used: "neutral", unavailable: "failure" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },
   "customer.references": { agent: "customer", module: "inbox", label: "Kupton çfarë tregon klienti (story, reklamë, post, mesazh i cituar)", entry: null,

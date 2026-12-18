@@ -22,6 +22,7 @@ import { ChatMediaCard } from "@/components/dashboard/chat-media-card";
 import { ChatVoice } from "@/components/dashboard/chat-voice";
 import { sharedMediaFrom } from "@/lib/instagram/shared-media";
 import { ReplySuggestionControl } from "@/components/dashboard/reply-suggestion";
+import { InlineSuggestionField, useInlineSuggestion } from "@/components/dashboard/inline-suggestion";
 
 /** What a shared item is, from the channel's own attachment type. */
 const shareLabels: Record<string, string> = {
@@ -197,6 +198,11 @@ export function ThreadClient(props: {
     };
   }, []);
   const [text, setText] = useState("");
+  /** A draft taken from a suggestion is being checked against the conversation before it is queued. */
+  const [checking, setChecking] = useState(false);
+  // The Agent's suggestion as ghost text in the message box, only for the newest message on screen.
+  const inline = useInlineSuggestion({ businessId: props.businessId, conversationId: props.conversationId,
+    latestMessageId: props.messages.at(-1)?.id ?? null, enabled: replyWindow !== "closed" });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const outbox = useReplyOutbox(`/api/businesses/${props.businessId}/conversations/${props.conversationId}/messages`, `agjenti:reply:${props.userId}:${props.businessId}:${props.conversationId}`, () => router.refresh());
@@ -449,6 +455,7 @@ export function ThreadClient(props: {
             latestMessageId={props.messages.at(-1)?.id ?? null}
             draft={text}
             onDraft={setText}
+            inline={inline}
           />
         )}
       </div>
@@ -457,7 +464,16 @@ export function ThreadClient(props: {
         className="chat-composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (replyWindow !== "closed" && text.trim() && outbox.enqueue(text.trim())) setText("");
+          if (replyWindow === "closed" || !text.trim() || checking) return;
+          const draft = text.trim();
+          const send = () => { if (outbox.enqueue(draft)) { setText(""); inline.clearAccepted(); } };
+          // A draft the owner wrote is queued at once. One taken from a suggestion is checked first against the
+          // conversation as the server has it now; if it no longer answers it, the owner decides.
+          if (!inline.accepted) return send();
+          setChecking(true);
+          void inline.stillCurrent().then((current) => {
+            if (current || window.confirm(t("Biseda ka ndryshuar pas sugjerimit që pranove (mesazh i ri ose sugjerim më i ri). Dërgoje gjithsesi këtë tekst?"))) send();
+          }).finally(() => setChecking(false));
         }}
       >
         {replyWindow === "human_agent" && <p className="muted-copy" role="status">{t("Pas 24 orëve lejohet vetëm përgjigje njerëzore për kërkesën e klientit, deri në 7 ditë. Kërkohet leja Human Agent nga Meta.")}</p>}
@@ -465,20 +481,18 @@ export function ThreadClient(props: {
         <div className="composer-box">
           <label className="sr-only" htmlFor="reply">
             {t("Shkruaj një mesazh")}</label>
-          <textarea
-            id="reply"
+          <InlineSuggestionField
+            inline={inline}
             value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={t("Shkruaj një mesazh…")}
-            rows={1}
-            maxLength={props.channel === "whatsapp" ? 4096 : 20000}
+            onValue={setText}
+            textarea={{ id: "reply", placeholder: t("Shkruaj një mesazh…"), maxLength: props.channel === "whatsapp" ? 4096 : 20000 }}
           />
           <button
             className="composer-send"
             type="submit"
             aria-label={t("Dërgo")}
             title={t("Dërgo")}
-            disabled={!text.trim() || replyWindow === "closed"}
+            disabled={!text.trim() || replyWindow === "closed" || checking}
           >
             <Icon name="arrow" size={18} />
           </button>
