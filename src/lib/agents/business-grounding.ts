@@ -6,7 +6,7 @@ import { rankKnowledge } from "@/lib/catalogs/source-ranking";
 import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { effectiveSelling, readProductSelling, readSelling, sellsBy, type ProductSelling, type Selling, type SellingMode } from "@/lib/products/selling";
-import { choiceDetails, choiceLists, namedChoiceFields, variantDetails, variantGroupName, variantGroups, variantPrices, type ProductVariant } from "@/lib/products/variants";
+import { choiceDetails, choiceLists, namedChoiceFields, variantGroupName, variantGroups, variantPresentation, type ProductVariant } from "@/lib/products/variants";
 import { effectivePrice } from "@/lib/products/effective-price";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
@@ -33,11 +33,12 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   details?: string;
   /**
    * The choices the customer must make, with their prices, one entry per group of variants with the same price and
-   * stock fact: "Gjatësia [80 cm | 100 cm]: 500 ALL; Gjatësia 120 cm: 800 ALL". Values in brackets are alternatives,
-   * and an entry is every combination of the values it names (see variantGroups).
+   * stock fact: "Gjatësia [80 cm | 100 cm] (#1): 500 ALL; Gjatësia 120 cm: 800 ALL". Values in brackets are alternatives,
+   * an entry is every combination of the values it names (see variantGroups), and (#1) is its price-slot name.
    */
   variants?: string;
-  /** Each variant's price by its own name (its values), for a variant price slot [[price:id:name]]; grouping changes none of them. */
+  /** The price behind each price-slot name [[price:id:name]]: every variant's own name (its values), unchanged by the
+   * grouping, and the name of each variants entry of several ("#1"). */
   variantPrices?: Record<string, number>;
   /** Without variant rows: the values listed on the product that the customer chooses from, e.g. "Gjatësia: 2, 3, 4 m". */
   choices?: string;
@@ -132,10 +133,11 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const choiceFields = namedChoiceFields({ source, external_spec }, extras.fields);
   // Variant rows win over the lists kept on the product; a variant without its own price
   // takes the product's price only when that is one fixed number.
-  const variants = own.length ? variantDetails(own, choiceFields, { price: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), currency: row.currency ?? "ALL" },
-    variant => stockFact(effectiveQuantity(counted, variant))) : "";
-  // The names the reply uses in a variant's price slot ([[price:id:name]]); the server writes the price.
-  const pricesByVariant = own.length ? variantPrices(own, choiceFields, orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode })) : {};
+  const presented = own.length ? variantPresentation(own, choiceFields, { price: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), currency: row.currency ?? "ALL" },
+    variant => stockFact(effectiveQuantity(counted, variant))) : null;
+  const variants = presented?.details ?? "";
+  // The names the reply uses in a price slot ([[price:id:name]]): each variant's, and each entry's of several; the server writes the price.
+  const pricesByVariant = presented?.prices ?? {};
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
   const stock = productStockFact(counted, own);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";

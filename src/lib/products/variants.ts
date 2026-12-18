@@ -182,19 +182,39 @@ export function variantGroupName(group: ProductVariant[], fields: BusinessField[
   }).join(", ");
 }
 /**
- * "Formati [A4 - 24 | A4 - 54]: 2200 ALL; Formati A3 - 48: 2700 ALL": variants with the same price and the same stock
- * fact in one entry, the price once. The model was told to say them together and did so 1 time in 3 (Zana Store,
- * 2026-12-17); now the data says it. stock: each choice's stock fact when the business counts it ("ka mbaruar"…),
- * already limited to what customers may know.
+ * What the agent reads about a product's variants, from one grouping so the two always agree:
+ * - details: "Formati [A4 - 24 | A4 - 54] (#1): 2200 ALL; Formati A3 - 48: 2700 ALL", variants with the same price and
+ *   the same stock fact in one entry, the price once. The model was told to say them together and did so 1 time in 3
+ *   (Zana Store, 2026-12-17); now the data says it.
+ * - prices: each variant's own slot name (variantPrices), plus one name per entry of several variants ("#1", the
+ *   entry's place), the one price slot that entry is said with: [[price:id:#1]]. A name a variant already uses is
+ *   never given to an entry.
+ * stock: each choice's stock fact when the business counts it ("ka mbaruar"…), already limited to what customers may know.
  */
-export function variantDetails(variants: ProductVariant[], fields: BusinessField[], base: { price: number | null; currency: string }, stock?: (variant: ProductVariant) => string | null) {
+export function variantPresentation(variants: ProductVariant[], fields: BusinessField[], base: { price: number | null; currency: string }, stock?: (variant: ProductVariant) => string | null) {
   const priceOf = (v: ProductVariant) => v.price_amount ?? base.price;
-  return variantGroups(variants, v => JSON.stringify([priceOf(v), stock?.(v) ?? null])).map(group => {
+  const prices = variantPrices(variants, fields, base.price);
+  const spaced = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+  const taken = new Set(Object.keys(prices).map(spaced));
+  const details = variantGroups(variants, v => JSON.stringify([priceOf(v), stock?.(v) ?? null])).map((group, index) => {
     const name = variantGroupName(group, fields);
     const price = priceOf(group[0]);
     const fact = stock?.(group[0]);
-    return `${price === null ? name : `${name}: ${price} ${base.currency}`}${fact ? ` (${fact})` : ""}`;
+    let slot = "";
+    if (group.length > 1 && price !== null && Number.isFinite(price)) {
+      slot = `#${index + 1}`;
+      while (taken.has(spaced(slot))) slot = `#${slot}`;
+      taken.add(spaced(slot));
+      prices[slot] = price;
+    }
+    const named = slot ? `${name} (${slot})` : name;
+    return `${price === null ? named : `${named}: ${price} ${base.currency}`}${fact ? ` (${fact})` : ""}`;
   }).join("; ");
+  return { details, prices };
+}
+/** The entries of variantPresentation in words. */
+export function variantDetails(variants: ProductVariant[], fields: BusinessField[], base: { price: number | null; currency: string }, stock?: (variant: ProductVariant) => string | null) {
+  return variantPresentation(variants, fields, base, stock).details;
 }
 
 export function variantLabel(options: Record<string, string>, fields: BusinessField[]) {

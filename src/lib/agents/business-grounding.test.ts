@@ -169,11 +169,11 @@ it("groups the variants with one price, and in another currency apart where that
   };
   const product = (await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"])).products.records[0];
   expect(product).toMatchObject({
-    variants: "Formati [A4 - 24 | A4 - 54 | A4 - 96]: 2200 ALL; Formati A3 - 48: 2700 ALL",
+    variants: "Formati [A4 - 24 | A4 - 54 | A4 - 96] (#1): 2200 ALL; Formati A3 - 48: 2700 ALL",
     otherCurrencies: "EUR: Formati [A4 - 24 | A4 - 54]: 23; Formati A4 - 96: 24; Formati A3 - 48: 28",
-    variantPrices: { "A4 - 24": 2200, "A4 - 54": 2200, "A4 - 96": 2200, "A3 - 48": 2700 },
+    variantPrices: { "A4 - 24": 2200, "A4 - 54": 2200, "A4 - 96": 2200, "A3 - 48": 2700, "#1": 2200 },
   });
-  expect(renderPriceSlots("A4, 24, 54 ose 96 copëza: [[price:p1:A4 - 96]]", [product])).toBe("A4, 24, 54 ose 96 copëza: 2200 ALL");
+  expect(renderPriceSlots("A4, 24, 54 ose 96 copëza: [[price:p1:#1]]; 96: [[price:p1:A4 - 96]]", [product])).toBe("A4, 24, 54 ose 96 copëza: 2200 ALL; 96: 2200 ALL");
 });
 
 it("gives the agent the business's own fields and each variant with its price", async () => {
