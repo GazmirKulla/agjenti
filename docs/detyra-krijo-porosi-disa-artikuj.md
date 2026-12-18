@@ -58,7 +58,7 @@ Verifikimi (vetëm determinist, pa thirrje me pagesë, pas rivendosjes):
 - `agjenti`: `vitest run` me 5 423 teste kalon; testet live u anashkaluan. `tsc --noEmit` dhe `eslint` mbi skedarët e prekur kalojnë. Snapshot-i i kontratës u rikrijua.
 - `agjenti-mobile`: 122 nga 122 teste kalojnë; `tsc --noEmit` dhe `eslint` mbi skedarët e prekur kalojnë.
 
-Mbetet për pranim:
+Pronari e shënoi detyrën të kryer më 18 dhjetor (Platform Admin → Detyrat) dhe vendosi të mos publikohet tani app-i mobile. Pa u bërë mbeten:
 1. Testi live `form-prefill-items.live.test.ts` (`AGJENTI_LIVE_EVAL=1`, me pagesë, me miratim): 5 rastet, në disa gjuhë.
 2. Prova vizuale në app nëpërmjet `npm run start:local`, me backend-in në portën 3003.
 3. Biseda e Mario-s hapet me dy artikuj.
