@@ -21,7 +21,8 @@ import { homeRange } from "./model";
 export const HOME_SECTIONS = ["agent", "waiting", "bookings", "orders", "conversations"] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
-export type HomeConversation = Pick<InboxRow, "id" | "channel" | "name" | "preview" | "updatedAt" | "avatarUrl"> & { awaitingReply: boolean | null };
+/** The same fields the Inbox row shows (signals: phone, orders, customer; pinned), so the app draws one row everywhere. */
+export type HomeConversation = Pick<InboxRow, "id" | "channel" | "name" | "preview" | "updatedAt" | "avatarUrl" | "signals" | "pinned"> & { awaitingReply: boolean | null };
 export type HomeWaiting = {
   conversationId: string; name: string;
   /** "question": the Agent did not know the answer; "handoff": the Agent passed the conversation to staff. */
@@ -73,7 +74,7 @@ export function homeSections(highlighted: readonly string[], allowed: { inbox: b
 
 /** The lists of conversations, each newest first; those already listed as waiting for a person are not repeated. */
 const short = (row: InboxRow): HomeConversation => ({ id: row.id, channel: row.channel, name: row.name, preview: row.preview,
-  updatedAt: row.updatedAt, avatarUrl: row.avatarUrl, awaitingReply: row.awaitingReply });
+  updatedAt: row.updatedAt, avatarUrl: row.avatarUrl, awaitingReply: row.awaitingReply, signals: row.signals, pinned: row.pinned });
 /** At most this many pinned conversations on Home. */
 const PINNED = 20;
 
