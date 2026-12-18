@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
-import { INLINE_SUGGESTION_EVENTS, type InlineSuggestionEvent } from "@/lib/conversations/inline-suggestion";
+import { AUTO_SUPPRESSIONS, INLINE_SUGGESTION_EVENTS, type InlineSuggestionEvent } from "@/lib/conversations/inline-suggestion";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
 
@@ -21,7 +21,20 @@ export async function POST(request: Request, context: Context) {
   if (!isTransportId(conversationId)) return NextResponse.json({ error: "Biseda nuk u gjet." }, { status: 404 });
   const access = await transportAccess(businessId, request);
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const body = await request.json().catch(() => null) as { suggestionId?: unknown; event?: unknown } | null;
+  const body = await request.json().catch(() => null) as { suggestionId?: unknown; event?: unknown; basedOn?: unknown; reason?: unknown } | null;
+  // The automatic request the composer did not send (the owner began writing, or the tab was hidden): there is no
+  // suggestion, so it is tied to the newest message it was for, which must be a message of this conversation.
+  if (body?.event === "auto_suppressed") {
+    const reason = AUTO_SUPPRESSIONS.find(r => r === body.reason);
+    if (!reason || !isTransportId(body.basedOn)) return NextResponse.json({ error: "Kërkesë e pavlefshme." }, { status: 400 });
+    const message = await createServiceSupabase().from("messages").select("id").eq("id", body.basedOn)
+      .eq("business_id", businessId).eq("conversation_id", conversationId).maybeSingle();
+    if (message.error) return NextResponse.json({ error: "Nuk u regjistrua." }, { status: 503 });
+    if (!message.data) return NextResponse.json({ error: "Mesazhi nuk u gjet." }, { status: 404 });
+    await recordCapabilityEvents([{ businessId, capability: "customer.reply_suggestion_use", point: "auto_suppressed", reason, mode: "live",
+      conversationId, ref: body.basedOn }]);
+    return NextResponse.json({ ok: true });
+  }
   const event = INLINE_SUGGESTION_EVENTS.find(e => e === body?.event);
   if (!event || !isTransportId(body?.suggestionId)) return NextResponse.json({ error: "Kërkesë e pavlefshme." }, { status: 400 });
   const found = await createServiceSupabase().from("reply_suggestions").select("id").eq("id", body.suggestionId)

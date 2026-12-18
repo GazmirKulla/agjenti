@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  belongsHere, ghostRemainder, ghostVisible, inlineKeyAction, INLINE_SUGGESTION_FRESH_MS, acceptedStillCurrent, storedSuggestionValid,
+  autoSuppression, belongsHere, ghostRemainder, ghostVisible, inlineKeyAction, INLINE_SUGGESTION_FRESH_MS, acceptedStillCurrent, storedSuggestionValid,
   type InlineKeyInput, type InlineSuggestion,
 } from "./inline-suggestion";
 
@@ -140,5 +140,25 @@ describe("which suggestion may be shown", () => {
     expect(acceptedStillCurrent({ id: null, basedOn: "m9" }, { latestMessageId: "m9" })).toBe(true);
     // a draft the owner wrote without a suggestion is never checked
     expect(acceptedStillCurrent(null, { latestMessageId: "m10" })).toBe(true);
+  });
+});
+
+describe("autoSuppression: the automatic request is sent only into an idle, empty, visible composer", () => {
+  const idle = { draft: "", composing: false, hidden: false, pasted: false, waited: true };
+  it("allows it with an empty box, no composition and a visible tab", () => {
+    expect(autoSuppression(idle)).toBeNull();
+    expect(autoSuppression({ ...idle, waited: false })).toBeNull();
+  });
+  it("stops it for text already in the box, typed during the wait, or pasted", () => {
+    expect(autoSuppression({ ...idle, draft: "P", waited: false })).toBe("draft");
+    expect(autoSuppression({ ...idle, draft: "P" })).toBe("typing");
+    expect(autoSuppression({ ...idle, draft: "Përshëndetje", pasted: true })).toBe("paste");
+    // A single space or a line break is still the owner's own text.
+    expect(autoSuppression({ ...idle, draft: " " })).toBe("typing");
+  });
+  it("stops it while an IME composition is open, even before any text, and in a hidden tab", () => {
+    expect(autoSuppression({ ...idle, composing: true })).toBe("composition");
+    expect(autoSuppression({ ...idle, hidden: true })).toBe("hidden");
+    expect(autoSuppression({ ...idle, hidden: true, draft: "x" })).toBe("hidden");
   });
 });

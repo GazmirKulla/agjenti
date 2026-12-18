@@ -15,4 +15,4 @@ export function withAiWorkload<T>(code: string, work: () => T): T {
 }
 
 /** The codes entry points label their work with (checked against the registry by the test). */
-export const AI_WORKLOADS = ["customer.reply", "customer.reply_suggestion", "assistant.turn", "system.discovery", "system.training"] as const;
+export const AI_WORKLOADS = ["customer.reply", "customer.reply_suggestion", "customer.reply_suggestion_auto", "assistant.turn", "system.discovery", "system.training"] as const;

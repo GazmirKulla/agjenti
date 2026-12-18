@@ -3,16 +3,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import type { ReplySuggestion } from "@/lib/conversations/reply-suggestion";
 import {
-  acceptedStillCurrent, belongsHere, ghostRemainder, ghostVisible, inlineKeyAction,
-  type InlineSuggestion,
+  acceptedStillCurrent, AUTO_SUGGESTION_DWELL_MS, autoSuppression, belongsHere, ghostRemainder, ghostVisible, inlineKeyAction,
+  type AutoSuppression, type InlineSuggestion,
 } from "@/lib/conversations/inline-suggestion";
 import {
-  currentSuggestion, readStoredSuggestion as readStored, recordSuggestionEvent as record,
+  currentSuggestion, readStoredSuggestion as readStored, recordAutoSuppression, recordSuggestionEvent as record,
 } from "@/lib/conversations/inline-suggestion-requests";
 
 export type InlineSuggestionState = ReturnType<typeof useInlineSuggestion>;
 
-type Generation = { pending: boolean; error: string | null; result: ReplySuggestion | null };
+/** auto: the composer asked by itself (its failures stay silent and it never moves the page). */
+type Generation = { pending: boolean; error: string | null; result: ReplySuggestion | null; auto: boolean };
 
 /**
  * The suggestion the composer may show as ghost text for this conversation: the stored one read on open (no model
@@ -20,22 +21,32 @@ type Generation = { pending: boolean; error: string | null; result: ReplySuggest
  * the newest message on screen, so a new customer message, an Agent reply or an owner reply from Instagram/WhatsApp
  * hides it. The last generation's full result (its action and unanswered question, with reasons and quotes) is kept
  * here too, for the note under the messages.
+ * Automatic suggestion (only where the server allows it, auto-suggestion.ts): with no stored suggestion, the composer
+ * asks by itself once, after the owner has had the conversation open and idle (InlineSuggestionField). Its answer is
+ * only ever offered as ghost text, like a stored one; it never writes into the box.
  */
 export function useInlineSuggestion(here: { businessId: string; conversationId: string; latestMessageId: string | null; enabled: boolean }) {
   const [suggestion, setSuggestion] = useState<InlineSuggestion | null>(null);
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   /** The suggestion whose text the owner accepted into the box: checked again before sending. */
   const [accepted, setAccepted] = useState<InlineSuggestion | null>(null);
-  const [generation, setGeneration] = useState<Generation>({ pending: false, error: null, result: null });
+  const [generation, setGeneration] = useState<Generation>({ pending: false, error: null, result: null, auto: false });
   const generating = useRef(false);
+  /** The newest message the server allowed an automatic request for; cleared once it is sent or stopped. */
+  const [autoAllowed, setAutoAllowed] = useState<string | null>(null);
   const { businessId, conversationId, latestMessageId, enabled } = here;
+  const latest = useRef(latestMessageId);
+  useEffect(() => { latest.current = latestMessageId; }, [latestMessageId]);
 
   useEffect(() => {
     if (!enabled || !latestMessageId) return;
     let live = true;
-    void readStored(businessId, conversationId, latestMessageId).then((found) => {
+    void readStored(businessId, conversationId, latestMessageId).then(({ suggestion: found, auto }) => {
+      if (!live) return;
+      // With none stored, the server may allow one automatic request for this message.
+      if (!found) { if (auto) setAutoAllowed(latestMessageId); return; }
       // Only for the conversation and message still on screen; a suggestion the owner already has is not replaced.
-      if (!live || !found || !belongsHere(found, { businessId, conversationId, latestMessageId })) return;
+      if (!belongsHere(found, { businessId, conversationId, latestMessageId })) return;
       setSuggestion((current) => current && belongsHere(current, { businessId, conversationId, latestMessageId }) ? current : found);
     });
     return () => { live = false; };
@@ -44,6 +55,36 @@ export function useInlineSuggestion(here: { businessId: string; conversationId: 
   const current = enabled && belongsHere(suggestion, here) ? suggestion : null;
   const keyOf = (s: InlineSuggestion) => s.id ?? `${s.conversationId}:${s.basedOn}:${s.reply.length}`;
   const offer = useCallback((s: InlineSuggestion) => { setSuggestion(s); setDismissedKey(null); }, []);
+
+  /** The message the composer may still ask for automatically: allowed, still the newest, nothing shown or being asked. */
+  const autoFor = enabled && autoAllowed && autoAllowed === latestMessageId && !current && !generation.pending ? autoAllowed : null;
+
+  /**
+   * The automatic request, after the idle wait: the server checks every rule again and answers 409 when it may not
+   * ask. Shown only if the conversation still ends with the same message; any failure is silent (the ✦ stays).
+   */
+  const autoGenerate = useCallback(async (basedOn: string) => {
+    setAutoAllowed(null);
+    if (generating.current) return;
+    generating.current = true;
+    setGeneration((g) => ({ ...g, pending: true, error: null, auto: true }));
+    let answer: ReplySuggestion | null = null;
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/conversations/${conversationId}/suggestion?auto=${encodeURIComponent(basedOn)}`, { method: "POST" });
+      const json = await res.json().catch(() => null) as ReplySuggestion | null;
+      if (res.ok && json && typeof json.reply === "string" && json.basedOn === basedOn && latest.current === basedOn) answer = json;
+    } catch { /* silent: nothing was asked for by the owner */ }
+    generating.current = false;
+    setGeneration((g) => answer ? { pending: false, error: null, result: answer, auto: true } : { ...g, pending: false, auto: true });
+    if (answer?.reply) offer({ id: answer.id ?? null, businessId, conversationId, basedOn: answer.basedOn, reply: answer.reply,
+      action: answer.action?.kind ?? null, unanswered: Boolean(answer.unanswered) });
+  }, [businessId, conversationId, offer]);
+
+  /** The automatic request was not sent (the owner began writing, or left the tab): recorded, and not tried again here. */
+  const suppressAuto = useCallback((basedOn: string, reason: AutoSuppression) => {
+    setAutoAllowed(null);
+    recordAutoSuppression(businessId, conversationId, basedOn, reason);
+  }, [businessId, conversationId]);
   const accept = (s: InlineSuggestion) => { setAccepted(s); record(s, "accepted"); };
 
   /**
@@ -54,12 +95,13 @@ export function useInlineSuggestion(here: { businessId: string; conversationId: 
   async function generate(draft: string, setDraft: (text: string) => void, confirmReplace: () => boolean) {
     if (generating.current) return;
     generating.current = true;
-    setGeneration((g) => ({ ...g, pending: true, error: null }));
+    setAutoAllowed(null);
+    setGeneration((g) => ({ ...g, pending: true, error: null, auto: false }));
     try {
       const res = await fetch(`/api/businesses/${businessId}/conversations/${conversationId}/suggestion`, { method: "POST" });
       const json = await res.json().catch(() => null) as (ReplySuggestion & { error?: string }) | null;
       if (!res.ok || !json || typeof json.reply !== "string") throw new Error(json?.error || "Sugjerimi nuk u përgatit. Provo përsëri.");
-      setGeneration({ pending: false, error: null, result: json });
+      setGeneration({ pending: false, error: null, result: json, auto: false });
       if (json.reply && json.reply !== draft) {
         const offered: InlineSuggestion = { id: json.id ?? null, businessId, conversationId, basedOn: json.basedOn, reply: json.reply,
           action: json.action?.kind ?? null, unanswered: Boolean(json.unanswered) };
@@ -70,7 +112,7 @@ export function useInlineSuggestion(here: { businessId: string; conversationId: 
         }
       }
     } catch (e) {
-      setGeneration({ pending: false, error: e instanceof Error ? e.message : "Lidhja dështoi. Provo përsëri.", result: null });
+      setGeneration({ pending: false, error: e instanceof Error ? e.message : "Lidhja dështoi. Provo përsëri.", result: null, auto: false });
     } finally {
       generating.current = false;
     }
@@ -83,6 +125,9 @@ export function useInlineSuggestion(here: { businessId: string; conversationId: 
     accepted,
     generation,
     generate,
+    autoFor,
+    autoGenerate,
+    suppressAuto,
     offer,
     dismiss: (s: InlineSuggestion) => { setDismissedKey(keyOf(s)); record(s, "dismissed"); },
     accept,
@@ -143,6 +188,29 @@ export function InlineSuggestionField(props: {
   const shown = useRef(new Set<string>());
   const { inline, value } = props;
   const suggestion = inline.current;
+
+  // The automatic request: after AUTO_SUGGESTION_DWELL_MS with the box empty, no composition and the tab visible.
+  // Any text of the owner's (typed, pasted or already there), a composition or a hidden tab stops it for this message;
+  // switching conversation or leaving the Inbox unmounts this and clears the wait. Checked once more before sending.
+  const idle = useRef({ value, composing, pasted: false, waited: false });
+  useEffect(() => { idle.current.value = value; idle.current.composing = composing; }, [value, composing]);
+  const { autoFor, autoGenerate, suppressAuto } = inline;
+  const hasText = value !== "";
+  useEffect(() => {
+    if (!autoFor) { idle.current.waited = false; idle.current.pasted = false; return; }
+    const now = () => autoSuppression({ draft: idle.current.value, composing: idle.current.composing,
+      hidden: document.visibilityState === "hidden", pasted: idle.current.pasted, waited: idle.current.waited });
+    const stopped = now();
+    if (stopped) { suppressAuto(autoFor, stopped); return; }
+    idle.current.waited = true;
+    const timer = window.setTimeout(() => {
+      const late = now();
+      if (late) suppressAuto(autoFor, late); else void autoGenerate(autoFor);
+    }, AUTO_SUGGESTION_DWELL_MS);
+    const hidden = () => { if (document.visibilityState === "hidden") { window.clearTimeout(timer); suppressAuto(autoFor, "hidden"); } };
+    document.addEventListener("visibilitychange", hidden);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", hidden); };
+  }, [autoFor, autoGenerate, suppressAuto, hasText, composing]);
   const remainder = suggestion ? ghostRemainder(value, suggestion.reply) : null;
   const visible = ghostVisible({ remainder, dismissed: inline.dismissed, composing, selectionStart: selection.start, selectionEnd: selection.end, draft: value });
   const open = expanded && visible;
@@ -234,6 +302,7 @@ export function InlineSuggestionField(props: {
           onSelect={readSelection}
           onFocus={readSelection}
           onScroll={(e) => { if (mirror.current && !open) mirror.current.scrollTop = e.currentTarget.scrollTop; }}
+          onPaste={() => { idle.current.pasted = true; }}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => { setComposing(false); readSelection(); }}
           onKeyDown={(e) => {

@@ -46,10 +46,17 @@ export const customerCapabilities = {
   "customer.reply_suggestion": { agent: "customer", module: "inbox", label: "Sugjeron te pronari përgjigjen dhe veprimin e radhës", entry: null,
     exits: { suggested: "success", unanswered: "neutral", nothing_open: "neutral", failed: "failure" },
     emittedBy: ["src/lib/conversations/reply-suggestion.ts"] },
+  // The composer asking for the suggestion by itself (auto-suggestion.ts): marked before the model is asked (ref = the
+  // conversation's newest message, also what keeps it to once per state). Generated says nothing about the text (that is
+  // customer.reply_suggestion's and the use below); invalidated: the conversation changed while it was prepared.
+  "customer.reply_suggestion_auto": { agent: "customer", module: "inbox", label: "Përgatit vetë sugjerimin kur pronari hap bisedën", entry: "requested",
+    exits: { generated: "success", invalidated: "neutral", budget_refused: "neutral", failed: "failure", ...abandoned },
+    emittedBy: ["src/lib/conversations/auto-suggestion.ts"] },
   // The owner's use of a suggestion in the composer's ghost text. All neutral: accepting is not proof the text was right,
   // dismissing is not a verdict that it was wrong. Sent as suggested or edited is measured from the messages (suggestion-outcomes.ts).
   "customer.reply_suggestion_use": { agent: "customer", module: "inbox", label: "Pronari sheh, pranon ose largon sugjerimin në kutinë e mesazhit", entry: null,
-    exits: { displayed: "neutral", accepted: "neutral", dismissed: "neutral" },
+    // auto_suppressed: the owner began writing (or left) before the automatic request was sent, so it never was.
+    exits: { displayed: "neutral", accepted: "neutral", dismissed: "neutral", auto_suppressed: "neutral" },
     emittedBy: ["src/app/api/businesses/[id]/conversations/[conversationId]/suggestion/events/route.ts"] },
   "customer.live_source": { agent: "customer", module: "knowledge", label: "Jep vlerën e përditësuar nga burimi i njohurisë", entry: null,
     exits: { used: "success", stale_used: "neutral", unavailable: "failure" }, emittedBy: ["src/lib/orchestration/conversation.ts"] },

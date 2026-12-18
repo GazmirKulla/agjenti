@@ -27,6 +27,29 @@ export type InlineSuggestion = {
 export const INLINE_SUGGESTION_EVENTS = ["displayed", "accepted", "dismissed"] as const;
 export type InlineSuggestionEvent = (typeof INLINE_SUGGESTION_EVENTS)[number];
 
+/**
+ * Automatic suggestion (auto-suggestion.ts on the server): how long the conversation stays open and idle, with an empty
+ * box, before the composer asks for the Agent's suggestion by itself. A code constant, changed with the code.
+ */
+export const AUTO_SUGGESTION_DWELL_MS = 1500;
+
+/** Why the composer did not send its automatic request (recorded as customer.reply_suggestion_use auto_suppressed). */
+export const AUTO_SUPPRESSIONS = ["typing", "paste", "composition", "draft", "hidden"] as const;
+export type AutoSuppression = (typeof AUTO_SUPPRESSIONS)[number];
+
+/**
+ * Whether the automatic request must not be sent, and why; null when it may. Anything of the owner's own in the box,
+ * an IME composition or a hidden tab stops it. `waited`: the idle wait had begun (the owner then started typing or
+ * pasted); before it, text already in the box is a draft. Once stopped, the composer does not try again for the same
+ * message: emptying the box or coming back to the tab does not restart it (the ✦ stays).
+ */
+export function autoSuppression(input: { draft: string; composing: boolean; hidden: boolean; pasted: boolean; waited: boolean }): AutoSuppression | null {
+  if (input.hidden) return "hidden";
+  if (input.composing) return "composition";
+  if (!input.draft) return null;
+  return !input.waited ? "draft" : input.pasted ? "paste" : "typing";
+}
+
 /** How long a stored suggestion may be offered again: the same window the outcome measurement attributes a reply in. */
 export const INLINE_SUGGESTION_FRESH_MS = 2 * 3600_000;
 

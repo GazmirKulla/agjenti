@@ -23,7 +23,10 @@ export function ReplySuggestionInfo(props: {
   inline: InlineSuggestionState;
 }) {
   const t = useDashboardTranslator();
-  const result = props.inline.generation.result;
+  const { auto } = props.inline.generation;
+  // An automatic suggestion the conversation has moved past is simply dropped: the owner never asked for it.
+  const asked = props.inline.generation.result;
+  const result = asked && auto && asked.basedOn !== props.latestMessageId ? null : asked;
   // Opened with a suggestion stored for this exact state (no model call): its action and unanswered question are shown
   // with what was kept of them (the kind and the flag; the reason and quotes come with a new suggestion).
   const stored = !result ? props.inline.current : null;
@@ -34,11 +37,11 @@ export function ReplySuggestionInfo(props: {
   const link = action ? actionLinks[action.kind] : null;
   const any = stale || nothingOpen || Boolean(unanswered) || Boolean(link);
 
-  // What the Agent found stays in view at the end of the messages.
+  // What the Agent found, when the owner asked, stays in view at the end of the messages; an automatic one never moves the page.
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (result) root.current?.scrollIntoView({ block: "nearest" });
-  }, [result]);
+    if (result && !auto) root.current?.scrollIntoView({ block: "nearest" });
+  }, [result, auto]);
 
   if (!any) return null;
   return (
