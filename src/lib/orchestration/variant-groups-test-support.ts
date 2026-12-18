@@ -260,6 +260,13 @@ export function replyText(validated: unknown) {
   return [value.greeting, value.answer, ...Object.values(value.prompts ?? {})].filter((part): part is string => typeof part === "string" && Boolean(part.trim())).join("\n\n");
 }
 
+/** The failure with what the provider said about it (status, code, type), never the request or a key. */
+function failureText(error: unknown) {
+  const cause = (error as { cause?: { status?: unknown; code?: unknown; type?: unknown; message?: unknown } } | null)?.cause;
+  const detail = cause ? [cause.status, cause.code, cause.type].filter(part => part !== undefined && part !== null).join(" ") : "";
+  const said = typeof cause?.message === "string" ? `: ${cause.message.slice(0, 200)}` : "";
+  return `${error instanceof Error ? error.message : String(error)}${detail || said ? ` (${detail}${said})` : ""}`;
+}
 export async function runVariantEvaluation(options: {
   compose: VariantCompose; repeats: number; budgetUsd: number;
   /** USD per million tokens of the model that answers. */
@@ -275,11 +282,12 @@ export async function runVariantEvaluation(options: {
   const worst = cost(options.worst.inputTokens, options.worst.outputTokens);
   const maxCalls = variantMessages.length * options.repeats;
   const rows: VariantRow[] = [];
-  let calls = 0, spent = 0;
+  let calls = 0, spent = 0, stopped = false;
   for (const m of variantMessages) for (let run = 0; run < options.repeats; run++) {
     const row: VariantRow = { fixture: m.fixture, intent: m.intent, message: m.message };
     rows.push(row);
     // Checked before the call against what it could cost at most, so the budget is never passed.
+    if (stopped) { row.error = "not run: stopped after a provider failure"; continue; }
     if (calls >= maxCalls || spent + worst > options.budgetUsd) { row.error = "not run: cap"; continue; }
     const product = products.get(m.fixture)!;
     let validated: unknown;
@@ -289,7 +297,9 @@ export async function runVariantEvaluation(options: {
       spent += cost(usage.inputTokens, usage.outputTokens);
     } catch (error) {
       spent += worst;
-      if (!replyText(validated)) { row.error = error instanceof Error ? error.message : String(error); continue; }
+      // A call that failed without a reply stops the run: the next ones would most likely fail the same way, and
+      // each is counted at its worst cost (2026-12-18: 9 rejected calls used the whole cap and said nothing).
+      if (!replyText(validated)) { row.error = failureText(error); stopped = true; continue; }
     }
     const raw = replyText(validated);
     row.reply = options.render(raw, product);
@@ -303,7 +313,7 @@ export async function runVariantEvaluation(options: {
   };
   const report = {
     calls, maxCalls, spentUsdUpperBound: Number(spent.toFixed(6)), budgetUsd: options.budgetUsd,
-    notRun: rows.filter(row => row.error === "not run: cap").length, errors: rows.filter(row => row.error && row.error !== "not run: cap").length,
+    notRun: rows.filter(row => row.error?.startsWith("not run")).length, errors: rows.filter(row => row.error && !row.error.startsWith("not run")).length,
     invalidSlots: judged.reduce((sum, row) => sum + row.verdict!.invalidSlots, 0),
     correct: share(judged, v => v.correct), complete: share(judged, v => v.complete),
     groupedAllPrices: share(judged.filter(row => row.intent === "all_prices"), v => v.grouped),
@@ -311,7 +321,7 @@ export async function runVariantEvaluation(options: {
   };
   // Acceptance: every generation run, correct and complete; grouped and focused in at least 9 of 10.
   const reasons = [
-    ...(report.notRun ? [`${report.notRun} generations not run (cap)`] : []),
+    ...(report.notRun ? [`${report.notRun} generations not run (${stopped ? "stopped after a provider failure" : "cap"})`] : []),
     ...(report.errors ? [`${report.errors} generations failed without a reply`] : []),
     ...(report.correct.yes < report.correct.of ? [`${report.correct.of - report.correct.yes} replies not correct`] : []),
     ...(report.complete.yes < report.complete.of ? [`${report.complete.of - report.complete.yes} replies not complete`] : []),

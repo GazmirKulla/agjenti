@@ -168,10 +168,18 @@ describe("the run", () => {
     const report = await run(refusing);
     expect(refusing.calls).toBe(36);
     expect(report).toMatchObject({ calls: 36, invalidSlots: 2, errors: 0, accepted: false });
-    const failing = Object.assign(async () => { failing.calls++; throw new Error("reply_provider"); }, { calls: 0 });
-    const failed = await run(failing, 0.05);
-    expect(failed.errors).toBe(failed.calls);
-    expect(failed.spentUsdUpperBound).toBeCloseTo(failed.calls * (25_000 * 0.2 + 2_200 * 1.2) / 1e6, 6);
-    expect(failed.spentUsdUpperBound).toBeLessThanOrEqual(0.05);
+  });
+
+  it("stops at the first call that fails without a reply, and says what the provider said", async () => {
+    const failing = Object.assign(async () => {
+      failing.calls++;
+      throw Object.assign(new Error("reply_provider"), { cause: { status: 401, code: "invalid_api_key", type: "invalid_request_error", message: "Incorrect API key provided" } });
+    }, { calls: 0 });
+    const failed = await run(failing, 0.3);
+    expect(failing.calls).toBe(1);
+    expect(failed).toMatchObject({ calls: 1, errors: 1, notRun: 35, accepted: false });
+    expect(failed.rows[0].error).toBe("reply_provider (401 invalid_api_key invalid_request_error: Incorrect API key provided)");
+    expect(failed.reasons[0]).toBe("35 generations not run (stopped after a provider failure)");
+    expect(failed.spentUsdUpperBound).toBeCloseTo((25_000 * 0.2 + 2_200 * 1.2) / 1e6, 6);
   });
 });
