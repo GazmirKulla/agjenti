@@ -5,7 +5,7 @@ vi.mock("@/lib/ai/model-roles", async importOriginal => ({ ...await importOrigin
 vi.mock("@/lib/orchestration/version-store", () => ({ compileProcessVersion: () => [], loadCurrentLinearVersions: async () => [] }));
 vi.mock("./context", () => ({ fieldPresentation: () => ({ label: null, missing: null }), loadConversationContext: async () => null }));
 
-const { checkDiscount, checkValue, collectedValues, mergePrefill } = await import("./form-prefill");
+const { catalogDetails, checkDiscount, checkValue, collectedValues, mergePrefill } = await import("./form-prefill");
 const { resolveContact } = await import("@/lib/customers/contact");
 
 const product = "11111111-1111-4111-8111-111111111111";
@@ -13,6 +13,13 @@ const service = "22222222-2222-4222-8222-222222222222";
 const input = { products: [{ id: product, name: "Fustan" }], services: [{ id: service, name: "Prerje" }], today: "2026-11-13" };
 
 describe("checkValue", () => {
+  it("keeps a country only as a code of the form's list", () => {
+    expect(checkValue("country", "xk", input)).toBe("XK");
+    expect(checkValue("country", "DE", input)).toBe("DE");
+    // A name or an unknown code is not a choice of the list: the owner picks it.
+    expect(checkValue("country", "Kosovë", input)).toBe("");
+    expect(checkValue("country", "ZZ", input)).toBe("");
+  });
   it("keeps only catalog products and services", () => {
     expect(checkValue("product_id", product, input)).toBe(product);
     expect(checkValue("product_id", "33333333-3333-4333-8333-333333333333", input)).toBe("");
@@ -100,5 +107,16 @@ describe("an offer the model read from the conversation", () => {
     expect(checkDiscount({ ...offer, kind: "percent", value: 120 }, { conversation, productId: product })).toBeNull();
     expect(checkDiscount({ ...offer, value: 0 }, { conversation, productId: product })).toBeNull();
     expect(checkDiscount(null, { conversation, productId: product })).toBeNull();
+  });
+});
+
+describe("catalogDetails", () => {
+  it("gives the model what tells products apart: description and declared choices", () => {
+    const spec = { options: [{ key: "theme", label: "Tema", values: [{ id: "a", name: "Sportists" }, { id: "b", name: "Frozen" }] },
+      { key: "format", label: "Formati", values: [] }] };
+    expect(catalogDetails("Puzzle  druri\nme personazhin", spec)).toEqual({
+      description: "Puzzle druri me personazhin", choices: [{ label: "Tema", values: ["Sportists", "Frozen"] }] });
+    expect(catalogDetails(null, null)).toEqual({});
+    expect(catalogDetails("", { options: "x" })).toEqual({});
   });
 });

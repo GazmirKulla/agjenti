@@ -7,6 +7,7 @@ import { prompt } from "@/lib/ai/prompts/files";
 import { zonedParts } from "@/lib/calendar/model";
 import { loadOrderProducts, type OrderProduct } from "@/lib/products/order-products";
 import { loadConversationContext, type ConversationContext } from "./context";
+import { COUNTRY_CODES } from "@/lib/places/countries";
 import { checkSelection, emptySelection, hasChoices, selectionInput, selectionSchema, type PrefillSelection } from "./order-selection-prefill";
 
 /**
@@ -19,7 +20,7 @@ import { checkSelection, emptySelection, hasChoices, selectionInput, selectionSc
 export type FormKind = "order" | "booking" | "customer";
 export const FORM_KINDS: FormKind[] = ["order", "booking", "customer"];
 
-export const PREFILL_FIELDS = ["name", "phone", "email", "city", "address", "product_id", "quantity", "service_id", "date", "time", "note"] as const;
+export const PREFILL_FIELDS = ["name", "phone", "email", "city", "address", "country", "product_id", "quantity", "service_id", "date", "time", "note"] as const;
 export type PrefillKey = (typeof PREFILL_FIELDS)[number];
 /** agjenti: already known (customer record, last order, agent) · biseda: read from the messages · kanali: the chat account's name. */
 export type PrefillValue = { value: string; source: "agjenti" | "biseda" | "kanali"; evidence: string };
@@ -41,7 +42,7 @@ export type Prefill = {
 export type PrefillDiscount = { kind: "per_item" | "order" | "percent"; value: number; evidence: string };
 
 const FORM_FIELDS: Record<FormKind, PrefillKey[]> = {
-  order: ["product_id", "quantity", "name", "phone", "city", "address", "note"],
+  order: ["product_id", "quantity", "name", "phone", "city", "address", "country", "note"],
   booking: ["service_id", "date", "time", "name", "phone", "email", "note"],
   customer: ["name", "phone"],
 };
@@ -51,7 +52,7 @@ const REQUIRED: Record<FormKind, [PrefillKey, string][]> = {
   customer: [["name", "Emri"], ["phone", "Telefoni"]],
 };
 const MAX: Record<PrefillKey, number> = {
-  name: 120, phone: 40, email: 200, city: 120, address: 300, product_id: 36, quantity: 10, service_id: 36, date: 10, time: 5, note: 1000,
+  name: 120, phone: 40, email: 200, city: 120, address: 300, country: 2, product_id: 36, quantity: 10, service_id: 36, date: 10, time: 5, note: 1000,
 };
 const SPEAKERS = { customer: "klienti", staff: "biznesi", agent: "agjenti" } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -70,6 +71,8 @@ export function checkValue(key: PrefillKey, raw: unknown, input: { products: Cat
     case "time": return /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : "";
     case "phone": return /^\+?[\d\s().-]{6,}$/.test(value) && value.replace(/\D/g, "").length >= 6 ? value : "";
     case "email": return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? value : "";
+    // A country code of the list the form shows; the form selects that country.
+    case "country": return COUNTRY_CODES.has(value.toUpperCase()) ? value.toUpperCase() : "";
     default: return value;
   }
 }
@@ -147,6 +150,23 @@ export function checkDiscount(raw: unknown, input: { conversation: string; produ
   return { kind, value: Math.round(value * 100) / 100, evidence: words };
 }
 
+const DESCRIPTION_MAX = 400, CHOICES_MAX = 6, VALUES_MAX = 80;
+/** A catalog product's description and the choices its website declares (label and values), shortened for the model. */
+export function catalogDetails(description: unknown, spec: unknown): { description?: string; choices?: { label: string; values: string[] }[] } {
+  const text = typeof description === "string" ? description.replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_MAX) : "";
+  const options = spec && typeof spec === "object" && Array.isArray((spec as { options?: unknown }).options) ? (spec as { options: unknown[] }).options : [];
+  const choices = options.slice(0, CHOICES_MAX).flatMap((raw) => {
+    const option = raw && typeof raw === "object" ? raw as { label?: unknown; values?: unknown } : null;
+    const label = typeof option?.label === "string" ? option.label.trim().slice(0, 60) : "";
+    const values = Array.isArray(option?.values) ? option.values.flatMap((v) => {
+      const name = v && typeof v === "object" ? (v as { name?: unknown }).name : null;
+      return typeof name === "string" && name.trim() ? [name.trim().slice(0, 60)] : [];
+    }).slice(0, VALUES_MAX) : [];
+    return label && values.length ? [{ label, values }] : [];
+  });
+  return { ...(text ? { description: text } : {}), ...(choices.length ? { choices } : {}) };
+}
+
 /** Null when the conversation is not in this business. */
 export async function prefillForm(db: SupabaseClient, businessId: string, conversationId: string, kind: FormKind): Promise<Prefill | null> {
   const started = Date.now();
@@ -158,9 +178,9 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
     db.from("messages").select("source,body,created_at").eq("business_id", businessId).eq("conversation_id", conversationId)
       .not("body", "is", null).in("source", ["customer", "staff", "agent"]).order("created_at", { ascending: false }).limit(40),
     kind === "order"
-      ? db.from("products").select("id,name,price_amount,currency").eq("business_id", businessId).eq("is_active", true)
+      ? db.from("products").select("id,name,price_amount,currency,description,external_spec").eq("business_id", businessId).eq("is_active", true)
           .is("archived_at", null).not("price_amount", "is", null).order("name").limit(200)
-      : Promise.resolve({ data: [] as { id: string; name: string; price_amount: number | null; currency: string | null }[], error: null }),
+      : Promise.resolve({ data: [] as { id: string; name: string; price_amount: number | null; currency: string | null; description: string | null; external_spec: unknown }[], error: null }),
     db.from("business_calendar_settings").select("timezone").eq("business_id", businessId).maybeSingle(),
   ]);
   if (!context) return null;
@@ -169,7 +189,8 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
   const timezone = calendar.data?.timezone ?? "Europe/Tirane";
   const now = zonedParts(new Date(), timezone);
   const today = now.date;
-  const catalog = (products.data ?? []).map((p) => ({ id: p.id, name: p.name, price: p.price_amount, currency: p.currency }));
+  const catalog = (products.data ?? []).map((p) => ({ id: p.id, name: p.name, price: p.price_amount, currency: p.currency,
+    description: p.description, spec: p.external_spec }));
   const services = kind === "booking" ? context.forms.booking.services : [];
   const lines = (messages.data ?? []).reverse().map((m) => `${SPEAKERS[m.source as keyof typeof SPEAKERS]}: ${String(m.body).slice(0, 500)}`);
   const collected = collectedValues(context, kind);
@@ -186,7 +207,8 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
         today,
         now: now.time,
         timezone,
-        catalog: catalog.map((p) => ({ id: p.id, name: p.name, price: p.price })),
+        // Two products may share a name's words ("puzzle"): what each is for and what can be chosen for it tell them apart.
+        catalog: catalog.map((p) => ({ id: p.id, name: p.name, price: p.price, ...catalogDetails(p.description, p.spec) })),
         services,
         workflow_fields: workflowFields,
         collected: Object.fromEntries(Object.entries(collected).filter(([, value]) => value)),

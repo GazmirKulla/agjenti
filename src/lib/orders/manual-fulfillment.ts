@@ -3,6 +3,7 @@ import { activeFulfillment, locationZone, quoteFulfillment, readOfferedFulfillme
 import { quoteWebsiteFulfillment } from "@/lib/fulfillment/website-quote";
 import { deliveryFieldLabels } from "./fulfillment-view";
 import { placeLabel, placesNamed } from "@/lib/places";
+import { countryOptions, type CountryOption } from "@/lib/places/countries";
 import type { FulfillmentQuoteRequest } from "@/lib/orchestration/contracts";
 import type { ManualOrderLine } from "./manual";
 
@@ -14,7 +15,8 @@ import type { ManualOrderLine } from "./manual";
  */
 export type ManualDeliveryMethod = {
   id: string; label: string; feeMode: FulfillmentMethod["feeMode"];
-  fields: { key: string; label: string; required: boolean }[];
+  /** options: the values to choose from (the country), each stored by its name. */
+  fields: { key: string; label: string; required: boolean; options?: CountryOption[] }[];
   zones: { id: string; label: string }[];
   payments: { id: string; label: string }[];
 };
@@ -23,7 +25,9 @@ export async function readManualDelivery(businessId: string): Promise<ManualDeli
   const config = activeFulfillment((await readOfferedFulfillment(businessId)).config);
   return (config?.methods ?? []).map(m => ({
     id: m.id, label: m.label, feeMode: m.feeMode,
-    fields: m.customerFields.map(f => ({ key: f.key, label: deliveryFieldLabels[f.key], required: f.required })),
+    // The country is a list (stored by its name, as the free text was): the app and the web show a picker.
+    fields: m.customerFields.map(f => ({ key: f.key, label: deliveryFieldLabels[f.key], required: f.required,
+      ...(f.key === "country" ? { options: countryOptions() } : {}) })),
     zones: m.feeMode === "zone" ? m.zones.map(z => ({ id: z.id, label: z.label })) : [],
     payments: m.paymentIds.flatMap(id => config!.payments.filter(p => p.id === id).map(p => ({ id: p.id, label: p.label }))),
   }));
