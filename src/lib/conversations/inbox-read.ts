@@ -184,6 +184,7 @@ const matches: Record<Exclude<InboxFilter, "owner">, (row: InboxRow) => boolean>
   awaiting: row => row.awaitingReply === true,
   orders: row => (row.signals?.orders ?? 0) > 0,
   contact: row => row.signals?.phone === true || row.signals?.email === true,
+  lead: row => row.signals?.phone === true && row.signals.orders === 0,
 };
 
 /**

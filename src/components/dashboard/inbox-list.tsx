@@ -30,6 +30,7 @@ const filterView: Record<InboxFilter, { label: string; icon: string }> = {
   owner: { label: "Pret ty", icon: "clock" },
   awaiting: { label: "Pa përgjigje", icon: "reply" },
   orders: { label: "Me porosi", icon: "cart" },
+  lead: { label: "Lanë numër, pa porosi", icon: "phone" },
   contact: { label: "Me kontakt", icon: "phone" },
 };
 

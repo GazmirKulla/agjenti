@@ -6,8 +6,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  *   awaiting  the customer's latest message has no delivered reply after it
  *   orders    the conversation or its linked customer has an order (drafts and failures excluded)
  *   contact   a phone number or an email was given
+ *   lead      a phone number was given and there is no order yet (Home's «Lanë numër, pa porosi»)
  */
-export const INBOX_FILTERS = ["owner", "awaiting", "orders", "contact"] as const;
+export const INBOX_FILTERS = ["owner", "awaiting", "orders", "lead", "contact"] as const;
 export type InboxFilter = typeof INBOX_FILTERS[number];
 export const inboxFilter = (value: unknown): InboxFilter | null => INBOX_FILTERS.find(filter => filter === value) ?? null;
 
@@ -15,7 +16,7 @@ export const inboxFilter = (value: unknown): InboxFilter | null => INBOX_FILTERS
 export function inboxFiltersFor(used: readonly string[]): InboxFilter[] {
   const orders = used.includes("products") || used.includes("orders");
   const services = used.includes("services") || used.includes("bookings");
-  return ["awaiting", ...(orders ? ["orders" as const] : []), ...(services || !orders ? ["contact" as const] : [])];
+  return ["awaiting", ...(orders ? ["orders" as const, "lead" as const] : []), ...(services || !orders ? ["contact" as const] : [])];
 }
 
 /** From what the business really has (products, orders, services, bookings); unreadable gives the general ones. */

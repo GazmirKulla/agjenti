@@ -115,6 +115,11 @@ describe("Inbox filters", () => {
     expect((await loadInboxPage(db, business, { filter: "contact" })).rows.map(row => row.id)).toEqual([2, 3].map(id));
   });
 
+  it("keeps those that left a phone number but have no order, and not an email alone", async () => {
+    const { db } = pagedDb(4, n => ({ has_phone: n === 1 || n === 2, has_email: n === 3, order_count: n === 2 ? 1 : 0 }));
+    expect((await loadInboxPage(db, business, { filter: "lead" })).rows.map(row => row.id)).toEqual([1].map(id));
+  });
+
   it("stops after a bounded search and says where to go on", async () => {
     const { db, rpc } = pagedDb(1200, () => ({}));
     const page = await loadInboxPage(db, business, { filter: "orders" });

@@ -234,6 +234,7 @@ export const english: Record<string, string> = {
   "Bisedat nuk u ngarkuan.": "The conversations could not be loaded.",
   "Me porosi": "With orders",
   "Me kontakt": "With contact",
+  "Lanë numër, pa porosi": "Left a number, no order",
   "Filtro bisedat": "Filter conversations",
   "Asnjë në bisedat e fundit. Kërko edhe te më të vjetrat.": "None in the recent conversations. Look in the older ones too.",
   "Klienti pret përgjigje": "Customer is waiting for a reply",

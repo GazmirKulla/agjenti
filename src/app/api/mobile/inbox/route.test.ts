@@ -34,7 +34,7 @@ describe("native inbox access", () => {
   it("reads the list for the verified member of the requested business only", async () => {
     const response = await list(req());
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ businessId: business, conversations: [{ id: conversationId, name: "Ana" }], next: null, filters: ["awaiting", "orders"] });
+    expect(await response.json()).toEqual({ businessId: business, conversations: [{ id: conversationId, name: "Ana" }], next: null, filters: ["awaiting", "orders", "lead"] });
     expect(m.access).toHaveBeenCalledWith("user", "shop");
     expect(m.rpc).toHaveBeenCalledWith("current_user_module_allowed", { p_business: business, p_module: "inbox" });
     expect(m.rows).toHaveBeenCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null });

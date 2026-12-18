@@ -2,9 +2,9 @@ import { expect, it } from "vitest";
 import { inboxFilter, inboxFiltersFor } from "./inbox-filters";
 
 it("offers the filters that fit what the business sells", () => {
-  expect(inboxFiltersFor(["products", "knowledge"])).toEqual(["awaiting", "orders"]);
+  expect(inboxFiltersFor(["products", "knowledge"])).toEqual(["awaiting", "orders", "lead"]);
   expect(inboxFiltersFor(["services"])).toEqual(["awaiting", "contact"]);
-  expect(inboxFiltersFor(["orders", "bookings"])).toEqual(["awaiting", "orders", "contact"]);
+  expect(inboxFiltersFor(["orders", "bookings"])).toEqual(["awaiting", "orders", "lead", "contact"]);
   expect(inboxFiltersFor([])).toEqual(["awaiting", "contact"]);
 });
 
