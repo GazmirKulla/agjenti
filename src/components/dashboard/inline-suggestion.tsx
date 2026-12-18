@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDashboardTranslator } from "@/components/dashboard/language";
+import type { ReplySuggestion } from "@/lib/conversations/reply-suggestion";
 import {
   acceptedStillCurrent, belongsHere, ghostRemainder, ghostVisible, inlineKeyAction,
   type InlineSuggestion,
@@ -11,18 +12,22 @@ import {
 
 export type InlineSuggestionState = ReturnType<typeof useInlineSuggestion>;
 
+type Generation = { pending: boolean; error: string | null; result: ReplySuggestion | null };
+
 /**
  * The suggestion the composer may show as ghost text for this conversation: the stored one read on open (no model
- * call), or one the owner asked for with "Sugjerim nga Agjenti". Shown only while it read the newest message on
- * screen, so a new customer message, an Agent reply or an owner reply from Instagram/WhatsApp hides it.
+ * call), or one the owner asked for with the composer's ✦ button ("Sugjerim nga Agjenti"). Shown only while it read
+ * the newest message on screen, so a new customer message, an Agent reply or an owner reply from Instagram/WhatsApp
+ * hides it. The last generation's full result (its action and unanswered question, with reasons and quotes) is kept
+ * here too, for the note under the messages.
  */
 export function useInlineSuggestion(here: { businessId: string; conversationId: string; latestMessageId: string | null; enabled: boolean }) {
   const [suggestion, setSuggestion] = useState<InlineSuggestion | null>(null);
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
   /** The suggestion whose text the owner accepted into the box: checked again before sending. */
   const [accepted, setAccepted] = useState<InlineSuggestion | null>(null);
-  /** What the composer shows now: the ghost, and whether part of it is past the box (then shown whole above it). */
-  const [view, setView] = useState({ visible: false, clipped: false });
+  const [generation, setGeneration] = useState<Generation>({ pending: false, error: null, result: null });
+  const generating = useRef(false);
   const { businessId, conversationId, latestMessageId, enabled } = here;
 
   useEffect(() => {
@@ -38,19 +43,50 @@ export function useInlineSuggestion(here: { businessId: string; conversationId: 
 
   const current = enabled && belongsHere(suggestion, here) ? suggestion : null;
   const keyOf = (s: InlineSuggestion) => s.id ?? `${s.conversationId}:${s.basedOn}:${s.reply.length}`;
+  const offer = useCallback((s: InlineSuggestion) => { setSuggestion(s); setDismissedKey(null); }, []);
+  const accept = (s: InlineSuggestion) => { setAccepted(s); record(s, "accepted"); };
+
+  /**
+   * "Sugjerim nga Agjenti", asked for by the owner: the same request as before (one model reading, nothing sent).
+   * The draft becomes ghost text when the box is empty or holds its beginning; over the owner's own other text it is
+   * written only if they agree, otherwise it waits as ghost text until the box is emptied.
+   */
+  async function generate(draft: string, setDraft: (text: string) => void, confirmReplace: () => boolean) {
+    if (generating.current) return;
+    generating.current = true;
+    setGeneration((g) => ({ ...g, pending: true, error: null }));
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/conversations/${conversationId}/suggestion`, { method: "POST" });
+      const json = await res.json().catch(() => null) as (ReplySuggestion & { error?: string }) | null;
+      if (!res.ok || !json || typeof json.reply !== "string") throw new Error(json?.error || "Sugjerimi nuk u përgatit. Provo përsëri.");
+      setGeneration({ pending: false, error: null, result: json });
+      if (json.reply && json.reply !== draft) {
+        const offered: InlineSuggestion = { id: json.id ?? null, businessId, conversationId, basedOn: json.basedOn, reply: json.reply,
+          action: json.action?.kind ?? null, unanswered: Boolean(json.unanswered) };
+        offer(offered);
+        if (ghostRemainder(draft, json.reply) === null && confirmReplace()) {
+          setDraft(json.reply);
+          accept(offered);
+        }
+      }
+    } catch (e) {
+      setGeneration({ pending: false, error: e instanceof Error ? e.message : "Lidhja dështoi. Provo përsëri.", result: null });
+    } finally {
+      generating.current = false;
+    }
+  }
+
   return {
+    enabled,
     current,
     dismissed: Boolean(current && dismissedKey === keyOf(current)),
     accepted,
-    /** A suggestion the owner asked for: it replaces any earlier one. */
-    offer: useCallback((s: InlineSuggestion) => { setSuggestion(s); setDismissedKey(null); }, []),
+    generation,
+    generate,
+    offer,
     dismiss: (s: InlineSuggestion) => { setDismissedKey(keyOf(s)); record(s, "dismissed"); },
-    accept: (s: InlineSuggestion) => { setAccepted(s); record(s, "accepted"); },
+    accept,
     displayed: (s: InlineSuggestion) => record(s, "displayed"),
-    /** The ghost is shown but part of it is past the box: the whole text is shown with the suggestion, above. */
-    clippedText: current && view.visible && view.clipped ? current.reply : null,
-    report: useCallback((next: { visible: boolean; clipped: boolean }) =>
-      setView((prev) => prev.visible === next.visible && prev.clipped === next.clipped ? prev : next), []),
     /**
      * Before a draft taken from a suggestion is queued: does it still answer the conversation? Asks the server's
      * freshness check (no model call). A draft written without a suggestion is not checked and never delayed.
@@ -65,11 +101,15 @@ export function useInlineSuggestion(here: { businessId: string; conversationId: 
   };
 }
 
+const keep = (e: React.MouseEvent) => e.preventDefault();
+
 /**
- * The message box with the suggestion as ghost text behind the owner's own text. Space (empty box) or Tab (after the
- * owner's own beginning of it) accepts, Escape dismisses, and on a phone the small hint is tapped. Accepting only fills
- * the box: the owner edits and sends as always. Any text of the owner's own that is not the suggestion's beginning
- * hides the ghost and is never overwritten.
+ * The message box as the one place the suggested reply appears: ghost text behind the owner's own text, read whole in
+ * the box (a long reply opens with "Shiko të plotë" and scrolls past the box's limit), with its keys in a slim footer.
+ * Space (empty box) or Tab (after the owner's own beginning of it) accepts, Escape dismisses; on a phone the footer's
+ * words are tapped. Accepting only fills the box: the owner edits and sends as always. Text of the owner's own that is
+ * not the suggestion's beginning hides the ghost and is never overwritten. The ✦ button asks for a suggestion.
+ * Rendered inside .composer-box, around the send button (CSS order places the footer on its own row).
  */
 export function InlineSuggestionField(props: {
   inline: InlineSuggestionState;
@@ -83,6 +123,10 @@ export function InlineSuggestionField(props: {
   const [composing, setComposing] = useState(false);
   const [selection, setSelection] = useState({ start: props.value.length, end: props.value.length });
   const caretToEnd = useRef(false);
+  /** The owner opened the whole reply in the box. */
+  const [expanded, setExpanded] = useState(false);
+  /** The reply does not fit the box as it is (collapsed), and its full height. */
+  const [fit, setFit] = useState({ overflow: false, height: 0 });
   // The box's width decides how many lines the suggestion takes.
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -93,10 +137,10 @@ export function InlineSuggestionField(props: {
   }, []);
   const shown = useRef(new Set<string>());
   const { inline, value } = props;
-  const { report } = inline;
   const suggestion = inline.current;
   const remainder = suggestion ? ghostRemainder(value, suggestion.reply) : null;
   const visible = ghostVisible({ remainder, dismissed: inline.dismissed, composing, selectionStart: selection.start, selectionEnd: selection.end, draft: value });
+  const open = expanded && visible;
 
   useEffect(() => {
     if (!visible || !suggestion) return;
@@ -105,8 +149,11 @@ export function InlineSuggestionField(props: {
     shown.current.add(key);
     inline.displayed(suggestion);
   }, [visible, suggestion, inline]);
+  // A new suggestion, or none shown, starts collapsed.
+  useEffect(() => { if (!visible) setExpanded(false); }, [visible]);
+  useEffect(() => { setExpanded(false); }, [suggestion?.id, suggestion?.reply]);
 
-  // The ghost lines up with the text: same width (a scrollbar narrows the box) and the same scroll position.
+  // The ghost lines up with the text: same width (a scrollbar narrows the box) and, collapsed, the same scroll position.
   useLayoutEffect(() => {
     const el = box.current, ghost = mirror.current;
     if (caretToEnd.current && el) {
@@ -115,11 +162,15 @@ export function InlineSuggestionField(props: {
       el.setSelectionRange(el.value.length, el.value.length);
       setSelection({ start: el.value.length, end: el.value.length });
     }
-    if (el && ghost) { ghost.style.width = `${el.clientWidth}px`; ghost.scrollTop = el.scrollTop; }
-    // Part of the suggestion past the box (a long or multiline reply, a phone's narrow box): it is shown whole above.
-    report({ visible, clipped: Boolean(ghost && ghost.scrollHeight - ghost.scrollTop > ghost.clientHeight + 1) });
-  }, [value, visible, suggestion, width, report]);
-  useEffect(() => () => report({ visible: false, clipped: false }), [report]);
+    if (!el || !ghost) return;
+    ghost.style.width = `${el.clientWidth}px`;
+    if (!open) ghost.scrollTop = el.scrollTop;
+    const height = ghost.scrollHeight;
+    setFit((prev) => {
+      const overflow = open ? prev.overflow : height - ghost.scrollTop > ghost.clientHeight + 1;
+      return prev.overflow === overflow && prev.height === height ? prev : { overflow, height };
+    });
+  }, [value, visible, suggestion, width, open]);
 
   function readSelection() {
     const el = box.current;
@@ -131,61 +182,99 @@ export function InlineSuggestionField(props: {
     props.onValue(value + remainder);
     inline.accept(suggestion);
   }
+  function focusEnd() {
+    const el = box.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }
+
+  const { pending, error } = inline.generation;
+  const footer = pending || Boolean(error) || (visible && suggestion);
+  const asked = Boolean(inline.generation.result || suggestion);
+  const label = t(asked ? "Sugjerim i ri nga Agjenti" : "Sugjerim nga Agjenti");
+  const suggestButton = (
+    <button type="button" className="composer-suggest" onMouseDown={keep} disabled={pending} aria-busy={pending} aria-label={label} title={label}
+      onClick={() => void inline.generate(value, props.onValue, () => window.confirm(t("Zëvendëso tekstin që ke shkruar me sugjerimin e Agjentit?")))}>
+      <span aria-hidden="true">✦</span>
+    </button>
+  );
 
   return (
-    <div className="composer-field">
-      {visible && (
-        <div className="composer-ghost" ref={mirror} aria-hidden="true">
-          <span className="composer-ghost-typed">{value}</span><span className="composer-ghost-rest">{remainder}</span>
+    <>
+      <div className={`composer-field${open ? " is-open" : ""}`}>
+        {visible && (
+          // Open, the reply scrolls here when it is longer than the box may grow; a click returns to typing.
+          <div className="composer-ghost" ref={mirror} aria-hidden="true" onMouseDown={open ? (e) => { keep(e); focusEnd(); } : undefined}>
+            <span className="composer-ghost-typed">{value}</span><span className="composer-ghost-rest">{remainder}</span>
+          </div>
+        )}
+        <textarea
+          ref={box}
+          id={props.textarea.id}
+          value={value}
+          rows={1}
+          maxLength={props.textarea.maxLength}
+          placeholder={visible ? "" : props.textarea.placeholder}
+          style={open ? { minHeight: `min(${fit.height}px, var(--ui-composer-preview-max))` } : undefined}
+          aria-describedby={visible ? "composer-suggestion" : undefined}
+          onChange={(e) => {
+            props.onValue(e.target.value);
+            setSelection({ start: e.target.selectionStart, end: e.target.selectionEnd });
+            if (!e.target.value) inline.clearAccepted();
+          }}
+          onSelect={readSelection}
+          onFocus={readSelection}
+          onScroll={(e) => { if (mirror.current && !open) mirror.current.scrollTop = e.currentTarget.scrollTop; }}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => { setComposing(false); readSelection(); }}
+          onKeyDown={(e) => {
+            const el = e.currentTarget;
+            const action = inlineKeyAction({
+              key: e.key, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey,
+              composing: composing || e.nativeEvent.isComposing || e.keyCode === 229,
+              selectionStart: el.selectionStart, selectionEnd: el.selectionEnd, draft: value, remainder: visible ? remainder : null,
+            });
+            if (!action || !suggestion) return;
+            e.preventDefault();
+            if (action === "accept") accept();
+            else inline.dismiss(suggestion);
+          }}
+        />
+      </div>
+      {/* Beside Send while the box is the owner's; in the footer (as "new suggestion") while a suggestion is shown there,
+          so the reply keeps the box's full width. */}
+      {inline.enabled && !footer && suggestButton}
+      {footer && (
+        <div className="composer-footer" id="composer-suggestion">
+          {pending ? (
+            <span className="composer-footer-status" role="status"><span className="composer-dots" aria-hidden="true"><i /><i /><i /></span>{t("Agjenti po lexon bisedën…")}</span>
+          ) : error ? (
+            <span className="composer-footer-error" role="alert">{t(error)}</span>
+          ) : suggestion && (
+            <>
+              <span className="sr-only">{t("Sugjerimi i Agjentit")}: {suggestion.reply}</span>
+              <button type="button" className="composer-footer-accept" onMouseDown={keep} onClick={accept}>
+                <kbd>{value ? "Tab" : "Space"}</kbd>
+                <span className="composer-footer-keys">{t(value ? "për ta plotësuar" : "për ta pranuar")}</span>
+                <span className="composer-footer-tap">{t("Prano")}</span>
+              </button>
+              <button type="button" onMouseDown={keep} onClick={() => inline.dismiss(suggestion)}>
+                <kbd>Esc</kbd>
+                <span className="composer-footer-keys">{t("për ta larguar")}</span>
+                <span className="composer-footer-tap">{t("Largo")}</span>
+              </button>
+              {(fit.overflow || open) && (
+                <button type="button" className="composer-footer-more" onMouseDown={keep} aria-expanded={open}
+                  onClick={() => setExpanded((v) => !v)}>
+                  {t(open ? "Më pak" : "Shiko të plotë")}
+                </button>
+              )}
+            </>
+          )}
+          {inline.enabled && suggestButton}
         </div>
       )}
-      <textarea
-        ref={box}
-        id={props.textarea.id}
-        value={value}
-        rows={1}
-        maxLength={props.textarea.maxLength}
-        placeholder={visible ? "" : props.textarea.placeholder}
-        aria-describedby={visible ? "composer-ghost-hint" : undefined}
-        onChange={(e) => {
-          props.onValue(e.target.value);
-          setSelection({ start: e.target.selectionStart, end: e.target.selectionEnd });
-          if (!e.target.value) inline.clearAccepted();
-        }}
-        onSelect={readSelection}
-        onFocus={readSelection}
-        onScroll={(e) => { if (mirror.current) mirror.current.scrollTop = e.currentTarget.scrollTop; }}
-        onCompositionStart={() => setComposing(true)}
-        onCompositionEnd={() => { setComposing(false); readSelection(); }}
-        onKeyDown={(e) => {
-          const el = e.currentTarget;
-          const action = inlineKeyAction({
-            key: e.key, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey,
-            composing: composing || e.nativeEvent.isComposing || e.keyCode === 229,
-            selectionStart: el.selectionStart, selectionEnd: el.selectionEnd, draft: value, remainder: visible ? remainder : null,
-          });
-          if (!action || !suggestion) return;
-          e.preventDefault();
-          if (action === "accept") accept();
-          else inline.dismiss(suggestion);
-        }}
-      />
-      {visible && suggestion && (
-        <span className="composer-ghost-hint" id="composer-ghost-hint">
-          {/* mousedown keeps the caret in the box, so a click accepts without losing focus. */}
-          <button type="button" className="composer-ghost-accept" onMouseDown={(e) => e.preventDefault()} onClick={accept}
-            title={suggestion.reply.slice(0, 600)}>
-            <span aria-hidden="true">✦</span>
-            <span className="composer-ghost-keys"><kbd>{value ? "Tab" : "Space"}</kbd> {t("për të pranuar")}</span>
-            <span className="composer-ghost-tap">{t("Prano sugjerimin")}</span>
-            <span className="sr-only">{t("Sugjerimi i Agjentit")}: {suggestion.reply}</span>
-          </button>
-          <button type="button" className="composer-ghost-dismiss" onMouseDown={(e) => e.preventDefault()}
-            onClick={() => inline.dismiss(suggestion)} aria-label={t("Largo sugjerimin")} title={t("Largo sugjerimin (Esc)")}>
-            <span aria-hidden="true">×</span>
-          </button>
-        </span>
-      )}
-    </div>
+    </>
   );
 }

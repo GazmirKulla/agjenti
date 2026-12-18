@@ -21,7 +21,7 @@ import type { ReplyQuote } from "@/lib/conversations/reply-target";
 import { ChatMediaCard } from "@/components/dashboard/chat-media-card";
 import { ChatVoice } from "@/components/dashboard/chat-voice";
 import { sharedMediaFrom } from "@/lib/instagram/shared-media";
-import { ReplySuggestionControl } from "@/components/dashboard/reply-suggestion";
+import { ReplySuggestionInfo } from "@/components/dashboard/reply-suggestion";
 import { InlineSuggestionField, useInlineSuggestion } from "@/components/dashboard/inline-suggestion";
 
 /** What a shared item is, from the channel's own attachment type. */
@@ -448,13 +448,10 @@ export function ThreadClient(props: {
           </p>
         )}
         {replyWindow !== "closed" && (
-          <ReplySuggestionControl
-            businessId={props.businessId}
+          <ReplySuggestionInfo
             conversationId={props.conversationId}
             slug={props.slug}
             latestMessageId={props.messages.at(-1)?.id ?? null}
-            draft={text}
-            onDraft={setText}
             inline={inline}
           />
         )}

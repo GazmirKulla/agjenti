@@ -2398,8 +2398,8 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
 }
 .composer-send:disabled { background: var(--accent-soft); color: var(--accent); opacity: 0.6; cursor: default; }
 .composer-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* The Agent's suggestion as ghost text: drawn behind the owner's text with the same box metrics, clipped to the box so
-   it never grows the composer; the hint sits on the box's top edge, inside the composer's own padding. */
+/* The Agent's suggestion as ghost text: drawn behind the owner's text with the same box metrics, clipped to the box
+   unless the owner opens it in full. */
 .composer-box { position: relative; }
 .composer-field { position: relative; display: flex; flex: 1; min-width: 0; }
 .composer-field textarea { position: relative; z-index: 1; }
@@ -2412,35 +2412,62 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
 }
 .composer-ghost-typed { color: transparent; }
 .composer-ghost-rest { color: var(--ink-muted); opacity: 0.8; }
-.composer-ghost-hint {
-  position: absolute; z-index: 2; top: 0; right: calc(var(--ui-control-h) + 6px); transform: translateY(-50%);
-  display: inline-flex; align-items: center; max-width: calc(100% - var(--ui-control-h) - 12px);
-  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-muted);
-  font-size: var(--ui-text-xs); line-height: 1; box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+/* The suggestion's footer: one slim row inside the box, under the text and the buttons, only while there is a
+   suggestion to act on (or one being prepared). The keys are words that can be clicked; on touch, the words alone. */
+.composer-box { flex-wrap: wrap; }
+.composer-field { order: 0; }
+.composer-suggest { order: 1; }
+.composer-send { order: 2; }
+.composer-footer {
+  order: 3; flex: 1 0 100%; display: flex; align-items: center; gap: 2px; min-width: 0; padding: 0 4px 1px;
+  color: var(--ink-muted); font-size: var(--ui-text-xs); line-height: 18px;
 }
-.composer-ghost-hint button {
-  position: relative; display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 4px 8px;
-  border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap;
+.composer-footer button {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; border: 0; border-radius: 6px;
+  background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap;
 }
-.composer-ghost-hint button:hover { color: var(--accent); }
-.composer-ghost-hint button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 999px; }
-.composer-ghost-accept > span[aria-hidden] { color: var(--accent); }
-.composer-ghost-keys { overflow: hidden; text-overflow: ellipsis; }
-.composer-ghost-hint kbd {
-  padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper);
-  font: inherit; font-size: var(--ui-text-xs); color: var(--ink);
+@media (hover: hover) { .composer-footer button:hover { color: var(--ink); background: var(--accent-soft); } }
+.composer-footer button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.composer-footer kbd {
+  padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--surface);
+  font: inherit; line-height: 15px; color: var(--ink);
 }
-.composer-ghost-hint .composer-ghost-dismiss { padding-inline: 6px 9px; border-left: 1px solid var(--line); }
-.composer-ghost-tap { display: none; }
-/* Touch: the hint is tapped, not a key; each button's touch area reaches the control height without changing its look. */
+.composer-footer .composer-footer-more { margin-left: auto; color: var(--accent); font-weight: 600; }
+/* In the footer the ✦ is a small trailing control; "Shiko të plotë", when shown, keeps the far end before it. */
+.composer-footer .composer-suggest { order: 9; width: auto; height: auto; margin-left: auto; padding: 2px 8px; border-radius: 6px; }
+.composer-footer .composer-footer-more + .composer-suggest { margin-left: 0; }
+.composer-footer-status { display: inline-flex; align-items: center; gap: 8px; padding: 2px 6px; }
+.composer-footer-error { padding: 2px 6px; color: var(--danger); white-space: normal; }
+.composer-footer-tap { display: none; }
+.composer-dots { display: inline-flex; gap: 3px; }
+.composer-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); animation: composer-dot 1s infinite ease-in-out; }
+.composer-dots i:nth-child(2) { animation-delay: 0.15s; }
+.composer-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes composer-dot { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .composer-dots i { animation: none; opacity: 0.7; } }
+/* The ✦ that asks the Agent for a suggestion: as large as the send button, quiet until hovered. */
+.composer-suggest {
+  display: grid; place-items: center; flex: none; width: var(--ui-control-h); height: var(--ui-control-h);
+  border: 0; border-radius: 50%; background: transparent; color: var(--accent); font-size: var(--ui-text); cursor: pointer;
+}
+@media (hover: hover) { .composer-suggest:hover:not(:disabled) { background: var(--accent-soft); } }
+.composer-suggest:disabled { cursor: default; opacity: 0.5; }
+.composer-suggest:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Opened in full: the box grows to the reply, up to its limit; past it the reply scrolls in place. */
+.composer-field.is-open textarea { max-height: var(--ui-composer-preview-max); }
+.composer-field.is-open .composer-ghost { overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; cursor: text; scrollbar-width: thin; z-index: 2; }
+/* A narrow box keeps the keys and drops their words, so the footer never runs past the box. */
+@media (max-width: 760px) { .composer-footer-keys { display: none; } }
 @media (pointer: coarse) {
-  .composer-ghost-keys { display: none; }
-  .composer-ghost-tap { display: inline; }
-  .composer-ghost-hint button::before {
+  .composer-footer kbd, .composer-footer-keys { display: none; }
+  .composer-footer-tap { display: inline; }
+  .composer-footer button { padding-inline: 10px; font-weight: 600; color: var(--ink-muted); }
+  .composer-footer .composer-footer-accept { color: var(--accent); }
+  /* Each word reaches the control height for a finger without making the row taller. */
+  .composer-footer button::before {
     content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--ui-control-h); transform: translateY(-50%);
   }
 }
-/* "Sugjerim nga Agjenti": the agent's draft and next action, at the end of the messages. */
 .reply-suggestion { display: flex; flex-direction: column; align-items: flex-end; align-self: flex-end; flex-shrink: 0; gap: 6px; max-width: 88%; }
 /* Why the agent is silent: one quiet line, with the way back. */
 .chat-pause-note { flex-shrink: 0; margin: 8px 0 0; text-align: center; font-size: var(--ui-text-xs); line-height: 1.5; color: var(--ink-muted); }
@@ -2479,24 +2506,8 @@ html[data-resolved="light"] .dashboard-shell select { color-scheme: light; }
   .chat-panel .chat-message:not(:hover, :focus-within) .chat-message-footer details:not([open]) > summary { opacity: 0; }
 }
 @media (pointer: coarse) { .chat-panel .chat-message-footer summary { width: 36px; min-height: 36px; } }
-.reply-suggestion .chat-typing { margin: 0; border-radius: 12px 12px 3px 12px; background: var(--accent-soft); }
-.reply-suggestion .chat-typing i { background: var(--accent); }
-.reply-suggestion-start {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
-  border: 0; background: var(--accent-soft); color: var(--accent);
-  font-size: 12px; font-weight: 600; cursor: pointer;
-}
-.reply-suggestion-start:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
-.reply-suggestion-start:disabled { opacity: 0.55; cursor: default; }
 .reply-suggestion-result { display: grid; gap: 8px; min-width: 0; }
 .reply-suggestion-note { margin: 0; font-size: 12px; color: var(--ink); }
-/* The whole suggested draft, before it is accepted: a not-yet-sent message on the Agent's side of the thread. */
-.reply-suggestion-draft {
-  display: grid; gap: 3px; padding: 8px 11px; border: 1px dashed var(--accent); border-radius: 12px 12px 3px 12px;
-  background: var(--accent-soft); color: var(--ink);
-}
-.reply-suggestion-draft small { color: var(--ink-muted); font-size: 11px; }
-.reply-suggestion-draft p { margin: 0; font-size: var(--ui-text); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reply-suggestion-note small, .reply-suggestion-action small { display: block; color: var(--ink-muted); font-size: 11px; overflow-wrap: anywhere; }
 .reply-suggestion-action {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;

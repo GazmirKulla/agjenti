@@ -17,6 +17,8 @@
   /* Controls: buttons, fields, searches, filters, toolbar buttons */
   --ui-control-h: 38px;
   --ui-control-h-sm: 32px;
+  /* The message box while the owner reads a long suggested reply (expanded); past it, the reply scrolls. */
+  --ui-composer-preview-max: 320px;
   --ui-control-pad-x: 14px;
   --ui-control-radius: 10px;
 
@@ -46,6 +48,7 @@
     --ui-title: 20px;         /* small screens: the title leaves room for its actions on the same line */
     --ui-control-h: 44px;
     --ui-control-h-sm: 40px;
+    --ui-composer-preview-max: 45dvh;
     --ui-card-pad: 16px;
     --ui-cell-pad-x: 12px;
   }
