@@ -5,7 +5,7 @@ vi.mock("@/lib/ai/model-roles", async importOriginal => ({ ...await importOrigin
 vi.mock("@/lib/orchestration/version-store", () => ({ compileProcessVersion: () => [], loadCurrentLinearVersions: async () => [] }));
 vi.mock("./context", () => ({ fieldPresentation: () => ({ label: null, missing: null }), loadConversationContext: async () => null }));
 
-const { catalogDetails, checkDiscount, checkValue, collectedValues, mergePrefill } = await import("./form-prefill");
+const { catalogDetails, checkDiscount, checkItems, checkValue, collectedValues, mergePrefill, MAX_PREFILL_ITEMS } = await import("./form-prefill");
 const { resolveContact } = await import("@/lib/customers/contact");
 
 const product = "11111111-1111-4111-8111-111111111111";
@@ -95,18 +95,53 @@ describe("an offer the model read from the conversation", () => {
   const conversation = "customer: Sa kushton?\nstaff: 2500 lekë, por për ty do marrësh 200 lekë më pak për copë\ncustomer: Ok, dua 2";
   const offer = { kind: "per_item", value: 200, product_id: product, evidence: "do marrësh 200 lekë më pak për copë" };
   it("is kept when its words are in the conversation and it is for the form's product", () => {
-    expect(checkDiscount(offer, { conversation, productId: product })).toEqual({ kind: "per_item", value: 200, evidence: offer.evidence });
+    expect(checkDiscount(offer, { conversation, productIds: [product] })).toEqual({ kind: "per_item", value: 200, evidence: offer.evidence });
     // The quote may differ in case and spacing; the product may be unnamed.
-    expect(checkDiscount({ ...offer, product_id: "", evidence: "DO MARRËSH  200 lekë" }, { conversation, productId: product })).toMatchObject({ value: 200 });
+    expect(checkDiscount({ ...offer, product_id: "", evidence: "DO MARRËSH  200 lekë" }, { conversation, productIds: [product] })).toMatchObject({ value: 200 });
   });
   it("is dropped without words from the conversation, for another product, as none, or out of range", () => {
-    expect(checkDiscount({ ...offer, evidence: "ulje 20%" }, { conversation, productId: product })).toBeNull();
-    expect(checkDiscount({ ...offer, evidence: "" }, { conversation, productId: product })).toBeNull();
-    expect(checkDiscount({ ...offer, product_id: service }, { conversation, productId: product })).toBeNull();
-    expect(checkDiscount({ ...offer, kind: "none" }, { conversation, productId: product })).toBeNull();
-    expect(checkDiscount({ ...offer, kind: "percent", value: 120 }, { conversation, productId: product })).toBeNull();
-    expect(checkDiscount({ ...offer, value: 0 }, { conversation, productId: product })).toBeNull();
-    expect(checkDiscount(null, { conversation, productId: product })).toBeNull();
+    expect(checkDiscount({ ...offer, evidence: "ulje 20%" }, { conversation, productIds: [product] })).toBeNull();
+    expect(checkDiscount({ ...offer, evidence: "" }, { conversation, productIds: [product] })).toBeNull();
+    expect(checkDiscount({ ...offer, product_id: service }, { conversation, productIds: [product] })).toBeNull();
+    expect(checkDiscount({ ...offer, kind: "none" }, { conversation, productIds: [product] })).toBeNull();
+    expect(checkDiscount({ ...offer, kind: "percent", value: 120 }, { conversation, productIds: [product] })).toBeNull();
+    expect(checkDiscount({ ...offer, value: 0 }, { conversation, productIds: [product] })).toBeNull();
+    expect(checkDiscount(null, { conversation, productIds: [product] })).toBeNull();
+  });
+});
+
+describe("the order's items the model read", () => {
+  const other = "33333333-3333-4333-8333-333333333333";
+  const catalog = { ...input, products: [...input.products, { id: other, name: "Kornizë" }] };
+  it("keeps every catalog item in its order, each with its own quantity and words", () => {
+    expect(checkItems([
+      { product_id: product, quantity: "1", evidence: "një me foton e djalit" },
+      { product_id: product, quantity: "1", evidence: "një me foton e vajzës" },
+      { product_id: other, quantity: "3", evidence: "3 korniza" },
+    ], catalog)).toEqual([
+      { product_id: product, quantity: "1", evidence: "një me foton e djalit" },
+      { product_id: product, quantity: "1", evidence: "një me foton e vajzës" },
+      { product_id: other, quantity: "3", evidence: "3 korniza" },
+    ]);
+  });
+  it("drops items outside the catalog, keeps an item whose quantity is not valid without it, and stops at the limit", () => {
+    expect(checkItems([
+      { product_id: "44444444-4444-4444-8444-444444444444", quantity: "1", evidence: "" },
+      { product_id: "Fustan", quantity: "1", evidence: "" },
+      { product_id: product, quantity: "dy", evidence: "fustani" },
+      { product_id: other, quantity: "0", evidence: "" },
+      null, "x",
+    ], catalog)).toEqual([{ product_id: product, quantity: "", evidence: "fustani" }, { product_id: other, quantity: "", evidence: "" }]);
+    const many = Array.from({ length: 8 }, () => ({ product_id: product, quantity: "1", evidence: "" }));
+    expect(checkItems(many, catalog)).toHaveLength(MAX_PREFILL_ITEMS);
+    expect(checkItems(null, catalog)).toEqual([]);
+    expect(checkItems({ product_id: product }, catalog)).toEqual([]);
+  });
+  it("keeps an offer for any of the order's products", () => {
+    const conversation = "staff: kornizën ta lë 300 më lirë";
+    const offer = { kind: "per_item", value: 300, product_id: other, evidence: "kornizën ta lë 300 më lirë" };
+    expect(checkDiscount(offer, { conversation, productIds: [product, other] })).toMatchObject({ value: 300 });
+    expect(checkDiscount(offer, { conversation, productIds: [product] })).toBeNull();
   });
 });
 

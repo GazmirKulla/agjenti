@@ -101,38 +101,6 @@ exports[`form prefill contracts (Zod) give the model the schemas they were prove
     "evidence"
    ]
   },
-  "product_id": {
-   "type": "object",
-   "additionalProperties": false,
-   "properties": {
-    "value": {
-     "type": "string"
-    },
-    "evidence": {
-     "type": "string"
-    }
-   },
-   "required": [
-    "value",
-    "evidence"
-   ]
-  },
-  "quantity": {
-   "type": "object",
-   "additionalProperties": false,
-   "properties": {
-    "value": {
-     "type": "string"
-    },
-    "evidence": {
-     "type": "string"
-    }
-   },
-   "required": [
-    "value",
-    "evidence"
-   ]
-  },
   "service_id": {
    "type": "object",
    "additionalProperties": false,
@@ -197,6 +165,29 @@ exports[`form prefill contracts (Zod) give the model the schemas they were prove
     "evidence"
    ]
   },
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "product_id": {
+      "type": "string"
+     },
+     "quantity": {
+      "type": "string"
+     },
+     "evidence": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "product_id",
+     "quantity",
+     "evidence"
+    ]
+   }
+  },
   "discount": {
    "type": "object",
    "additionalProperties": false,
@@ -235,12 +226,11 @@ exports[`form prefill contracts (Zod) give the model the schemas they were prove
   "city",
   "address",
   "country",
-  "product_id",
-  "quantity",
   "service_id",
   "date",
   "time",
   "note",
+  "items",
   "discount"
  ]
 }"
@@ -251,109 +241,125 @@ exports[`form prefill contracts (Zod) give the model the schemas they were prove
  "type": "object",
  "additionalProperties": false,
  "properties": {
-  "variant": {
-   "type": "object",
-   "additionalProperties": false,
-   "properties": {
-    "id": {
-     "type": "string"
-    },
-    "evidence": {
-     "type": "string"
-    },
-    "sure": {
-     "type": "boolean"
-    }
-   },
-   "required": [
-    "id",
-    "evidence",
-    "sure"
-   ]
-  },
-  "options": {
+  "items": {
    "type": "array",
    "items": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
-     "key": {
-      "type": "string"
+     "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "evidence": {
+        "type": "string"
+       },
+       "sure": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "id",
+       "evidence",
+       "sure"
+      ]
      },
-     "value_id": {
-      "type": "string"
+     "options": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "key": {
+         "type": "string"
+        },
+        "value_id": {
+         "type": "string"
+        },
+        "evidence": {
+         "type": "string"
+        },
+        "sure": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "key",
+        "value_id",
+        "evidence",
+        "sure"
+       ]
+      }
      },
-     "evidence": {
-      "type": "string"
+     "addons": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "evidence": {
+         "type": "string"
+        },
+        "sure": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "id",
+        "evidence",
+        "sure"
+       ]
+      }
      },
-     "sure": {
-      "type": "boolean"
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "key": {
+         "type": "string"
+        },
+        "value": {
+         "type": "string"
+        },
+        "evidence": {
+         "type": "string"
+        },
+        "sure": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "key",
+        "value",
+        "evidence",
+        "sure"
+       ]
+      }
+     },
+     "item": {
+      "type": "integer"
      }
     },
     "required": [
-     "key",
-     "value_id",
-     "evidence",
-     "sure"
-    ]
-   }
-  },
-  "addons": {
-   "type": "array",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "properties": {
-     "id": {
-      "type": "string"
-     },
-     "evidence": {
-      "type": "string"
-     },
-     "sure": {
-      "type": "boolean"
-     }
-    },
-    "required": [
-     "id",
-     "evidence",
-     "sure"
-    ]
-   }
-  },
-  "fields": {
-   "type": "array",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "properties": {
-     "key": {
-      "type": "string"
-     },
-     "value": {
-      "type": "string"
-     },
-     "evidence": {
-      "type": "string"
-     },
-     "sure": {
-      "type": "boolean"
-     }
-    },
-    "required": [
-     "key",
-     "value",
-     "evidence",
-     "sure"
+     "variant",
+     "options",
+     "addons",
+     "fields",
+     "item"
     ]
    }
   }
  },
  "required": [
-  "variant",
-  "options",
-  "addons",
-  "fields"
+  "items"
  ]
 }"
 `;

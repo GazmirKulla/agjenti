@@ -45,3 +45,21 @@ Rasti në prodhim: Zana Store, biseda me @mario.zaka1 (conversation `61082b06-27
 - Lint, typecheck dhe teste në të dy repot.
 - Provë vizuale në app nëpërmjet web-it lokal: `npm run start:local` te mobile, me backend-in në portën 3003.
 - Te biseda e Mario-s forma hapet me dy artikuj.
+
+## Pika e ndalimit (18 dhjetor 2026)
+
+Vendim i pronarit: **NEXT**, te grupi 2 i Agjentit të klientit (Veprime). Nuk e bllokon pilotin PTA. Me kërkesën e pronarit, puna e bërë deri tani kaloi te `main` më 18 dhjetor. Puna nuk vazhdon pa vendimin e pronarit.
+
+Commit-et:
+- `agjenti`: `a3dcb95d` (serveri, prompt-et, forma web, raporti i aftësive, testet). U rivendos mbi `ba57d333` (produktet dallohen nga përshkrimi dhe zgjedhjet, fusha e shtetit). Konfliktet u zgjidhën duke ruajtur të dyja.
+- `agjenti-mobile`: `efca8b2` (`placePrefillItems`, forma «Krijo porosi»). U rivendos mbi `9d2576a` (lista e shteteve) dhe i ruan të dyja. Varet nga serveri i mësipërm. Me serverin e vjetër plotëson vetëm artikullin e parë.
+
+Verifikimi (vetëm determinist, pa thirrje me pagesë, pas rivendosjes):
+- `agjenti`: `vitest run` me 5 423 teste kalon; testet live u anashkaluan. `tsc --noEmit` dhe `eslint` mbi skedarët e prekur kalojnë. Snapshot-i i kontratës u rikrijua.
+- `agjenti-mobile`: 122 nga 122 teste kalojnë; `tsc --noEmit` dhe `eslint` mbi skedarët e prekur kalojnë.
+
+Mbetet për pranim:
+1. Testi live `form-prefill-items.live.test.ts` (`AGJENTI_LIVE_EVAL=1`, me pagesë, me miratim): 5 rastet, në disa gjuhë.
+2. Prova vizuale në app nëpërmjet `npm run start:local`, me backend-in në portën 3003.
+3. Biseda e Mario-s hapet me dy artikuj.
+4. Publikimi i serverit dhe versioni i ri i app-it mobile.
