@@ -154,6 +154,28 @@ it("gives a product whose variants differ in price their real range, not one fro
   expect(r.products.records[0]).toMatchObject({ price_mode: "range", price_amount: 2200, price_max: 2700, variants: "Formati A4 - 24 copëza: 2200 ALL; Formati A3 - 48 copëza: 2700 ALL" });
 });
 
+it("groups the variants with one price, and in another currency apart where that currency's price differs", async () => {
+  // Zana Store, 2026-12-17: the same question listed each 2200 ALL puzzle on its own line in 2 of 3 replies.
+  const variant = (format: string, price: number, eur: number) => ({ product_id: "p1", options: { format }, sku: null, price_amount: price, other_prices: { EUR: eur }, is_active: true });
+  const tables: Record<string, unknown> = {
+    products: { data: [{ id: "p1", name: "Puzzle", price_amount: 2200, price_mode: "from", currency: "ALL", item_kind: "product" }], count: 1, error: null },
+    businesses: { data: { product_fields: [{ key: "format", label: "Formati", type: "select", variant: true }] }, error: null },
+    product_variants: { data: [variant("A4 - 24", 2200, 23), variant("A4 - 54", 2200, 23), variant("A4 - 96", 2200, 24), variant("A3 - 48", 2700, 28)], error: null },
+  };
+  const from = (table: string) => {
+    const query: Record<string, unknown> = {};
+    Object.assign(query, { select: () => query, eq: () => query, neq: () => query, order: () => query, limit: async () => tables[table], maybeSingle: async () => tables[table] });
+    return query;
+  };
+  const product = (await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"])).products.records[0];
+  expect(product).toMatchObject({
+    variants: "Formati [A4 - 24 | A4 - 54 | A4 - 96]: 2200 ALL; Formati A3 - 48: 2700 ALL",
+    otherCurrencies: "EUR: Formati [A4 - 24 | A4 - 54]: 23; Formati A4 - 96: 24; Formati A3 - 48: 28",
+    variantPrices: { "A4 - 24": 2200, "A4 - 54": 2200, "A4 - 96": 2200, "A3 - 48": 2700 },
+  });
+  expect(renderPriceSlots("A4, 24, 54 ose 96 copëza: [[price:p1:A4 - 96]]", [product])).toBe("A4, 24, 54 ose 96 copëza: 2200 ALL");
+});
+
 it("gives the agent the business's own fields and each variant with its price", async () => {
   const tables: Record<string, unknown> = {
     products: { data: [{ id: "p1", name: "Libri", price_amount: 500, currency: "ALL", item_kind: "product", attributes: { druri: "Ah" } }], count: 1, error: null },

@@ -123,9 +123,6 @@ export function matchVariant(variants: ProductVariant[], chosen: Record<string, 
 function withUnit(field: BusinessField | undefined, value: string) {
   return field?.unit && !value.toLowerCase().includes(field.unit.toLowerCase()) ? `${value} ${field.unit}` : value;
 }
-function variantName(variant: ProductVariant, byKey: Map<string, BusinessField>) {
-  return Object.entries(variant.options).map(([key, value]) => `${byKey.get(key)?.label ?? key} ${withUnit(byKey.get(key), value)}`).join(", ");
-}
 /** Each active variant's own price by its chosen values ("A3 - 48 copëza" → 2700; "80 cm, Ahu" for two choices),
  * for the server to write where the reply placed that variant's price slot. A variant without a price takes base. */
 export function variantPrices(variants: ProductVariant[], fields: BusinessField[], base: number | null): Record<string, number> {
@@ -136,13 +133,66 @@ export function variantPrices(variants: ProductVariant[], fields: BusinessField[
     return typeof price === "number" && Number.isFinite(price) ? [[name, price]] : [];
   }));
 }
-/** stock: the stock fact of each choice when the business counts it ("ka mbaruar"…), already limited to what customers may know. */
-export function variantDetails(variants: ProductVariant[], fields: BusinessField[], base: { price: number | null; currency: string }, stock?: (variant: ProductVariant) => string | null) {
+const choiceKeys = (variants: ProductVariant[]) => [...new Set(variants.flatMap(v => Object.keys(v.options)))];
+/** True when the variants are every combination of the values they list, each once: saying the values per choice
+ * then names no variant that does not exist. */
+function everyCombination(variants: ProductVariant[]) {
+  const keys = choiceKeys(variants);
+  if (variants.some(v => keys.some(key => !(key in v.options)))) return false;
+  if (new Set(variants.map(v => JSON.stringify(keys.map(key => v.options[key])))).size !== variants.length) return false;
+  return keys.reduce((count, key) => count * new Set(variants.map(v => v.options[key])).size, 1) === variants.length;
+}
+/** Variants that say the same to a customer, split until each part is every combination of its values: by the one
+ * choice whose values may vary that leaves the fewest parts. ("S red, M blue" at one price is never "S or M, red or blue".) */
+function combinationParts(variants: ProductVariant[]): ProductVariant[][] {
+  if (everyCombination(variants)) return [variants];
+  const keys = choiceKeys(variants);
+  const splits = keys.map(varying => {
+    const parts = new Map<string, ProductVariant[]>();
+    for (const v of variants) {
+      const rest = JSON.stringify(keys.filter(key => key !== varying).map(key => v.options[key] ?? null));
+      parts.set(rest, [...(parts.get(rest) ?? []), v]);
+    }
+    return [...parts.values()];
+  });
+  const fewest = splits.reduce<ProductVariant[][] | null>((best, parts) => !best || parts.length < best.length ? parts : best, null) ?? [];
+  return fewest.flatMap(part => everyCombination(part) ? [part] : part.map(v => [v]));
+}
+/**
+ * The active variants in groups the customer is told together: those with the same key (a price, a stock fact), in
+ * the order of their first variant, each group every combination of the values it names. The engine groups by the
+ * stored values; how a group is said is the model's, in the customer's language.
+ */
+export function variantGroups(variants: ProductVariant[], keyOf: (variant: ProductVariant) => string): ProductVariant[][] {
+  const groups = new Map<string, ProductVariant[]>();
+  for (const v of variants.filter(item => item.is_active)) {
+    const key = keyOf(v);
+    groups.set(key, [...(groups.get(key) ?? []), v]);
+  }
+  return [...groups.values()].flatMap(combinationParts);
+}
+/** "Formati [A4 - 24 | A4 - 54]" or "Masa [S | M], Ngjyra E kuqe": each choice once, its values in the variants' order.
+ * One variant reads as before ("Masa S, Ngjyra E kuqe"). */
+export function variantGroupName(group: ProductVariant[], fields: BusinessField[]) {
   const byKey = new Map(fields.map(f => [f.key, f]));
-  return variants.filter(v => v.is_active).map(v => {
-    const name = variantName(v, byKey);
-    const price = v.price_amount ?? base.price;
-    const fact = stock?.(v);
+  return choiceKeys(group).map(key => {
+    const values = [...new Set(group.flatMap(v => v.options[key] ? [withUnit(byKey.get(key), v.options[key])] : []))];
+    const label = byKey.get(key)?.label ?? key;
+    return values.length === 1 ? `${label} ${values[0]}` : `${label} [${values.join(" | ")}]`;
+  }).join(", ");
+}
+/**
+ * "Formati [A4 - 24 | A4 - 54]: 2200 ALL; Formati A3 - 48: 2700 ALL": variants with the same price and the same stock
+ * fact in one entry, the price once. The model was told to say them together and did so 1 time in 3 (Zana Store,
+ * 2026-12-17); now the data says it. stock: each choice's stock fact when the business counts it ("ka mbaruar"…),
+ * already limited to what customers may know.
+ */
+export function variantDetails(variants: ProductVariant[], fields: BusinessField[], base: { price: number | null; currency: string }, stock?: (variant: ProductVariant) => string | null) {
+  const priceOf = (v: ProductVariant) => v.price_amount ?? base.price;
+  return variantGroups(variants, v => JSON.stringify([priceOf(v), stock?.(v) ?? null])).map(group => {
+    const name = variantGroupName(group, fields);
+    const price = priceOf(group[0]);
+    const fact = stock?.(group[0]);
     return `${price === null ? name : `${name}: ${price} ${base.currency}`}${fact ? ` (${fact})` : ""}`;
   }).join("; ");
 }

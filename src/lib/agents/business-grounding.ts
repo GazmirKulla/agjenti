@@ -6,7 +6,7 @@ import { rankKnowledge } from "@/lib/catalogs/source-ranking";
 import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { effectiveSelling, readProductSelling, readSelling, sellsBy, type ProductSelling, type Selling, type SellingMode } from "@/lib/products/selling";
-import { choiceDetails, choiceLists, namedChoiceFields, variantDetails, variantPrices, type ProductVariant } from "@/lib/products/variants";
+import { choiceDetails, choiceLists, namedChoiceFields, variantDetails, variantGroupName, variantGroups, variantPrices, type ProductVariant } from "@/lib/products/variants";
 import { effectivePrice } from "@/lib/products/effective-price";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
 import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
@@ -31,9 +31,13 @@ export type GroundedSelling = { primary: SellingMode; secondary?: SellingMode; l
 export type GroundedProduct = ReferenceProduct & { description?: string | null;
   /** The item's own fields in words, e.g. "Sipërfaqja: 120 m²; Dhomat: 2+1". */
   details?: string;
-  /** The choices the customer must make, with their prices, e.g. "Gjatësia 80 cm: 500 ALL; Gjatësia 120 cm: 800 ALL". */
+  /**
+   * The choices the customer must make, with their prices, one entry per group of variants with the same price and
+   * stock fact: "Gjatësia [80 cm | 100 cm]: 500 ALL; Gjatësia 120 cm: 800 ALL". Values in brackets are alternatives,
+   * and an entry is every combination of the values it names (see variantGroups).
+   */
   variants?: string;
-  /** Each variant's price by its name in variants, for a variant price slot [[price:id:name]]. */
+  /** Each variant's price by its own name (its values), for a variant price slot [[price:id:name]]; grouping changes none of them. */
   variantPrices?: Record<string, number>;
   /** Without variant rows: the values listed on the product that the customer chooses from, e.g. "Gjatësia: 2, 3, 4 m". */
   choices?: string;
@@ -42,7 +46,8 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   /** A website product's paid extras with their price, e.g. "Bazë mbështetëse: +400 ALL (vetëm për A4 - 24 copëza)". Part of the order only when the customer chooses one. */
   extras?: string;
   /**
-   * The business's own prices in other currencies, e.g. "EUR: Formati A4: 25; Formati A3: 30; Kompozim: +6". The order
+   * The business's own prices in other currencies, grouped as variants by the price in that currency, e.g.
+   * "EUR: Formati [A4 - 24 | A4 - 54]: 25; Formati A3: 30; Kompozim: +6". The order
    * is in one currency: in one of these only when the customer pays in it. Never converted: an item without a price
    * here cannot be ordered in that currency.
    */
@@ -69,15 +74,13 @@ type StockColumns = { source?: string | null; stock_mode?: string | null; stock_
 function otherCurrencyDetails(row: { price_amount?: number | null; price_mode?: string | null; currency?: string | null; other_prices?: unknown; external_spec?: unknown },
   variants: ProductVariant[], fields: BusinessField[]): string {
   const pricing = { currency: row.currency ?? null, basePrice: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), otherPrices: row.other_prices };
-  const byKey = new Map(fields.map(f => [f.key, f.label]));
   const addons = row.external_spec && typeof row.external_spec === "object" && Array.isArray((row.external_spec as { addons?: unknown }).addons)
     ? (row.external_spec as { addons: { name?: unknown; price?: unknown; prices?: unknown }[] }).addons : [];
   return productCurrencies(pricing, variants).slice(1).map(code => {
+    // Grouped as in variants, by the price in this currency: one that differs here is its own entry.
     const items = variants.length
-      ? variants.filter(v => v.is_active).flatMap(v => {
-        const price = unitPriceIn(pricing, v, code);
-        return price === null ? [] : [`${Object.entries(v.options).map(([key, value]) => `${byKey.get(key) ?? key} ${value}`).join(", ")}: ${price}`];
-      })
+      ? variantGroups(variants.filter(v => unitPriceIn(pricing, v, code) !== null), v => String(unitPriceIn(pricing, v, code)))
+        .map(group => `${variantGroupName(group, fields)}: ${unitPriceIn(pricing, group[0], code)}`)
       : [unitPriceIn(pricing, undefined, code)].flatMap(price => price === null ? [] : [String(price)]);
     const extras = addons.flatMap(a => {
       if (typeof a.name !== "string" || typeof a.price !== "number") return [];
