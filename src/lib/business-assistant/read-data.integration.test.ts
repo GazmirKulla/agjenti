@@ -171,7 +171,11 @@ describe("switch-off parity and the answer kept exactly", () => {
     const off = await turn(() => twoReads().mockImplementationOnce(plain), false);
     const on = await turn(() => twoReads().mockImplementationOnce(plain), true);
     expect(on.result!.message).toBe(off.result!.message);
-    expect(on.result!.blocks!.slice(0, -1)).toEqual(off.result!.blocks ?? []);
+    // No visual of its own: the readings stay open in the answer's place, after its text and before its Sources.
+    const blocks = on.result!.blocks!, at = blocks.findIndex(b => b.type === "surface" && (b as Surface).root === "read_data");
+    expect(blocks.filter((_, i) => i !== at)).toEqual(off.result!.blocks ?? []);
+    expect(blocks.slice(at + 1).every(b => b.type === "metrics")).toBe(true);
+    expect((blocks[at] as Surface).components[0]).not.toHaveProperty("collapsed");
     expect(Object.values(on.data!.dispositions!)).toEqual(["sectioned", "sectioned"]);
   });
 });
@@ -202,10 +206,11 @@ describe("a reading the currency block shows is never repeated in the section (r
     const script = () => value().mockResolvedValueOnce(search("analytics", { metric: "items.units", period: "this_month", group_by: "product" })).mockImplementationOnce(plain);
     const off = await turn(script, false), on = await turn(script, true);
     expect(on.result!.message).toBe(off.result!.message);
-    expect(on.result!.blocks!.slice(0, -1)).toEqual(off.result!.blocks);
+    const blocks = on.result!.blocks!, at = blocks.findIndex(b => b.type === "surface" && (b as Surface).root === "read_data");
+    expect(blocks.filter((_, i) => i !== at)).toEqual(off.result!.blocks);
     const [moneyUnit, unitsUnit] = on.units.map(u => u.unit);
     expect(on.data!.dispositions).toEqual({ [moneyUnit]: "bound", [unitsUnit]: "sectioned" });
-    const section = on.result!.blocks!.at(-1) as Surface;
+    const section = blocks[at] as Surface;
     expect(Object.keys(section.data).sort().join(",")).toBe(unitsUnit);
   });
 });

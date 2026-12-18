@@ -245,10 +245,14 @@ export function blockReply(summary: string, raw: unknown, businessId?: string, r
 export function blockCaption(content: string, blocks: MessageBlock[]) {
   const all = blocks.filter(block => block.type !== "rich_text");
   const last = all.at(-1);
-  // A reply stored with a supplementary section after its blocks (read-data.ts) has the text of the blocks before it
-  // only. That form is tried after today's, so a reply whose text matches today's form is shown exactly as before; the
-  // position test only decides which text is the caption, never how any block is labelled.
-  const forms = [all, ...(last?.type === "surface" && !last.narrative ? [all.slice(0, -1)] : [])];
+  // A reply stored with a supplementary section (read-data.ts sectionPlace) has the text of its other blocks only: the
+  // section is either last (after an answer with a visual of its own) or, after an answer without one, its only visual,
+  // followed only by the values and Sources. Those forms are tried after today's, so a reply whose text matches today's
+  // form is shown exactly as before; the position test only decides which text is the caption, never how any block is labelled.
+  const visuals = all.flatMap((block, i) => block.type === "metrics" ? [] : [i]);
+  const placed = visuals.length === 1 && visuals[0] < all.length - 1 ? all[visuals[0]] : null;
+  const forms = [all, ...(last?.type === "surface" && !last.narrative ? [all.slice(0, -1)] : []),
+    ...(placed?.type === "surface" && !placed.narrative ? [all.filter(block => block !== placed)] : [])];
   for (const data of forms) {
     const narrative = narrativeOf(data);
     if (narrative) { if (content === narrativeReply(narrative, data)) return ""; continue; }

@@ -34,7 +34,7 @@ const answerSurface = (id: string, offer = datasets(), prose?: string): Surface 
 const sources: MetricsBlock = { type: "metrics", version: 1, title: "Burimet", items: [{ label: "1. Porositë këtë muaj", value: null, note: "Fakt i verifikuar" }] };
 const input = (units: ReadUnit[], over: Partial<Parameters<typeof withReadData>[1]> = {}) =>
   ({ units, datasets: datasets(), businessId: BUSINESS, modelStarted: 2, language: "sq" as const, ...over });
-const sectionOf = (blocks: MessageBlock[] | undefined) => blocks?.at(-1) as Surface;
+const sectionOf = (blocks: MessageBlock[] | undefined) => blocks?.find(b => b.type === "surface" && b.root === "read_data") as Surface;
 
 describe("live units", () => {
   it("one reading's datasets as a display-only surface: default components, no prose, controls or signed queries", () => {
@@ -178,7 +178,7 @@ describe("the supplementary section: the answer is kept exactly", () => {
   });
 });
 
-describe("text, history and copy are unchanged; the section is shown closed after Sources", () => {
+describe("text, history and copy are unchanged, wherever the section is placed", () => {
   const cases: [string, () => { message: string; blocks?: MessageBlock[] }][] = [
     ["surface and Sources", () => formatOwnerReply("Porositë u rritën.", [answerSurface("an_orders"), sources], BUSINESS)],
     ["narrative", () => { const s = answerSurface("an_orders", datasets(), "Porositë u rritën këtë muaj, sidomos në fundjavë."); return formatOwnerReply("Porositë u rritën këtë muaj, sidomos në fundjavë.", [s], BUSINESS); }],
@@ -196,10 +196,10 @@ describe("text, history and copy are unchanged; the section is shown closed afte
     expect(modelHistory([{ role: "assistant", content: made.reply.message, kind: "reply" } as never])).toEqual(modelHistory([{ role: "assistant", content: answer.message, kind: "reply" } as never]));
     // The caption shown above the blocks is today's.
     expect(blockCaption(made.reply.message, parseBlocks(made.reply.blocks))).toBe(blockCaption(answer.message, parseBlocks(answer.blocks)));
-    // Stored and read back: the section stays last and whole.
+    // Stored and read back: the section stays whole, in its place.
     const stored = storableBlocks(made.reply.blocks, BUSINESS);
-    expect(stored).toHaveLength(made.reply.blocks!.length);
-    expect((stored.at(-1) as Surface).root).toBe("read_data");
+    expect(stored).toEqual(made.reply.blocks);
+    expect(sectionOf(stored).root).toBe("read_data");
   });
 
   it("renders the section closed, under its own heading, after the Sources block", () => {
@@ -208,6 +208,58 @@ describe("text, history and copy are unchanged; the section is shown closed afte
     expect(html.indexOf("Burimet")).toBeLessThan(html.indexOf("Të dhëna shtesë të lexuara"));
     expect(html).toMatch(/<details class="presentation-section presentation-collapsible"><summary><h3>Të dhëna shtesë të lexuara<\/h3>/);
     expect(html).not.toMatch(/<details[^>]* open/);
+  });
+});
+
+describe("progressive continuity: an answer without a visual of its own keeps the readings open, in its place", () => {
+  const table: DataBlock = { type: "table", version: 1, title: "Produktet", total: 1, partial: false, columns: [{ key: "n", label: "Emri" }], rows: [{ cells: { n: "A" } }] };
+  const render = (reply: { message: string; blocks?: MessageBlock[] }) =>
+    renderToStaticMarkup(createElement(AssistantMessageBody, { content: reply.message, blocks: reply.blocks, slug: "biz" }));
+
+  it("text and Sources: open, after the text and before Sources; caption, message and history unchanged; nothing repeated", () => {
+    const answer = formatOwnerReply("Porositë u rritën këtë muaj.", [sources], BUSINESS);
+    const made = withReadData(answer, input([unit(["an_orders"]), unit(["an_units"])]));
+    const blocks = made.reply.blocks!;
+    expect(blocks.map(b => b.type === "surface" ? b.root : b.type)).toEqual([...(answer.blocks ?? []).filter(b => b.type !== "metrics").map(b => b.type), "read_data", "metrics"]);
+    expect(sectionOf(blocks).components[0]).toEqual({ id: "read_data", type: "section", heading: "Të dhëna shtesë të lexuara", children: ["rd_1", "rd_2"] });
+    expect(made.reply.message).toBe(answer.message);
+    expect(blockCaption(made.reply.message, parseBlocks(blocks))).toBe(blockCaption(answer.message, parseBlocks(answer.blocks)));
+    const html = render(made.reply);
+    expect(html).not.toContain("<details");
+    expect(html.indexOf("Të dhëna shtesë të lexuara")).toBeLessThan(html.indexOf("Burimet"));
+    // Each reading once: the caption text above is the answer's own, never the section's text form.
+    expect(html.split("Porosi këtë muaj").length - 1).toBe(1);
+    expect(storableBlocks(blocks, BUSINESS)).toEqual(blocks);
+  });
+
+  it("currency values and Sources stay together after it; a reading the values show whole is not repeated", () => {
+    const parts: MetricsBlock = { type: "metrics", version: 1, title: "Vlerat", items: [{ label: "Të ardhura · ALL", value: 120000 }] };
+    const answer = formatOwnerReply("Të ardhurat sipas monedhës.", [parts, sources], BUSINESS);
+    const made = withReadData(answer, input([unit(["an_rev_all", "an_rev_eur"]), unit(["an_units"])], { shown: ["an_rev_all", "an_rev_eur"] }));
+    expect(made.outcome.dispositions).toEqual({ "an_rev_all,an_rev_eur": "bound", an_units: "sectioned" });
+    expect(made.reply.blocks!.slice(-3).map(b => b.type === "surface" ? b.root : (b as MetricsBlock).title)).toEqual(["read_data", "Vlerat", "Burimet"]);
+    expect(blockCaption(made.reply.message, parseBlocks(made.reply.blocks))).toBe(blockCaption(answer.message, parseBlocks(answer.blocks)));
+  });
+
+  it("an answer with a visual of its own (a table) keeps today's closed section after Sources", () => {
+    const answer = formatOwnerReply("Produktet.", [table, sources], BUSINESS);
+    const made = withReadData(answer, input([unit(["an_orders"])]));
+    expect(made.reply.blocks!.slice(0, -1)).toEqual(answer.blocks);
+    expect(sectionOf(made.reply.blocks).components[0]).toMatchObject({ collapsed: true });
+    expect(render(made.reply)).toMatch(/<details class="presentation-section presentation-collapsible">/);
+  });
+
+  it("nothing admitted, nothing placed: a reading of another business or one never sent leaves the reply as it was", () => {
+    const answer = formatOwnerReply("Porositë.", [sources], BUSINESS);
+    expect(withReadData(answer, input([unit(["an_other"])])).reply).toBe(answer);
+    expect(withReadData(answer, input([unit(["an_orders"], 2)], { modelStarted: 2 })).reply).toBe(answer);
+  });
+
+  it("a historical reply (section last, closed) still shows today's caption", () => {
+    const answer = formatOwnerReply("Porositë.", [sources], BUSINESS);
+    const closed = withReadData(formatOwnerReply("Porositë.", [table, sources], BUSINESS), input([unit(["an_orders"])])).reply.blocks!.at(-1)!;
+    const stored = { message: answer.message, blocks: [...answer.blocks!, closed] };
+    expect(blockCaption(stored.message, parseBlocks(stored.blocks))).toBe(blockCaption(answer.message, parseBlocks(answer.blocks)));
   });
 });
 

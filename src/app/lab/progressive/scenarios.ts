@@ -34,7 +34,9 @@ const followUps = (kinds: string[], more = 0): Output => ({ status: "read", comp
     cite: { type: "follow_up", id: `fu-${i}`, label: kind === "conversation" ? "Propozim i pambyllur" : "Ndjekje", href: "/b/lab" } })) });
 
 type Read = { kind: ReadDataReader; out: Output };
-function build(key: string, title: string, reads: Read[], end: LabEnd, bind: string): LabScenario {
+/** `bind`: the order total the answer's own surface binds, or null for an answer with no visual of its own (its text
+ * and Sources only, as when the model chose no presentation): the readings then stay open in its place. */
+function build(key: string, title: string, reads: Read[], end: LabEnd, bind: string | null): LabScenario {
   const offer: Record<string, Dataset> = {};
   const units: ReadUnit[] = [], skipped: string[] = [], events: StreamEvent[] = [{ type: "ready", protocol: 1 }, { type: "status", stage: "begun" }, { type: "status", stage: "model" }];
   for (const [i, read] of reads.entries()) {
@@ -57,10 +59,11 @@ function build(key: string, title: string, reads: Read[], end: LabEnd, bind: str
   let final: LabScenario["final"] = null;
   if (end === "done") {
     // The answer shows the order's items (never sent before it, §15.8) and binds its total (a unit, so "bound").
-    const items = bind.replace(/_total$/, "_items");
-    const answer = [{ type: "surface", version: 2, root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["c", "t"] },
+    const items = bind?.replace(/_total$/, "_items");
+    const answer = bind && items ? [{ type: "surface", version: 2, root: "root", components: [{ id: "root", type: "stack", direction: "vertical", children: ["c", "t"] },
       { id: "c", type: "table", data: items, fields: ["product", "quantity"] }, { id: "t", type: "metric", data: bind, delta: false }],
-      data: { [items]: offer[items], [bind]: offer[bind] } }];
+      data: { [items]: offer[items], [bind]: offer[bind] } }]
+      : [{ type: "metrics", version: 1, title: "Burimet", items: [{ label: "1. SINTETIKE · Porosia #123", value: null, note: "Fakt i verifikuar" }] }];
     // The answer's blocks as finish hands them over: already stored-form (formatOwnerReply → storableBlocks).
     const made = withReadData({ message: "SINTETIKE · Porosia dhe punët për t’u ndjekur, si u lexuan.", blocks: storableBlocks(answer, LAB_BUSINESS) }, {
       units, datasets: offer, businessId: LAB_BUSINESS, modelStarted: 1, language: "sq" });
@@ -81,6 +84,7 @@ const reads = (): Read[] => [
  * interrupted: the same units, then a terminal error, or the stream ends with no terminal event. */
 export function labScenarios(): Record<string, LabScenario> {
   return {
+    text_only: build("text_only", "Përgjigje pa pamje të vetën: të dhënat mbeten të hapura, para Burimeve", reads(), "done", null),
     stage2: build("stage2", "Stage 2a: porosi, ndjekje, e pjesshme, e refuzuar, përgjigjja e ruajtur", reads(), "done", "order123_total"),
     error: build("error", "Stage 2a: gabim përfundimtar pas të dhënave", reads(), "error", "order123_total"),
     interrupted: build("interrupted", "Stage 2a: rrjedha ndërpritet pa fund", reads(), "interrupted", "order123_total"),

@@ -6,8 +6,9 @@
  *
  * Two products, both built only from datasets an allowlisted reader of this turn already returned:
  * - a live unit: one reading's datasets as a display-only surface, sent before the answer as data read so far;
- * - the supplementary section: after the answer's own blocks, one closed section of the datasets the turn read that the
- *   answer does not show. It is not the answer's evidence: it comes after Sources, carries no citation numbers and no
+ * - the supplementary section: one section of the datasets the turn read that the answer does not show. After an answer
+ *   with a visual of its own it is closed and comes after Sources; after one without, it is open, after the text and
+ *   before the values and Sources (`sectionPlace`). It is not the answer's evidence: it carries no citation numbers and no
  *   model text, and it is left out of the stored message text (so history, copy and the next model turns are unchanged).
  *
  * Every surface here is made by `defaultComponent` (no control, no signed query, no prose) and checked by `readSurface`
@@ -154,8 +155,26 @@ export function liveUnit(ids: readonly string[], datasets: Record<string, Datase
   return read.ok ? { unit: unitKey(ids), surface: read.surface } : { invalid: read.issues[0]?.code ?? "invalid" };
 }
 
-function section(ids: readonly string[], datasets: Record<string, Dataset>, language: ReadDataLanguage): Surface {
-  return surfaceOf({ id: "read_data", type: "section", heading: READ_DATA_HEADING[language], collapsed: true, children: [] }, "rd", ids, datasets);
+/** `collapsed`: closed under its heading (after an answer that has a visual of its own), or shown open (in its place). */
+function section(ids: readonly string[], datasets: Record<string, Dataset>, language: ReadDataLanguage, collapsed: boolean): Surface {
+  return surfaceOf({ id: "read_data", type: "section", heading: READ_DATA_HEADING[language], ...(collapsed ? { collapsed: true } : {}), children: [] },
+    "rd", ids, datasets);
+}
+
+/**
+ * Where the section goes in the answer's blocks, and whether it is closed (progressive continuity, 2026-12-18).
+ * - The answer has a visual of its own (a surface, table or chart): the section is supplementary detail, closed, after
+ *   every block, Sources included (Stage 1, unchanged).
+ * - It has none (only its text, the currency values and Sources, all `rich_text` / `metrics`): the readings the owner just
+ *   saw while it was prepared are the reply's only visual, so they stay open, right after the text and any other block,
+ *   before the trailing values and Sources. Never inside a run of them, so the Sources still close the reply.
+ * Decided from block types only; the readings themselves are the ones the rules above admitted.
+ */
+export function sectionPlace(answer: readonly MessageBlock[]): { at: number; collapsed: boolean } {
+  if (answer.some(block => block.type !== "rich_text" && block.type !== "metrics")) return { at: answer.length, collapsed: true };
+  let at = answer.length;
+  while (at > 0 && answer[at - 1].type === "metrics") at--;
+  return { at, collapsed: false };
 }
 
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
@@ -168,7 +187,7 @@ export type ReadDataOutcome = {
 };
 
 /**
- * The reply with the supplementary section after its blocks, or the reply unchanged. `reply` is what `formatOwnerReply`
+ * The reply with the supplementary section in its place (`sectionPlace`), or the reply unchanged. `reply` is what `formatOwnerReply`
  * returned for a `clarify` answer: its message and blocks are kept exactly (the message is never rebuilt).
  *
  * `modelStarted`: model requests started when `finish` runs. A unit collected before the last of them was in that
@@ -199,19 +218,21 @@ export function withReadData(reply: { message: string; blocks?: MessageBlock[] }
   const unchanged = { reply, outcome: { dispositions, sectioned: 0, bytes: 0 } };
   if (!candidates.length) return unchanged;
   const omit = (units: readonly ReadUnit[], reason: NotRetained) => { for (const u of units) dispositions[unitKey(u.ids)] = `not_retained:${reason}`; };
-  // F1: the answer's blocks always come first and stay whole; the section takes a block only if one is left.
+  // F1: the answer's blocks are always kept whole and in order; the section takes a block only if one is left.
   // Within the composed size (PREFERRED_BLOCKS): the 5th block is for the answer's own Sources, never for the section.
   if (answer.length + 1 > PREFERRED_BLOCKS) { omit(candidates, "blocks"); return unchanged; }
   const baseline = bytes(answer);
+  const place = sectionPlace(answer);
+  const placed = (surface: Surface) => [...answer.slice(0, place.at), surface, ...answer.slice(place.at)];
   // F2/F3: the most units that validate and fit, dropping whole units from the end (reader order is kept).
   for (let n = candidates.length; n > 0; n--) {
     const kept = candidates.slice(0, n);
-    const read = readSurface(section(kept.flatMap(u => u.ids), input.datasets, input.language), input.businessId);
-    const reason: NotRetained | null = !read.ok ? "invalid" : bytes([...answer, read.surface]) > MAX_BLOCKS_BYTES ? "bytes" : null;
+    const read = readSurface(section(kept.flatMap(u => u.ids), input.datasets, input.language, place.collapsed), input.businessId);
+    const reason: NotRetained | null = !read.ok ? "invalid" : bytes(placed(read.surface)) > MAX_BLOCKS_BYTES ? "bytes" : null;
     if (!read.ok || reason) { omit(candidates.slice(n - 1, n), reason ?? "invalid"); continue; }
-    // F4: exactly the answer's blocks, unchanged and in order, then the section, as persistence will store them.
-    const stored = storableBlocks([...answer, read.surface], input.businessId);
-    if (stored.length !== answer.length + 1 || JSON.stringify(stored.slice(0, -1)) !== JSON.stringify(answer)) {
+    // F4: exactly the answer's blocks, unchanged and in order, with the section in its place, as persistence will store them.
+    const stored = storableBlocks(placed(read.surface), input.businessId);
+    if (stored.length !== answer.length + 1 || JSON.stringify(stored.filter((_, i) => i !== place.at)) !== JSON.stringify(answer)) {
       omit(candidates, "parity");
       return unchanged;
     }

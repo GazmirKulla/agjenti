@@ -864,7 +864,7 @@ function readDataCollected(planning: Planning, kind: string | null, read: ReadRe
 
 /**
  * The stored answer with its supplementary section (read-data.ts withReadData): only for a `clarify` answer under the
- * switch. Its message and blocks are kept exactly; the section is added after them or not at all, and every unit's
+ * switch. Its message and blocks are kept exactly; the section is added in its place (read-data.ts sectionPlace) or not at all, and every unit's
  * disposition is recorded. Any other outcome stores no section.
  */
 function withSupplementaryData(planning: Planning, proposal: Proposal, reply: { message: string; blocks?: MessageBlock[] },
