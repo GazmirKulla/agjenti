@@ -144,11 +144,12 @@ export function ProfileEditor({ initial, updatedAt, requestId, timezone, suggest
             </select>
             <div className="profile-intervals">
               {weekly.map((item, index) => item.day !== day ? null : <span key={index} className="profile-interval">
-                <input className="field" type="time" aria-label={`${weekdays[day]}: hapet`} value={item.open} onChange={event => setInterval(index, { open: event.target.value })} />–
-                <input className="field" type="time" aria-label={`${weekdays[day]}: mbyllet`} value={item.close} onChange={event => setInterval(index, { close: event.target.value })} />
-                {weekly.filter(other => other.day === day).length > 1 && <button type="button" className="btn btn-ghost" onClick={() => setHours({ weekly: weekly.filter((_, i) => i !== index) })}>Hiq</button>}
+                <TimeField label={`${weekdays[day]}: hapet`} value={item.open} onChange={open => setInterval(index, { open })} />
+                <span aria-hidden="true">–</span>
+                <TimeField label={`${weekdays[day]}: mbyllet`} value={item.close} onChange={close => setInterval(index, { close })} />
+                {weekly.filter(other => other.day === day).length > 1 && <button type="button" className="profile-interval-remove" aria-label={`${weekdays[day]}: hiq intervalin`} onClick={() => setHours({ weekly: weekly.filter((_, i) => i !== index) })}><Icon name="close" size={14} /></button>}
               </span>)}
-              {state === "open" && <button type="button" className="profile-add" onClick={() => setHours({ weekly: [...weekly, { day, open: "14:00", close: "18:00" }] })}>＋ interval</button>}
+              {state === "open" && <button type="button" className="profile-interval-add" onClick={() => setHours({ weekly: [...weekly, { day, open: "14:00", close: "18:00" }] })}>＋ Interval</button>}
             </div>
           </div>;
         })}
@@ -158,8 +159,8 @@ export function ProfileEditor({ initial, updatedAt, requestId, timezone, suggest
           <input className="field" type="date" aria-label="Data" value={item.date} onChange={event => setHours({ exceptions: exceptions.map((other, i) => i === index ? { ...other, date: event.target.value } : other) })} />
           <select className="field" aria-label="Gjendja" value={item.closed ? "closed" : "open"} onChange={event => setHours({ exceptions: exceptions.map((other, i) => i === index ? (event.target.value === "closed" ? { date: other.date, closed: true, note: other.note } : { ...other, closed: false, open: other.open ?? "09:00", close: other.close ?? "13:00" }) : other) })}>
             <option value="closed">Mbyllur</option><option value="open">Orar i veçantë</option></select>
-          {!item.closed && <><input className="field" type="time" aria-label="Hapet" value={item.open ?? ""} onChange={event => setHours({ exceptions: exceptions.map((other, i) => i === index ? { ...other, open: event.target.value } : other) })} />
-            <input className="field" type="time" aria-label="Mbyllet" value={item.close ?? ""} onChange={event => setHours({ exceptions: exceptions.map((other, i) => i === index ? { ...other, close: event.target.value } : other) })} /></>}
+          {!item.closed && <><TimeField label="Hapet" value={item.open ?? ""} onChange={open => setHours({ exceptions: exceptions.map((other, i) => i === index ? { ...other, open } : other) })} />
+            <TimeField label="Mbyllet" value={item.close ?? ""} onChange={close => setHours({ exceptions: exceptions.map((other, i) => i === index ? { ...other, close } : other) })} /></>}
           <button type="button" className="btn btn-ghost" onClick={() => setHours({ exceptions: exceptions.filter((_, i) => i !== index) })}>Hiq</button>
         </div>)}
         <button type="button" className="profile-add" onClick={() => setHours({ exceptions: [...exceptions, { date: "", closed: true } as HoursException] })}>＋ Shto një përjashtim</button>
@@ -168,10 +169,11 @@ export function ProfileEditor({ initial, updatedAt, requestId, timezone, suggest
       {adds([{ key: "note", add: "Shënim për orarin", value: profile.hours?.note }])}
     </section>
 
-    <div className="profile-save">
-      <button className="btn btn-primary" type="submit" disabled={!dirty}>Ruaj</button>
-      <p className="muted-copy">{dirty ? "Ke ndryshime të paruajtura. Ruaj i zbaton menjëherë dhe krijon një version që mund ta rikthesh." : "Agjenti përdor këtë profil në përgjigjet e reja."}</p>
-    </div>
+    {/* The save bar appears only with something to save, floating at the bottom; otherwise a quiet note. */}
+    {dirty ? <div className="profile-save">
+      <p>Ke ndryshime të paruajtura. <span className="muted-copy">Ruaj i zbaton menjëherë dhe krijon një version që mund ta rikthesh.</span></p>
+      <button className="btn btn-primary" type="submit">Ruaj</button>
+    </div> : <p className="muted-copy profile-saved">Agjenti përdor këtë profil në përgjigjet e reja.</p>}
   </ActionForm>;
 }
 
@@ -193,4 +195,16 @@ function PlaceField({ value, onChange }: { value: string | undefined; onChange: 
     <small className="muted-copy">{typed.trim() && matches.length !== 1 ? matches.length > 1 ? "Ky emër gjendet në disa bashki: zgjidh njërin nga lista." : "Zgjidh qytetin nga lista."
       : "Dërgesat nisen nga ky qytet: tarifat sipas vendit të klientit llogariten prej tij."}</small>
   </label>;
+}
+
+/** Every quarter hour of the day, written the same on every device ("09:00", not "9:00 AM"). */
+const QUARTERS = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+
+/** A time of day in 24-hour form; a saved time off the quarter-hour grid stays selectable. */
+function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const options = value && !QUARTERS.includes(value) ? [...QUARTERS, value].sort() : QUARTERS;
+  return <select className="field profile-time" aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
+    {!value && <option value="">--:--</option>}
+    {options.map(time => <option key={time} value={time}>{time}</option>)}
+  </select>;
 }
