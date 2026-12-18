@@ -24,8 +24,9 @@
 .shell :global(.workspace-switch){margin:0}
 .shell :global(.dashboard-sidebar > nav > .dashboard-nav){padding:10px 12px;min-height:40px;margin-bottom:3px;gap:12px}
 
-/* Workspace foundation: neutral surfaces, with Agjenti green reserved for emphasis. */
-.shell:global(.dashboard-shell) {
+/* Workspace foundation: neutral surfaces, with Agjenti green reserved for emphasis.
+   The pages the mobile app embeds (.nativeContent) take the same colors, and the app's own palette mirrors them. */
+.shell:global(.dashboard-shell), .nativeContent {
   --sidebar-width: 256px;
   --ink: #202124;
   --ink-muted: #62636b;
@@ -48,7 +49,7 @@
   --frame-radius: 20px;
   background: var(--paper);
 }
-:global(html[data-resolved="dark"]) .shell:global(.dashboard-shell) {
+:global(html[data-resolved="dark"]) .shell:global(.dashboard-shell), :global(html[data-resolved="dark"]) .nativeContent {
   --ink: #f4f4f5;
   --ink-muted: #a4a4ad;
   --paper: #18181b;
