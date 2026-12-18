@@ -45,6 +45,8 @@ Të hapura:
   - Ngjyrat në anglisht; “Formatet 2, 4, 6” pa thënë që janë masa.
   - Sugjerimi rendit të katër produktet dhe nuk lidhet me klientin.
   - Gjyqtari i testit nuk i sheh zgjedhjet që vijnë nga faqja (ngjyrat, temat) dhe i quan të pambështetura; “Flet natyrshëm” nuk i kap të gjitha rastet.
+- **Variantet me të njëjtin çmim nuk dalin gjithmonë bashkë (18 dhjetor, Zana Store). Për t'u bërë.** Më 17 dhjetor, i njëjti mesazh ("sa kushtojn keto puzzle?") u gjenerua 3 herë dhe vetëm njëherë dolën të bashkuara; dy herë doli një rresht për çdo variant. Pika "Variantet me të njëjtin çmim thuhen bashkë" më lart nuk është e qëndrueshme: grupimin e bën modeli. Ndreqja, në motor dhe për çdo biznes: [prompt-grupimi-i-varianteve.md](prompt-grupimi-i-varianteve.md).
+- Konfigurim i biznesit, jo motor: udhëzimi i Zana Store "vetëm variantet e puzzle-ve në formatet A3 dhe A4" ka mbetur i vjetër. Më 17 dhjetor sinkronizimi me faqen i ndryshoi variantet në "32×22 cm · … copëza" dhe "40×30 cm · … copëza", dhe varianti A2 tani është joaktiv. E vendos pronari nëse e heq.
 - Kur sinkronizohet një faqe që nuk deklaron dorëzim, paneli thotë “mënyrat e tij u hoqën” edhe kur s'kishte asnjë.
 - Klienti lexon “Lek” në vend të “ALL” në çdo përgjigje (vendim i pronarit, 13 dhjetor): e shkruan serveri para dërgimit (`customerAmounts`).
 
