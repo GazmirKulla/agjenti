@@ -33,7 +33,7 @@ export function buildNavigationItems(
 /** The Platform Admin menu: the sidebar on desktop and the drawer on mobile. */
 export function buildAdminNavigation(): NavItem[] {
   return [
-    { id: "dashboard", path: "", label: "Dashboard", icon: "dashboard" },
+    { id: "dashboard", path: "", label: "Dashboard", icon: "home" },
     { id: "customers", path: "businesses", label: "Bizneset", icon: "businesses" },
     { id: "users", path: "users", label: "Përdoruesit", icon: "customers" },
     { id: "usage", path: "usage", label: "Statistikat", icon: "billing" },

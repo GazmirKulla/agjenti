@@ -5,7 +5,7 @@ export const moduleRegistry: Record<ModuleId, ModuleDefinition> = {
     id: "dashboard",
     path: "",
     label: "Dashboard",
-    icon: "dashboard",
+    icon: "home",
     core: true,
     mobilePriority: 1,
     description: "Përmbledhja e aktivitetit",
