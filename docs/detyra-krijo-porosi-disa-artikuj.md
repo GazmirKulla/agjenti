@@ -48,7 +48,7 @@ Rasti në prodhim: Zana Store, biseda me @mario.zaka1 (conversation `61082b06-27
 
 ## Pika e ndalimit (18 dhjetor 2026)
 
-Vendim i pronarit: **NEXT**, te grupi 2 i Agjentit të klientit (Veprime). Nuk e bllokon pilotin PTA. Me kërkesën e pronarit, puna e bërë deri tani kaloi te `main` më 18 dhjetor. Puna nuk vazhdon pa vendimin e pronarit.
+Vendim i pronarit: **NEXT**, te grupi 2 i Agjentit të klientit (Veprime). Nuk e bllokon pilotin PTA. Me kërkesën e pronarit, serveri u bashkua te `main` me merge-in `b78e8e6e` (bashkë me grupimin e varianteve) dhe u publikua në prodhim më 18 dhjetor (Coolify Success, 14:11 UTC). Aplikacioni mobile (`efca8b2`) mbetet vetëm lokalisht: push-i te `main` i `agjenti-mobile` nis workflow-n EAS “Deploy Agjenti” (ndërtim për dyqanet ose përditësim OTA), pra është publikim i app-it dhe pret miratimin e pronarit. Puna nuk vazhdon pa vendimin e pronarit.
 
 Commit-et:
 - `agjenti`: `a3dcb95d` (serveri, prompt-et, forma web, raporti i aftësive, testet). U rivendos mbi `ba57d333` (produktet dallohen nga përshkrimi dhe zgjedhjet, fusha e shtetit). Konfliktet u zgjidhën duke ruajtur të dyja.
@@ -62,4 +62,4 @@ Mbetet për pranim:
 1. Testi live `form-prefill-items.live.test.ts` (`AGJENTI_LIVE_EVAL=1`, me pagesë, me miratim): 5 rastet, në disa gjuhë.
 2. Prova vizuale në app nëpërmjet `npm run start:local`, me backend-in në portën 3003.
 3. Biseda e Mario-s hapet me dy artikuj.
-4. Publikimi i serverit dhe versioni i ri i app-it mobile.
+4. Versioni i ri i app-it mobile (serveri u publikua më 18 dhjetor).
