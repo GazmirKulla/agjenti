@@ -37,7 +37,7 @@ it("refuses a business the user does not belong to, without reading it", async (
 });
 
 it("rejects an unknown period", async () => {
-  expect((await get("?slug=one&period=14")).status).toBe(400);
+  expect((await get("?slug=one&period=90")).status).toBe(400);
   expect(mocks.home).not.toHaveBeenCalled();
 });
 

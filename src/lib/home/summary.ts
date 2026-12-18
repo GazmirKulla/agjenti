@@ -9,7 +9,9 @@ import { pendingReviewCount } from "@/lib/knowledge/pending-review";
 import { homeModuleSplit } from "./modules";
 import { RpcResult } from "@/lib/business-assistant/analytics/result";
 import { COUNTED_ORDER_STATUSES } from "@/lib/business-assistant/analytics/catalog";
-import { added, homeRange, periodDays, placedOrdersCard, type HomeCard, type HomeMessages, type HomeModuleLink, type HomePeriod } from "./model";
+import { added, daysSince, homeRange, placedOrdersCard, type HomeCard, type HomeMessages, type HomeModuleLink, type HomePeriod } from "./model";
+import { zonedParts } from "@/lib/calendar/model";
+import { shiftDate } from "@/lib/business-assistant/briefing-model";
 
 type Count = { count: number | null; error: unknown };
 const n = (result: Count) => (result.error || result.count === null ? 0 : result.count);
@@ -38,10 +40,12 @@ export async function loadHomeModules(
   const split = homeModuleSplit(profile, used);
   const range = homeRange(period, settings?.timezone || "Europe/Tirane", now);
   const on = (module: ModuleId) => split.highlighted.includes(module);
-  const since = (table: string) => count(table).gte("created_at", range.from);
+  const since = (table: string) => count(table).gte("created_at", range.from).lt("created_at", range.to);
 
   const messages = async (): Promise<HomeMessages> => {
-    const days = Math.max(7, periodDays(period));
+    // The chart shows at least a week, ending with the period's last day.
+    const chartFrom = daysSince(range.firstDay, range.endDay) - 1 < 7 ? shiftDate(range.endDay, -7) : range.firstDay;
+    const days = daysSince(chartFrom, zonedParts(now, settings?.timezone || "Europe/Tirane").date);
     const [inbound, replies, handoffs, report] = await Promise.all([
       since("messages").eq("direction", "inbound").eq("source", "customer"),
       since("messages").eq("direction", "outbound").eq("source", "agent"),
@@ -52,13 +56,13 @@ export async function loadHomeModules(
       loadBusinessReport(id, days).catch(() => null),
     ]);
     return { inbound: n(inbound), agentReplies: n(replies), handoffs: n(handoffs),
-      days: (report?.days ?? []).slice(-days).map((day) => ({ day: day.day, value: day.inbound })) };
+      days: (report?.days ?? []).filter((day) => day.day >= chartFrom && day.day < range.endDay).map((day) => ({ day: day.day, value: day.inbound })) };
   };
 
   const cards: Promise<HomeCard | null>[] = [];
   if (on("products")) cards.push((async () => {
     const live = () => count("products").is("archived_at", null).eq("item_kind", "product");
-    const [total, fresh, priceless] = await Promise.all([live(), live().gte("created_at", range.from), live().is("price_amount", null)]);
+    const [total, fresh, priceless] = await Promise.all([live(), live().gte("created_at", range.from).lt("created_at", range.to), live().is("price_amount", null)]);
     return { id: "products", label: "Produktet", icon: moduleRegistry.products.icon, href: `${base}/products`, value: n(total), caption: n(total) === 1 ? "produkt" : "produkte",
       add: { label: "Shto produkt", href: `${base}/products/new` },
       detail: added(n(fresh), "të reja"), detailTone: "up",
@@ -69,7 +73,7 @@ export async function loadHomeModules(
   if (on("services")) cards.push((async () => {
     const [total, fresh, priceless] = await Promise.all([
       count("booking_services").eq("is_active", true),
-      count("booking_services").eq("is_active", true).gte("created_at", range.from),
+      count("booking_services").eq("is_active", true).gte("created_at", range.from).lt("created_at", range.to),
       count("booking_services").eq("is_active", true).is("price_amount", null).neq("price_mode", "request"),
     ]);
     return { id: "services", label: "Shërbimet", icon: moduleRegistry.services.icon, href: `${base}/services`, value: n(total), caption: n(total) === 1 ? "shërbim aktiv" : "shërbime aktive",
@@ -83,13 +87,13 @@ export async function loadHomeModules(
     // Orders placed and their value per currency, from the shared SQL (no row limit); failed and awaiting
     // reconciliation stay an operational count of their own ("kërkojnë kontroll").
     const [read, problems] = await Promise.all([
-      settings?.timezone ? db.rpc("assistant_analytics", { p_business: id, p_metric: "orders.value", p_from: range.from, p_to: range.tomorrowFrom,
+      settings?.timezone ? db.rpc("assistant_analytics", { p_business: id, p_metric: "orders.value", p_from: range.from, p_to: range.to,
         p_timezone: settings.timezone, p_group: null, p_filters: {}, p_sort: null, p_limit: 1 }) : null,
       count("orders").in("status", ["failed", "pending_reconciliation"]),
     ]);
     const parsed = read && !read.error ? RpcResult.safeParse(read.data) : null;
     const placed = parsed?.success ? placedOrdersCard(parsed.data)
-      : { count: n(await count("orders").in("status", [...COUNTED_ORDER_STATUSES]).gte("created_at", range.from)), value: "" };
+      : { count: n(await count("orders").in("status", [...COUNTED_ORDER_STATUSES]).gte("created_at", range.from).lt("created_at", range.to)), value: "" };
     return { id: "orders", label: "Porositë", icon: moduleRegistry.orders.icon, href: `${base}/orders`, value: placed.count, caption: "porosi të bëra në periudhë",
       detail: placed.value ? `vlera ${placed.value}` : undefined,
       attention: n(problems) ? { text: `${n(problems)} kërkojnë kontroll`, href: `${base}/orders`, tone: "danger" } : undefined,
@@ -173,7 +177,7 @@ export async function loadHomeModules(
     const nowIso = now.toISOString();
     const [waiting, accepted, expired, ever] = await Promise.all([
       invitations().eq("status", "pending").gt("expires_at", nowIso),
-      invitations().eq("status", "accepted").gte("accepted_at", range.from),
+      invitations().eq("status", "accepted").gte("accepted_at", range.from).lt("accepted_at", range.to),
       invitations().eq("status", "pending").lte("expires_at", nowIso),
       invitations().limit(1),
     ]);

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { added, homePeriod, homeRange, money, placedOrdersCard } from "./model";
 
-it("reads the period from the address, today by default", () => {
+it("reads the period from the address, today by default; installed apps' rolling periods still count", () => {
+  expect(homePeriod("last_month")).toBe("last_month");
   expect(homePeriod("7")).toBe("7");
   expect(homePeriod("30")).toBe("30");
-  expect(homePeriod("90")).toBe("90");
-  expect(homePeriod("365")).toBe("365");
   expect(homePeriod("14")).toBe("today");
   expect(homePeriod(undefined)).toBe("today");
 });
@@ -16,6 +15,19 @@ it("counts from the start of the first day in the business's time", () => {
   expect(today.from).toBe("2026-11-11T23:00:00.000Z");
   expect(today.tomorrowFrom).toBe("2026-11-12T23:00:00.000Z");
   expect(homeRange("7", "Europe/Tirane", now).from).toBe("2026-11-05T23:00:00.000Z");
+});
+
+it("covers whole calendar days: yesterday, this week from Monday, this month, last month", () => {
+  // Thursday 12 November 2026, Tirana (UTC+1).
+  const now = new Date("2026-11-12T10:00:00Z");
+  const span = (period: Parameters<typeof homeRange>[0]) => { const range = homeRange(period, "Europe/Tirane", now); return [range.from, range.to]; };
+  expect(span("yesterday")).toEqual(["2026-11-10T23:00:00.000Z", "2026-11-11T23:00:00.000Z"]);
+  expect(span("week")).toEqual(["2026-11-08T23:00:00.000Z", "2026-11-12T23:00:00.000Z"]);
+  expect(span("month")).toEqual(["2026-10-31T23:00:00.000Z", "2026-11-12T23:00:00.000Z"]);
+  expect(span("last_month")).toEqual(["2026-09-30T22:00:00.000Z", "2026-10-31T23:00:00.000Z"]);
+  // On a Monday the week is that day alone; on the 1st last month is the whole previous month.
+  expect(homeRange("week", "Europe/Tirane", new Date("2026-11-09T10:00:00Z")).firstDay).toBe("2026-11-09");
+  expect(homeRange("last_month", "Europe/Tirane", new Date("2026-01-01T10:00:00Z")).firstDay).toBe("2025-12-01");
 });
 
 it("writes added counts and money only when there is something", () => {

@@ -2,7 +2,7 @@ import { getRequestUser } from "@/lib/auth/request";
 import { requireBusinessAccess } from "@/lib/tenant/access";
 import { loadDashboardProfile } from "@/lib/dashboard/profile/service";
 import { dashboardLanguage, translator } from "@/lib/dashboard/language/core";
-import { HOME_PERIODS, type HomeCard, type HomeModuleLink, type HomePeriod } from "@/lib/home/model";
+import { homePeriod, type HomeCard, type HomeModuleLink, type HomePeriod } from "@/lib/home/model";
 import { loadHomeModules } from "@/lib/home/summary";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
   const url = new URL(request.url);
   const period = url.searchParams.get("period") ?? "today";
-  if (!(HOME_PERIODS as readonly string[]).includes(period)) return json({ error: "Periudhë e pavlefshme." }, 400);
+  if (homePeriod(period) !== period) return json({ error: "Periudhë e pavlefshme." }, 400);
   const user = await getRequestUser(request);
   if (!user) return json({ error: "Hyr përsëri në llogari." }, 401);
   const access = await requireBusinessAccess(user.id, url.searchParams.get("slug") ?? "");

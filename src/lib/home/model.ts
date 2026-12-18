@@ -1,24 +1,50 @@
 import { zonedParts } from "@/lib/calendar/model";
 import { dayBoundary, shiftDate } from "@/lib/business-assistant/briefing-model";
 
-/** Kreu: the period the numbers cover. */
-export const HOME_PERIODS = ["today", "7", "30", "90", "365"] as const;
-export type HomePeriod = (typeof HOME_PERIODS)[number];
-export const HOME_PERIOD_LABELS: Record<HomePeriod, string> = { today: "Sot", "7": "7 ditë", "30": "30 ditë", "90": "90 ditë", "365": "12 muaj" };
-export const homePeriod = (value: unknown): HomePeriod => (HOME_PERIODS as readonly string[]).includes(String(value)) ? value as HomePeriod : "today";
-export const periodDays = (period: HomePeriod) => (period === "today" ? 1 : Number(period));
+/** Kreu: the calendar periods the numbers cover, in the business's time. */
+export const HOME_PERIODS = ["today", "yesterday", "week", "month", "last_month"] as const;
+/** Rolling periods asked for by app versions already installed; accepted, no longer offered. */
+const LEGACY_PERIODS = ["7", "30"] as const;
+export type HomePeriod = (typeof HOME_PERIODS)[number] | (typeof LEGACY_PERIODS)[number];
+export const HOME_PERIOD_LABELS: Record<HomePeriod, string> = {
+  today: "Sot", yesterday: "Dje", week: "Këtë javë", month: "Këtë muaj", last_month: "Muajin e kaluar", "7": "7 ditë", "30": "30 ditë",
+};
+export const homePeriod = (value: unknown): HomePeriod =>
+  ([...HOME_PERIODS, ...LEGACY_PERIODS] as readonly string[]).includes(String(value)) ? value as HomePeriod : "today";
 
-/** From the start of the period's first day (in the business's time) to now,
+/** The first day (inclusive) and the day after the last (exclusive) of a period, as dates. */
+function periodDates(period: HomePeriod, today: string): { first: string; end: string } {
+  const tomorrow = shiftDate(today, 1);
+  const monthStart = `${today.slice(0, 8)}01`;
+  switch (period) {
+    case "today": return { first: today, end: tomorrow };
+    case "yesterday": return { first: shiftDate(today, -1), end: today };
+    // The week starts on Monday.
+    case "week": return { first: shiftDate(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7)), end: tomorrow };
+    case "month": return { first: monthStart, end: tomorrow };
+    case "last_month": return { first: `${shiftDate(monthStart, -1).slice(0, 8)}01`, end: monthStart };
+    default: return { first: shiftDate(today, 1 - Number(period)), end: tomorrow };
+  }
+}
+
+/** The period from the start of its first day to the start of the day after its last (in the business's time),
  * plus today and tomorrow, for the bookings card. */
 export function homeRange(period: HomePeriod, timezone: string, now: Date) {
   const today = zonedParts(now, timezone).date;
+  const { first, end } = periodDates(period, today);
   return {
-    from: dayBoundary(shiftDate(today, 1 - periodDays(period)), timezone),
+    from: dayBoundary(first, timezone),
+    to: dayBoundary(end, timezone),
+    firstDay: first,
+    endDay: end,
     todayFrom: dayBoundary(today, timezone),
     tomorrowFrom: dayBoundary(shiftDate(today, 1), timezone),
     dayAfterFrom: dayBoundary(shiftDate(today, 2), timezone),
   };
 }
+
+/** Whole days from a date to today, both included. */
+export const daysSince = (first: string, today: string) => Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86400000) + 1;
 
 export type HomeCard = {
   id: string; label: string; icon: string; href: string;
