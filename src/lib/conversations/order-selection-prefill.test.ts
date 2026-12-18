@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSelection, emptySelection, hasChoices, selectionInput } from "./order-selection-prefill";
+import { checkSelection, checkSelections, emptySelection, hasChoices, selectionInput } from "./order-selection-prefill";
 import type { OrderProduct } from "@/lib/products/order-products";
 
 const puzzle: OrderProduct = {
@@ -77,5 +77,30 @@ describe("selectionInput", () => {
     expect(selectionInput(puzzle).fields.map((f) => f.key)).toEqual(["name", "age", "gift"]);
     expect(hasChoices(puzzle)).toBe(true);
     expect(hasChoices({ ...puzzle, variants: undefined, declared: undefined })).toBe(false);
+  });
+});
+
+describe("checkSelections", () => {
+  const plain: OrderProduct = { id: "p2", name: "Kornizë", price: 800, currency: "ALL", unit: null, image: null, sendsToWebsite: false };
+  it("checks each answer against its own item, so two items of one product keep their own choices", () => {
+    const out = checkSelections([puzzle, puzzle, null], { items: [
+      { item: 2, variant: sure({ id: "v-a3" }), options: [], addons: [], fields: [sure({ key: "name", value: "Era" })] },
+      { item: 1, variant: sure({ id: "v-a3" }), options: [], addons: [], fields: [sure({ key: "name", value: "Ani" })] },
+    ] });
+    expect(out[0]?.fields.name?.value).toBe("Ani");
+    expect(out[1]?.fields.name?.value).toBe("Era");
+    expect(out[2]).toBeNull();
+  });
+  it("drops answers for items not asked, repeated items and empty picks", () => {
+    const out = checkSelections([puzzle, null], { items: [
+      { item: 1, variant: sure({ id: "v-a4" }), options: [], addons: [], fields: [] },
+      { item: 1, variant: sure({ id: "v-a3" }), options: [], addons: [], fields: [] },
+      { item: 2, variant: sure({ id: "v-a3" }), options: [], addons: [], fields: [] },
+      { item: 3, variant: sure({ id: "v-a3" }), options: [], addons: [], fields: [] },
+      { item: 1.5, variant: sure({ id: "v-a3" }), options: [], addons: [], fields: [] },
+    ] });
+    expect(out.map((s) => s?.variantId?.value ?? null)).toEqual(["v-a4", null]);
+    expect(checkSelections([puzzle], { items: [{ item: 1, variant: { id: "v-a4", sure: false, evidence: "" }, options: [], addons: [], fields: [] }] })).toEqual([null]);
+    expect(checkSelections([puzzle, plain], null)).toEqual([null, null]);
   });
 });

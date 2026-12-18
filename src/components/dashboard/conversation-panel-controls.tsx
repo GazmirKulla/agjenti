@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDashboardTranslator } from "@/components/dashboard/language";
 import { productCurrencyLabel } from "@/lib/products/currencies";
+import { placePrefillItems, type ItemSlot, type ShownItems } from "./order-prefill-lines";
 
 async function post(url: string, body: object) {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -14,7 +15,10 @@ type PrefillField = { value: string; source: "agjenti" | "biseda" | "kanali"; ev
 type DiscountKind = "per_item" | "order" | "percent";
 type PrefillData = { fields: Partial<Record<string, PrefillField>>; productName: string | null; missing: string[]; workflowFields: string[]; scanned: number;
   /** The discount the business offered the customer in the conversation, with its words (order form). */
-  discount?: { kind: DiscountKind; value: number; evidence: string } | null };
+  discount?: { kind: DiscountKind; value: number; evidence: string } | null;
+  /** Every item of the order the conversation names (order form); the first is also in fields.product_id and fields.quantity. */
+  items?: PrefillItem[] };
+type PrefillItem = { productId: PrefillField; quantity: PrefillField | null; productName: string | null };
 const discountKinds: Record<DiscountKind, string> = { per_item: "Për copë", order: "Për porosinë", percent: "Përqindje (%)" };
 
 /** What comes off the items, as the server will compute it (the server's figure is the one saved). */
@@ -45,6 +49,14 @@ function usePrefill(base: string, form: "order" | "booking" | "customer", active
     return () => controller.abort();
   }, [base, form, active, round]);
   return { ...state, reload: () => setRound((value) => value + 1) };
+}
+
+/** The order's items from a reading; a reading without the list gives the one product of its fields. */
+function prefillItems(data: PrefillData | null): PrefillItem[] {
+  if (!data) return [];
+  if (data.items) return data.items;
+  const product = data.fields.product_id;
+  return product ? [{ productId: product, quantity: data.fields.quantity ?? null, productName: data.productName }] : [];
 }
 
 /** "Po lexoj bisedën…", what was filled and what is still missing. */
@@ -569,7 +581,9 @@ function lineBody(line: OrderLine) {
 
 /** Search, product, variant, declared choices and quantity of one order item. */
 function OrderLineEditor(props: {
-  base: string; open: boolean; index: number; count: number; line: OrderLine; fields: PrefillData["fields"];
+  base: string; open: boolean; index: number; count: number; line: OrderLine;
+  /** The item the conversation names for this line, marked while the line still holds it. */
+  item?: PrefillItem;
   /** The order's currency, when the owner chose one other than the products' own. */
   currency: string;
   onChange: (update: (line: OrderLine) => OrderLine) => void; onRemove?: () => void;
@@ -602,11 +616,11 @@ function OrderLineEditor(props: {
   const measure = selected?.unit ?? null;
   const { total, currency: lineCurrency } = linePrice({ ...line, product: selected ?? null }, props.currency);
   const other = Boolean(selected && props.currency && props.currency !== selected.currency);
-  const first = props.index === 0;
+  const fromChat = props.item && props.item.productId.value === line.productId ? props.item : undefined;
   return (
     <fieldset className="smart-form-group">
       <legend>{props.count > 1 ? `${t("Artikulli")} ${props.index + 1}` : t("Çfarë porositet")}</legend>
-      <SmartLabel label="Produkti" field={first ? props.fields.product_id : undefined} wide>
+      <SmartLabel label="Produkti" field={fromChat?.productId} wide>
         <input className="field" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Kërko produktin")} aria-label={t("Kërko produktin")} />
         <select className="field" value={line.productId} required
           onChange={(e) => {
@@ -637,7 +651,7 @@ function OrderLineEditor(props: {
         <DeclaredInputs base={base} declared={selected.declared} variantExternalId={variant?.externalId ?? null}
           currency={other ? props.currency : selected.currency} otherCurrency={other} selection={line.selection} onChange={(selection) => onChange((current) => ({ ...current, selection }))} />
       )}
-      <SmartLabel label={measure ? `${t("Sasia")} (${measure})` : "Sasia"} field={first ? props.fields.quantity : undefined}>
+      <SmartLabel label={measure ? `${t("Sasia")} (${measure})` : "Sasia"} field={fromChat?.quantity && fromChat.quantity.value === line.quantity ? fromChat.quantity : undefined}>
         <input className="field" type="number" inputMode={measure ? "decimal" : "numeric"} min={measure ? 0.001 : 1} max={measure ? 100000 : 999} step={measure ? 0.001 : 1}
           value={line.quantity} placeholder="1" onChange={(e) => {
             const quantity = e.target.value;
@@ -721,22 +735,23 @@ export function ManualOrderForm(props: {
   const [values, setValues] = useState(initial);
   const [lines, setLines] = useState<OrderLine[]>(() => [newLine(props.productId ?? "", props.productId ? String(props.quantity) : "", props.productName)]);
   useApplyPrefill(prefill.data, { name: "name", phone: "phone", city: "city", address: "address", note: "note" }, setValues, initial);
-  // The conversation's product and quantity fill the first item, unless the owner already changed it.
-  const [firstInitial] = useState({ productId: props.productId ?? "", quantity: props.productId ? String(props.quantity) : "" });
-  const setFirstLine = useCallback<React.Dispatch<React.SetStateAction<typeof firstInitial>>>((update) => {
-    setLines((current) => {
-      const [first, ...rest] = current;
-      const before = { productId: first.productId, quantity: first.quantity };
-      const next = typeof update === "function" ? update(before) : update;
-      if (next.productId === before.productId && next.quantity === before.quantity) return current;
-      const changed = next.productId !== before.productId;
-      return [{ ...first, ...next, ...(changed ? { variantId: "", selection: emptySelection(), product: null, chosenName: null } : {}) }, ...rest];
-    });
-  }, []);
-  useApplyPrefill(prefill.data, { productId: "product_id", quantity: "quantity" }, setFirstLine, firstInitial);
+  // The items the conversation names fill the lines, item n into line n, except lines the owner already changed.
+  const shownItems = useRef<ShownItems>(lines[0].productId ? { [lines[0].key]: { productId: lines[0].productId, quantity: lines[0].quantity } } : {});
+  const items = prefillItems(prefill.data);
   useEffect(() => {
-    const name = prefill.data?.productName;
-    if (name) setLines((current) => [{ ...current[0], chosenName: current[0].chosenName ?? name }, ...current.slice(1)]);
+    if (!items.length) return;
+    const names = new Map(items.map((item) => [item.productId.value, item.productName]));
+    setLines((current) => {
+      const placed = placePrefillItems(current, items.map((item): ItemSlot => ({ productId: item.productId.value, quantity: item.quantity?.value ?? "" })), shownItems.current, {
+        slot: (line) => ({ productId: line.productId, quantity: line.quantity }),
+        fill: (line, item) => line && line.productId === item.productId ? { ...line, quantity: item.quantity, chosenName: line.chosenName ?? names.get(item.productId) ?? null }
+          : { ...newLine(item.productId, item.quantity, names.get(item.productId) ?? null), ...(line ? { key: line.key } : {}) },
+        max: MAX_ORDER_LINES,
+      });
+      shownItems.current = placed.shown;
+      return placed.lines;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- applies once per reading
   }, [prefill.data]);
   // The discount: read from the conversation (the owner sees its words) or typed; the owner's change always wins.
   const [discount, setDiscount] = useState<{ kind: DiscountKind | ""; value: string; evidence: string; touched: boolean }>({ kind: "", value: "", evidence: "", touched: false });
@@ -836,7 +851,7 @@ export function ManualOrderForm(props: {
       >
         <PrefillStatus prefill={prefill} />
         {lines.map((line, index) => (
-          <OrderLineEditor key={line.key} base={base} open={open} index={index} count={lines.length} line={line} fields={fields} currency={orderCurrency}
+          <OrderLineEditor key={line.key} base={base} open={open} index={index} count={lines.length} line={line} item={items[index]} currency={orderCurrency}
             onChange={updateLine(line.key)}
             onRemove={lines.length > 1 ? () => setLines((current) => current.filter((l) => l.key !== line.key)) : undefined} />
         ))}

@@ -55,7 +55,9 @@ export const selectionContract = z.object({
   addons: z.array(pick({ id: z.string() })),
   fields: z.array(pick({ key: z.string(), value: z.string() })),
 });
-export const selectionSchema = modelJsonSchema(selectionContract);
+/** One reading for every item of the order: each answer names the item ("item", from 1) it is for. */
+export const selectionsContract = z.object({ items: z.array(selectionContract.extend({ item: z.number().int() })) });
+export const selectionSchema = modelJsonSchema(selectionsContract);
 
 type Raw = Record<string, unknown>;
 const list = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter((x): x is Raw => Boolean(x) && typeof x === "object") : []);
@@ -109,6 +111,24 @@ export function checkSelection(product: OrderProduct, raw: unknown): PrefillSele
     const field = fields.find((f) => f.key === entry.key);
     const value = field ? fieldValue(field, text(entry.value, 2000)) : "";
     if (field && value && !out.fields[field.key]) out.fields[field.key] = picked(value, entry);
+  }
+  return out;
+}
+
+/**
+ * The answers of one reading for several items, each checked against its own item's product. An answer for an
+ * item that was not asked, or a second answer for the same item, is dropped. Returns a selection per asked item (null when empty).
+ */
+export function checkSelections(products: (OrderProduct | null)[], raw: unknown): (PrefillSelection | null)[] {
+  const out: (PrefillSelection | null)[] = products.map(() => null);
+  const seen = new Set<number>();
+  for (const entry of list(raw && typeof raw === "object" ? (raw as Raw).items : null)) {
+    const index = typeof entry.item === "number" && Number.isInteger(entry.item) ? entry.item - 1 : -1;
+    const product = products[index];
+    if (!product || seen.has(index)) continue;
+    seen.add(index);
+    const selection = checkSelection(product, entry);
+    out[index] = emptySelection(selection) ? null : selection;
   }
   return out;
 }
