@@ -122,3 +122,30 @@ validation limits above.
 - **Title failure reason codes:** not exercised, because no title failed.
 - **Light theme and a true 375 px viewport:** not re-checked in the authenticated session.
 - **Backup:** unverified (see the register).
+
+## Owner acceptance follow-up (18 Dec, signed in as the Zana owner)
+
+**Defect found and fixed:** a Source «Porosia #1060» opened order #1097, the first row, with #1097's edit controls.
+- **Cause:** the shared list (`record-browser.tsx`) fell back to the first visible row.
+- **Fixed in `56671fe4`** (deployed, Coolify Success 3 min 28 s, build `eUP8clgPlMl-p9u0gbnxK`).
+
+**Checked in production as the owner after the deploy** (no order was changed)
+
+| Check | Result |
+|---|---|
+| Source #1060 clicked in its conversation opens #1060 | PASS |
+| The direct `?order=` link opens #1060 | PASS |
+| Reload keeps #1060 | PASS |
+| An unknown id, a Filiz order's id and a malformed id each show «Regjistrimi nuk u gjet», with only the close button and no edit controls | PASS |
+| The list without a link opens nothing | PASS |
+| Desktop: a row on page 1 (#1095) and a row on page 2 (#1083) each open exactly that order | PASS |
+| Phone width | **NOT VERIFIED**: the Chrome extension disconnected before this check. The layout code is unchanged. |
+
+## Backlog (not scheduled)
+
+- **Customer Sources lead to a missing page.**
+  - The Assistant's customer citation links to `/b/<slug>/customers/<id>`, and no such route exists, so the page is not
+    found.
+  - This fails safely: no other customer is shown.
+  - The fix needs a customer record page or deep link (a product decision); it was deliberately not built in this cycle.
+  - Source: `src/lib/business-assistant/entity-readers.ts` (customer cite `href`).
