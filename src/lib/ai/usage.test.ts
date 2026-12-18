@@ -113,3 +113,58 @@ it("never sends a request the guard refuses", async () => {
   await expect(guardAiRequests("b", refuse, () => meteredFetch(inner)("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }))).rejects.toThrow("budget_exhausted");
   expect(inner).not.toHaveBeenCalled();
 });
+
+/** T0 (business-assistant/planner-stream.ts): a streamed Responses body is metered once, from its terminal event. */
+const sse = (events: unknown[], end = "") => new Response(events.map(e => `event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`).join("") + end,
+  { status: 200, headers: { "content-type": "text/event-stream; charset=utf-8" } });
+const terminal = (type: string) => ({ type, response: { model: "gpt-5", status: type.slice(9), usage: { input_tokens: 40, output_tokens: 7, input_tokens_details: { cached_tokens: 32 } } } });
+const created = { type: "response.created", response: { model: "gpt-5", status: "in_progress", usage: null } };
+const delta = { type: "response.output_text.delta", delta: "{\"a\":" };
+
+it("meters a streamed response once, from its terminal event, while the caller reads the same stream", async () => {
+  const { guardAiRequests } = await import("./usage");
+  for (const type of ["response.completed", "response.incomplete", "response.failed"]) {
+    mocks.rpc.mockClear();
+    const ends: unknown[] = [];
+    const guard = async () => async (end: unknown) => { ends.push(end); };
+    await guardAiRequests("b", guard, async () => {
+      const response = await meteredFetch(async () => sse([created, delta, delta, terminal(type)], "data: [DONE]\n\n"))("https://api.openai.com/v1/responses", { method: "POST", body: "{}" });
+      expect(await response.text()).toContain(type); // the caller's stream is whole
+    });
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenCalledWith("record_ai_usage_attributed", expect.objectContaining({ p_business: "b", p_model: "gpt-5", p_input: 40, p_output: 7, p_cached: 32 }));
+    expect(ends).toEqual([{ model: "gpt-5", input: 40, output: 7, cached: 32 }]);
+  }
+});
+
+it("a stream that ends without a terminal event records nothing and is reported as possibly billed without an answer", async () => {
+  const { guardAiRequests } = await import("./usage");
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const ends: unknown[] = [];
+  await guardAiRequests("b", async () => async (end: unknown) => { ends.push(end); }, async () => {
+    await (await meteredFetch(async () => sse([created, delta]))("https://api.openai.com/v1/responses", { method: "POST", body: "{}" })).text();
+  });
+  expect(mocks.rpc).not.toHaveBeenCalled();
+  expect(ends).toEqual(["no_response"]);
+  error.mockRestore();
+});
+
+it("a streamed body: a malformed data line is skipped, the first terminal event with measured usage counts once, unknown usage never counts", async () => {
+  const { guardAiRequests } = await import("./usage");
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const run = async (body: Response) => {
+    mocks.rpc.mockClear();
+    const ends: unknown[] = [];
+    await guardAiRequests("b", async () => async (end: unknown) => { ends.push(end); }, async () => {
+      await (await meteredFetch(async () => body)("https://api.openai.com/v1/responses", { method: "POST", body: "{}" })).text();
+    });
+    return { ends, calls: mocks.rpc.mock.calls.length };
+  };
+  const later = { type: "response.completed", response: { model: "gpt-5", usage: { input_tokens: 999, output_tokens: 999 } } };
+  expect(await run(sse([created, terminal("response.completed"), later], "data: {not json\n\n"))).toEqual({ ends: [{ model: "gpt-5", input: 40, output: 7, cached: 32 }], calls: 1 });
+  expect(await run(new Response("data: {not json\n\n" + `data: ${JSON.stringify(terminal("response.completed"))}\n\n`, { headers: { "content-type": "text/event-stream" } })))
+    .toEqual({ ends: [{ model: "gpt-5", input: 40, output: 7, cached: 32 }], calls: 1 });
+  for (const usage of [undefined, null, "40", {}, { input_tokens: "40", output_tokens: 7 }, { input_tokens: 40 }])
+    expect(await run(sse([created, { type: "response.completed", response: { model: "gpt-5", usage } }]))).toEqual({ ends: ["no_response"], calls: 0 });
+  error.mockRestore();
+});

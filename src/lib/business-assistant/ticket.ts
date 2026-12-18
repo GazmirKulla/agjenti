@@ -20,7 +20,9 @@ export type Access = {
    * the panel's own checks (readers.ts). Request-scoped; never persisted or included in model input. */
   session?: { slug: string; request: Request; timing?: TurnTiming;
     /** Progressive Verified Data (read-data.ts): this request's switch, language, transport counts and stream writer. */
-    data?: ReadDataSession };
+    data?: ReadDataSession;
+    /** T0 (planner-stream.ts, ASSISTANT_PLANNER_STREAM): the planner's model request is received as a stream. Internal only. */
+    plannerStream?: boolean };
 };
 /** The confirmation the Assistant encrypts into a token for the owner; it opens only for the same user and business before it expires. */
 export type Ticket = {

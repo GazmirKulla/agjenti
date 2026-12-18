@@ -95,10 +95,60 @@ const MISSING_RECHECK_MS = 10 * 60_000;
 /** PostgREST: the function is not in its schema cache. */
 const missingFunction = (error: { code?: string; message?: string }) => error.code === "PGRST202" || /could not find the function/i.test(error.message ?? "");
 
+/** Response stream events that end a response and carry it whole, with its usage (Responses API). */
+const TERMINAL_EVENTS = new Set(["response.completed", "response.incomplete", "response.failed"]);
+
+/** A usage block with both token counts as numbers: anything else is unknown usage, never zero. */
+const measuredUsage = (usage: unknown) => !!usage && typeof usage === "object"
+  && ["input_tokens", "output_tokens"].every(key => Number.isFinite((usage as Record<string, unknown>)[key]));
+
+/**
+ * The usage of a streamed response (text/event-stream): the response carried by its first terminal event with measured
+ * usage, read as the stream arrives. Reading stops at that event (a later terminal event is not counted again), so the
+ * stream's own end, a broken connection or an abort after it cannot lose or delay the measurement. A stream that ends,
+ * breaks or is aborted before one, or whose terminal event has no measured usage, throws: the request is then reported
+ * as possibly billed without an answer ("no_response") and nothing is recorded, never zero tokens as usage.
+ */
+export async function streamedBody(response: Response): Promise<unknown> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("stream_without_usage");
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const terminal = (line: string): unknown => {
+    if (!line.startsWith("data:")) return null;
+    try {
+      const event = JSON.parse(line.slice(5).trimStart()) as { type?: unknown; response?: { usage?: unknown } };
+      if (typeof event.type !== "string" || !TERMINAL_EVENTS.has(event.type) || !event.response) return null;
+      if (!measuredUsage(event.response.usage)) throw new Error("stream_without_usage");
+      return event.response;
+    } catch (error) {
+      if (error instanceof Error && error.message === "stream_without_usage") throw error;
+      return null; // not a JSON event (e.g. [DONE])
+    }
+  };
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r\n|\r|\n/);
+      buffer = done ? "" : lines.pop() ?? "";
+      for (const line of lines) {
+        const found = terminal(line);
+        if (found) return found;
+      }
+      if (done) throw new Error("stream_without_usage");
+    }
+  } finally {
+    // This copy is no longer needed; the caller's own copy of the stream is unaffected.
+    reader.cancel().catch(() => undefined);
+  }
+}
+
 async function record(businessId: string, response: Response, path: string, attribution: Attribution): Promise<Usage> {
   let body: unknown = null;
-  if (response.headers.get("content-type")?.includes("application/json"))
-    body = await response.json().catch(() => null);
+  const type = response.headers.get("content-type") ?? "";
+  if (type.includes("application/json")) body = await response.json().catch(() => null);
+  else if (type.includes("text/event-stream")) body = await streamedBody(response);
   else await response.body?.cancel().catch(() => undefined);
   const usage = usageFrom(body);
   const totals = { p_business: businessId, p_model: usage.model, p_input: usage.input, p_output: usage.output, p_cached: usage.cached };

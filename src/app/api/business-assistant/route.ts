@@ -131,6 +131,9 @@ async function respond(request: Request, timing: TurnTiming, seen: Seen) {
       dashboardLanguage(body?.language), seen.started, dataReaders(process.env.ASSISTANT_STREAM_DATA_READERS));
     // Attached only when admitted: with the switch off the request's `access` is exactly today's.
     if (readData.on) { access.session!.data = readData; seen.data = readData; }
+    // T0 (planner-stream.ts): the planner's own model request as a stream, for JSON and streamed answers alike. Internal:
+    // the owner's answer and its transport are unchanged. Same values and closed default as ASSISTANT_STREAM.
+    if (dataAdmitted(streamRollout(process.env.ASSISTANT_PLANNER_STREAM), membership.admin)) access.session!.plannerStream = true;
     if (streamEligible({ rollout: streamRollout(process.env.ASSISTANT_STREAM), admin: membership.admin, accept: request.headers.get("accept"),
       contentType: request.headers.get("content-type"), body })) {
       // Phase 1 (M1): statuses of the turn's real steps, then today's answer as the terminal event. Only this request's

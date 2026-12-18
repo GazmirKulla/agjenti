@@ -48,6 +48,7 @@ import { searchBlocks } from "./search-blocks";
 import { MAX_BLOCKS, PREFERRED_BLOCKS, narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
 import { allowed, dispositionCounts, eligibility, emitUnit, isReadDataReader, unitsOf, withReadData, type ReadResult, type ReadUnit } from "./read-data";
+import { streamedPlannerCall, type PlannerStreamRecord } from "./planner-stream";
 import OpenAI from "@/lib/ai/openai";
 import type { ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
 import { randomUUID } from "node:crypto";
@@ -292,6 +293,8 @@ type Planning = {
   calls: PlannerCall[];
   /** Progressive Verified Data (read-data.ts): the allowlisted readings whose datasets this request collected, in order. */
   readUnits: ReadUnit[];
+  /** T0 (planner-stream.ts): per planner call received as a stream, when the first answer character and delta arrived. */
+  streamed?: PlannerStreamRecord[];
   /** Why planning stopped without an answer, as a code (never text): set where it gives up, recorded by trackPlanning. */
   failure?: { reason: string; issues?: ContractIssue[]; kind?: string; restriction?: true };
   /** A proposal of this turn could prepare, save or execute (handleProposal): no partial answer is made after it. */
@@ -658,7 +661,10 @@ async function askModel(planning: Planning, client: OpenAI, attempt: number): Pr
         },
       };
       sent = request; begun = performance.now();
-      return client.responses.create(request);
+      // T0 (planner-stream.ts): the same request received as a stream, read to the same final response; internal only.
+      return access.session?.plannerStream
+        ? streamedPlannerCall(client, request, begun, record => (planning.streamed ??= []).push(record))
+        : client.responses.create(request);
     }).finally(() => recordCall(call, sent, begun));
     recordCall(call, sent, begun, response);
     planning.usage.calls++;
@@ -1346,7 +1352,9 @@ function trackPlanning(planning: Planning, answered: boolean | null, ms: number)
     // Analytics and other datasets on the turn: shapes and sizes only, never values.
     datasets: Object.values(readers.datasets).map(d => [d.shape, JSON.stringify(d).length]),
     // Generative UI: datasets offered on the last answer call and what became of the composition (codes only).
-    presentation: planning.offered ? { offered: planning.offered.length, outcome: planning.presentation ?? null } : null }));
+    presentation: planning.offered ? { offered: planning.offered.length, outcome: planning.presentation ?? null } : null,
+    // T0 (planner-stream.ts): per streamed call [first answer character ms, first delta ms, deltas, deltas equal the text].
+    ...(planning.streamed ? { stream: planning.streamed.map(r => [r.firstAnswerMs ?? null, r.firstDeltaMs ?? null, r.deltas, r.matched]) } : {}) }));
 }
 
 /** P0-3: the owner's text of a partial answer. Fixed server text: it says what the reply is, never what the request meant. */
