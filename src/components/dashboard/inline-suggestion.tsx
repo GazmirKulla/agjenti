@@ -102,6 +102,8 @@ export function useInlineSuggestion(here: { businessId: string; conversationId: 
 }
 
 const keep = (e: React.MouseEvent) => e.preventDefault();
+/** Lines of a suggestion the box shows before "Shiko të plotë" is offered. */
+const GHOST_LINES = 3;
 
 /**
  * The message box as the one place the suggested reply appears: ghost text behind the owner's own text, read whole in
@@ -125,8 +127,11 @@ export function InlineSuggestionField(props: {
   const caretToEnd = useRef(false);
   /** The owner opened the whole reply in the box. */
   const [expanded, setExpanded] = useState(false);
-  /** The reply does not fit the box as it is (collapsed), and its full height. */
-  const [fit, setFit] = useState({ overflow: false, height: 0 });
+  /**
+   * The reply's full height (box padding included), the height of GHOST_LINES lines in this box, and whether the reply
+   * is taller than that (only then is "Shiko të plotë" offered).
+   */
+  const [fit, setFit] = useState({ overflow: false, height: 0, limit: 0 });
   // The box's width decides how many lines the suggestion takes.
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -165,11 +170,12 @@ export function InlineSuggestionField(props: {
     if (!el || !ghost) return;
     ghost.style.width = `${el.clientWidth}px`;
     if (!open) ghost.scrollTop = el.scrollTop;
+    // The ghost is as tall as its text (up to the box), so its scroll height is the reply's own height.
     const height = ghost.scrollHeight;
-    setFit((prev) => {
-      const overflow = open ? prev.overflow : height - ghost.scrollTop > ghost.clientHeight + 1;
-      return prev.overflow === overflow && prev.height === height ? prev : { overflow, height };
-    });
+    const style = getComputedStyle(el);
+    const limit = Math.ceil(GHOST_LINES * parseFloat(style.lineHeight) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
+    const overflow = height > limit + 1;
+    setFit((prev) => prev.overflow === overflow && prev.height === height && prev.limit === limit ? prev : { overflow, height, limit });
   }, [value, visible, suggestion, width, open]);
 
   function readSelection() {
@@ -216,7 +222,9 @@ export function InlineSuggestionField(props: {
           rows={1}
           maxLength={props.textarea.maxLength}
           placeholder={visible ? "" : props.textarea.placeholder}
-          style={open ? { minHeight: `min(${fit.height}px, var(--ui-composer-preview-max))` } : undefined}
+          // Shown: up to GHOST_LINES lines of the reply; opened in full: all of it, up to the box's preview limit.
+          style={!visible || !fit.height ? undefined : open ? { minHeight: `min(${fit.height}px, var(--ui-composer-preview-max))` }
+            : { minHeight: `${Math.min(fit.height, fit.limit)}px` }}
           aria-describedby={visible ? "composer-suggestion" : undefined}
           onChange={(e) => {
             props.onValue(e.target.value);
