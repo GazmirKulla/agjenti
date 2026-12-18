@@ -21,7 +21,7 @@ import { instagramReplyWindow } from "@/lib/instagram/window";
 export const AUTO_SUGGESTION_CAPABILITY = "customer.reply_suggestion_auto";
 
 /** The model budget of automatic suggestions, per business and Europe/Tirane day (ai_budget_overrides can change it). */
-export const AUTO_SUGGESTION_BUDGET = { scope: "inbox.reply_suggestion_auto", defaultDailyMicroUsd: 500_000, ttlSeconds: 120 } as const;
+export const AUTO_SUGGESTION_BUDGET = { scope: "inbox.reply_suggestion_auto", defaultDailyMicroUsd: 100_000, ttlSeconds: 120 } as const;
 
 export function autoSuggestionEnabled(businessId: string, setting: string | undefined = process.env.INBOX_AUTO_SUGGESTION) {
   return (setting ?? "").split(",").map(id => id.trim()).filter(Boolean).includes(businessId);

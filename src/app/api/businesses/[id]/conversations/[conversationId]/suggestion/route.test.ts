@@ -7,7 +7,7 @@ vi.mock("@/lib/conversations/transport-access", async (original) => ({
 vi.mock("@/lib/conversations/reply-suggestion", () => ({ suggestReply: m.suggest, latestValidSuggestion: m.latest }));
 vi.mock("@/lib/ai/usage", () => ({ attributeAiUsage: () => undefined, meteredRoute: <T,>(handler: T) => handler }));
 vi.mock("@/lib/tracking/ai-workload", () => ({ withAiWorkload: (code: string, work: () => unknown) => { m.workloads.push(code); return work(); } }));
-vi.mock("@/lib/conversations/auto-suggestion", () => ({ AUTO_SUGGESTION_BUDGET: { scope: "inbox.reply_suggestion_auto", defaultDailyMicroUsd: 500_000, ttlSeconds: 120 },
+vi.mock("@/lib/conversations/auto-suggestion", () => ({ AUTO_SUGGESTION_BUDGET: { scope: "inbox.reply_suggestion_auto", defaultDailyMicroUsd: 100_000, ttlSeconds: 120 },
   autoSuggestionEnabled: m.enabled, autoSuggestionState: m.state, claimAutoSuggestion: m.claim, recordAutoExit: m.exit }));
 vi.mock("@/lib/ai/budget", () => ({ withModelBudget: m.budget }));
 import { GET, POST } from "./route";
@@ -94,7 +94,7 @@ it("automatic POST: one generation, marked first, inside the automatic budget, l
   expect(await res.json()).toMatchObject({ id: "s1", basedOn: M });
   expect(m.suggest).toHaveBeenCalledTimes(1);
   expect(m.claim.mock.invocationCallOrder[0]).toBeLessThan(m.suggest.mock.invocationCallOrder[0]);
-  expect(m.budget.mock.calls[0][0]).toEqual({ businessId: BIZ, scope: "inbox.reply_suggestion_auto", defaultDailyMicroUsd: 500_000, ttlSeconds: 120 });
+  expect(m.budget.mock.calls[0][0]).toEqual({ businessId: BIZ, scope: "inbox.reply_suggestion_auto", defaultDailyMicroUsd: 100_000, ttlSeconds: 120 });
   expect(m.workloads).toEqual(["customer.reply_suggestion_auto", "customer.reply_suggestion_auto"]);
   expect(m.exit).toHaveBeenCalledWith(BIZ, CONV, M, "generated", expect.any(Number));
 });
