@@ -46,6 +46,15 @@ export async function POST(
       );
     return NextResponse.json({ ok: true });
   }
+  if (action === "pin" || action === "unpin") {
+    // Shown on Home for the whole team; only a conversation of this business.
+    const { data, error } = await service.from("conversations")
+      .update({ pinned_at: action === "pin" ? new Date().toISOString() : null })
+      .eq("id", conversationId).eq("business_id", businessId).select("id").maybeSingle();
+    if (error) return NextResponse.json({ error: "Biseda nuk u ngjit. Provo përsëri." }, { status: 500 });
+    if (!data) return NextResponse.json({ error: "Biseda nuk u gjet në këtë biznes." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  }
   if (action === "resume") {
     const result = await resumeConversation(businessId, userId, conversationId);
     return NextResponse.json("error" in result ? { error: result.error } : { ok: true }, { status: result.status });

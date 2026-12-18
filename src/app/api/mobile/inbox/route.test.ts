@@ -78,6 +78,12 @@ describe("native inbox access", () => {
     await list(req("/api/mobile/inbox?slug=shop&filter=completed&channel=x),or(id.neq.0"));
     expect(m.rows).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null });
   });
+  it("reads only the conversations pinned to Home when asked", async () => {
+    await list(req("/api/mobile/inbox?slug=shop&pinned=1"));
+    expect(m.rows).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null, pinned: true });
+    await list(req("/api/mobile/inbox?slug=shop&pinned=yes"));
+    expect(m.rows).toHaveBeenLastCalledWith({ service: true, rpc: m.used }, business, { before: null, limit: undefined, query: null });
+  });
   it("still lists conversations when what the business sells cannot be read", async () => {
     m.used.mockResolvedValueOnce({ data: null, error: { message: "down" } });
     const response = await list(req());

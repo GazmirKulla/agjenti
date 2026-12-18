@@ -121,6 +121,18 @@ describe("conversation status actions", () => {
       );
     },
   );
+  it("pins and unpins only within the requested business", async () => {
+    expect((await request("pin")).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith({ pinned_at: expect.any(String) });
+    expect((await request("unpin")).status).toBe(200);
+    expect(mocks.update).toHaveBeenLastCalledWith({ pinned_at: null });
+    expect(mocks.eq).toHaveBeenCalledWith("id", "conversation-a");
+    expect(mocks.eq).toHaveBeenCalledWith("business_id", "business-a");
+  });
+  it("does not claim a pin for a missing or other-tenant conversation", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+    expect((await request("pin")).status).toBe(404);
+  });
   it("deletes the conversation only within the requested business", async () => {
     mocks.maybeSingle
       .mockResolvedValueOnce({

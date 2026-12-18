@@ -50,7 +50,8 @@ export type HomeWork = {
   waiting?: { total: number; rows: HomeWaiting[] };
   orders?: { problems: { total: number; rows: HomeOrder[] }; latest: HomeOrder[] };
   bookings?: { timezone: string; today: HomeBooking[]; unconfirmed: { total: number; rows: HomeBooking[] }; tomorrow: number };
-  conversations?: { awaiting: HomeConversation[]; contacts: HomeConversation[]; latest: HomeConversation[] };
+  /** pinned: the conversations staff pinned to Home, newest first (absent for older servers). */
+  conversations?: { awaiting: HomeConversation[]; contacts: HomeConversation[]; latest: HomeConversation[]; pinned: HomeConversation[] };
   /** Sections that could not be read: the app says so instead of showing them as empty. */
   unavailable: HomeSection[];
 };
@@ -71,9 +72,12 @@ export function homeSections(highlighted: readonly string[], allowed: { inbox: b
 }
 
 /** The lists of conversations, each newest first; those already listed as waiting for a person are not repeated. */
+const short = (row: InboxRow): HomeConversation => ({ id: row.id, channel: row.channel, name: row.name, preview: row.preview,
+  updatedAt: row.updatedAt, avatarUrl: row.avatarUrl, awaitingReply: row.awaitingReply });
+/** At most this many pinned conversations on Home. */
+const PINNED = 20;
+
 export function conversationLists(rows: InboxRow[], waiting: ReadonlySet<string>, sellsProducts: boolean) {
-  const short = (row: InboxRow): HomeConversation => ({ id: row.id, channel: row.channel, name: row.name, preview: row.preview,
-    updatedAt: row.updatedAt, avatarUrl: row.avatarUrl, awaitingReply: row.awaitingReply });
   const left = (row: InboxRow) => Boolean(row.signals && row.signals.orders === 0 && (row.signals.phone || (!sellsProducts && row.signals.email)));
   return {
     awaiting: rows.filter((row) => row.awaitingReply === true && !waiting.has(row.id)).slice(0, ROWS).map(short),
@@ -301,8 +305,9 @@ export async function loadHomeWork(
   };
 
   const conversations = async (): Promise<NonNullable<HomeWork["conversations"]>> => {
-    const [page, people] = await Promise.all([loadInboxPage(db, id, { limit: RECENT }), waiting.catch(() => [] as HomeWaiting[])]);
-    return conversationLists(page.rows, new Set(people.map((row) => row.conversationId)), on("orders"));
+    const [page, pinned, people] = await Promise.all([loadInboxPage(db, id, { limit: RECENT }), loadInboxPage(db, id, { pinned: true, limit: PINNED }),
+      waiting.catch(() => [] as HomeWaiting[])]);
+    return { ...conversationLists(page.rows, new Set(people.map((row) => row.conversationId)), on("orders")), pinned: pinned.rows.map(short) };
   };
 
   const unavailable: HomeSection[] = [];

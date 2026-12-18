@@ -49,6 +49,8 @@ export type InboxRow = {
   updatedAt: string | null;
   /** Short-lived link to the customer's stored profile photo; null shows initials. */
   avatarUrl: string | null;
+  /** Staff pinned it to Home (shared by the business's team). */
+  pinned: boolean;
 };
 
 type SignalRow = {
@@ -114,7 +116,7 @@ export function inboxQuery(raw: unknown): string | null {
   return text.length >= 2 ? text : null;
 }
 
-type InboxScope = { query?: string | null; channel?: "instagram" | "whatsapp" | null; ids?: string[] | null };
+type InboxScope = { query?: string | null; channel?: "instagram" | "whatsapp" | null; ids?: string[] | null; pinned?: boolean };
 async function readInboxRows(db: SupabaseClient, businessId: string, options: InboxScope & { before?: PageCursor | null; limit: number }) {
   const { limit } = options;
   // Search: the name or username on the channel, the last message, or the saved customer's name, username or phone.
@@ -130,12 +132,13 @@ async function readInboxRows(db: SupabaseClient, businessId: string, options: In
   let read = db
     .from("conversations")
     .select(
-      "id,channel,status,last_message_preview,last_message_at,unread_count,participant_display_name,participant_username,participant_avatar_path,participant_avatar_checked_at,customers(business_id,display_name,username)",
+      "id,channel,status,pinned_at,last_message_preview,last_message_at,unread_count,participant_display_name,participant_username,participant_avatar_path,participant_avatar_checked_at,customers(business_id,display_name,username)",
     )
     .eq("business_id", businessId)
     .eq("customers.business_id", businessId);
   if (options.channel) read = read.eq("channel", options.channel);
   if (options.ids) read = read.in("id", options.ids);
+  if (options.pinned) read = read.not("pinned_at", "is", null);
   if (query) {
     const like = `*${query}*`;
     read = read.or([`participant_display_name.ilike.${like}`, `participant_username.ilike.${like}`, `last_message_preview.ilike.${like}`,
@@ -173,6 +176,7 @@ async function readInboxRows(db: SupabaseClient, businessId: string, options: In
       signals: known?.signals ?? null,
       updatedAt: typeof row.last_message_at === "string" ? row.last_message_at : null,
       avatarUrl: participantAvatarUrl(businessId, row.id, row.participant_avatar_path, row.participant_avatar_checked_at),
+      pinned: Boolean(row.pinned_at),
     };
   });
   return { rows, next: (data ?? []).length > limit && last ? cursorOf(last.last_message_at ?? null, last.id) : null };
@@ -237,6 +241,7 @@ export type ThreadConversation = {
   name: string;
   handle: string;
   avatarUrl: string | null;
+  pinned: boolean;
 };
 
 /** Null when the conversation is not in this business. */
@@ -244,7 +249,7 @@ export async function loadThreadConversation(db: SupabaseClient, businessId: str
   const { data, error } = await db
     .from("conversations")
     .select(
-      "id,channel,status,last_inbound_at,customer_id,instagram_participant_id,participant_display_name,participant_username,participant_avatar_path,participant_avatar_checked_at,customers(business_id,display_name,username,phone,created_at,updated_at)",
+      "id,channel,status,pinned_at,last_inbound_at,customer_id,instagram_participant_id,participant_display_name,participant_username,participant_avatar_path,participant_avatar_checked_at,customers(business_id,display_name,username,phone,created_at,updated_at)",
     )
     .eq("business_id", businessId)
     .eq("customers.business_id", businessId)
@@ -273,6 +278,7 @@ export async function loadThreadConversation(db: SupabaseClient, businessId: str
     }),
     handle: username ? `@${username}` : data.channel === "whatsapp" ? "WhatsApp" : "Instagram",
     avatarUrl: participantAvatarUrl(businessId, data.id, data.participant_avatar_path, data.participant_avatar_checked_at),
+    pinned: Boolean(data.pinned_at),
   };
 }
 

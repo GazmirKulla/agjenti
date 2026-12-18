@@ -86,6 +86,7 @@ export function mobileThread(conversation: ThreadConversation, messages: ThreadM
       channel: conversation.channel,
       replyWindow: conversation.channel === "instagram" ? instagramReplyWindow(conversation.last_inbound_at) : "standard",
       pauseReason: conversation.status === "paused" ? pauseReason : null,
+      pinned: conversation.pinned,
     },
     // Only a customer of this business; never foreign PII from the join.
     customer: {

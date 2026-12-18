@@ -8,7 +8,7 @@ import type { ShipmentView } from "@/lib/couriers/shipments";
 const all = { inbox: true, orders: true, bookings: true };
 const signals = (value: Partial<NonNullable<InboxRow["signals"]>> = {}) => ({ phone: false, email: false, orders: 0, customer: false, ...value });
 const chat = (id: string, value: Partial<InboxRow> = {}): InboxRow => ({ id, channel: "instagram", status: "active", name: id, preview: "…", unread: 0,
-  awaitingReply: false, signals: signals(), updatedAt: "2026-12-14T10:00:00Z", avatarUrl: null, ...value });
+  awaitingReply: false, signals: signals(), updatedAt: "2026-12-14T10:00:00Z", avatarUrl: null, pinned: false, ...value });
 
 it("puts what the business works with after the agent and the waiting customers", () => {
   expect(homeSections(["products", "orders"], all)).toEqual(["agent", "waiting", "orders", "conversations"]);

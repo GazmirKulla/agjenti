@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 /**
  * One page of the Inbox (newest first). `?before=<next>` reads the page after it; `?q=` searches it; `?filter=` and
- * `?channel=` narrow it. The first page says which filters fit the business (`filters`).
+ * `?channel=` narrow it; `?pinned=1` reads only the conversations pinned to Home. The first page says which filters fit the business (`filters`).
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -26,6 +26,7 @@ export async function GET(request: Request) {
       ...(filter ? { filter } : {}),
       ...(ids ? { ids } : {}),
       ...(channel === "instagram" || channel === "whatsapp" ? { channel } : {}),
+      ...(url.searchParams.get("pinned") === "1" ? { pinned: true } : {}),
       limit: Number(url.searchParams.get("limit")) || undefined,
       query: url.searchParams.get("q"),
     });
