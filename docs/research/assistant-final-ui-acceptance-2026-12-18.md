@@ -139,7 +139,7 @@ validation limits above.
 | An unknown id, a Filiz order's id and a malformed id each show «Regjistrimi nuk u gjet», with only the close button and no edit controls | PASS |
 | The list without a link opens nothing | PASS |
 | Desktop: a row on page 1 (#1095) and a row on page 2 (#1083) each open exactly that order | PASS |
-| Phone width | **NOT VERIFIED**: the Chrome extension disconnected before this check. The layout code is unchanged. |
+| Phone width (375 px, owner session in a same-origin frame, since the Chrome window would not narrow) | **PASS**: 10 cards; tapping #1094 opens #1094 full screen with its own controls; «‹ Kthehu te lista» is 44 px and closes it; the #1060 link opens #1060; overflow 0 |
 
 ## Backlog (not scheduled)
 
