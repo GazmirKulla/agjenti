@@ -130,9 +130,6 @@ export default async function OrdersPage({
     readShipments(access.business.id, (orders ?? []).filter(o => !o.external_system).map(o => o.id)).catch(() => new Map<string, ShipmentView>()),
     isOwner(access.business.id, user.id).catch(() => false),
   ]);
-  // Whether the agent registers a confirmed order or only collects it for staff (server-owned policy).
-  const policy = await createServiceSupabase().from("business_automation_policies").select("local_orders").eq("business_id", access.business.id).maybeSingle();
-  const localOrders = policy.error ? null : policy.data?.local_orders === true;
   const { data: business } = await createServiceSupabase().from("businesses").select("product_fields").eq("id", access.business.id).maybeSingle();
   const productFields = readBusinessFields(business?.product_fields);
 
@@ -147,10 +144,6 @@ export default async function OrdersPage({
           <Link className="btn btn-ghost" href={`/b/${slug}/orders/settings`}><Icon name="settings" size={16} />Cilësimet</Link>
         </div>
       </PageHeading>
-      {localOrders !== null && <p className="muted-copy mb-3">
-        Si sillet Agjenti me porositë.{" "}
-        <Link className="inline-link" href={`/b/${slug}/orders/settings#order-intake`}>Ndrysho →</Link>
-      </p>}
       <RecordBrowser
         listTitle="Të gjitha porositë"
         placeholder="Kërko numër porosie ose klient…"
