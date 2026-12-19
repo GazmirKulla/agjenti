@@ -125,10 +125,10 @@ function withUnit(field: BusinessField | undefined, value: string) {
 }
 /** Each active variant's own price by its chosen values ("A3 - 48 copëza" → 2700; "80 cm, Ahu" for two choices),
  * for the server to write where the reply placed that variant's price slot. A variant without a price takes base. */
-export function variantPrices(variants: ProductVariant[], fields: BusinessField[], base: number | null): Record<string, number> {
+export function variantPrices(variants: ProductVariant[], fields: BusinessField[], base: number | null | ((variant: ProductVariant) => number | null)): Record<string, number> {
   const byKey = new Map(fields.map(f => [f.key, f]));
   return Object.fromEntries(variants.filter(v => v.is_active).flatMap(v => {
-    const price = v.price_amount ?? base;
+    const price = typeof base === "function" ? base(v) : v.price_amount ?? base;
     const name = Object.entries(v.options).map(([key, value]) => withUnit(byKey.get(key), value)).join(", ");
     return typeof price === "number" && Number.isFinite(price) ? [[name, price]] : [];
   }));

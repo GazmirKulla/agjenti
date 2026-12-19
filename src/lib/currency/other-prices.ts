@@ -5,6 +5,9 @@
  * rule is in the database (product_price_in, order_addon_amount_in), which checks every order.
  */
 export type OtherPrices = Record<string, number>;
+/** What a price slot in another currency writes ([[price@EUR:id]], [[price@EUR:id:name]]): the product's own price
+ * (or its variants' range) and each slot name's, all the business's own numbers in that currency. */
+export type CurrencyPrices = { price?: number; price_max?: number; variants?: Record<string, number> };
 
 const MAX_CURRENCIES = 5;
 const CODE = /^[A-Z]{3}$/;

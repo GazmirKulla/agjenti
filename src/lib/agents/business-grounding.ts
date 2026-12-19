@@ -6,10 +6,10 @@ import { rankKnowledge } from "@/lib/catalogs/source-ranking";
 import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { effectiveSelling, readProductSelling, readSelling, sellsBy, type ProductSelling, type Selling, type SellingMode } from "@/lib/products/selling";
-import { choiceDetails, choiceLists, namedChoiceFields, variantGroupName, variantGroups, variantPresentation, type ProductVariant } from "@/lib/products/variants";
+import { choiceDetails, choiceLists, namedChoiceFields, variantGroupName, variantGroups, variantPresentation, variantPrices, type ProductVariant } from "@/lib/products/variants";
 import { effectivePrice } from "@/lib/products/effective-price";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
-import { addonPriceIn, productCurrencies, unitPriceIn } from "@/lib/currency/other-prices";
+import { addonPriceIn, productCurrencies, unitPriceIn, type CurrencyPrices } from "@/lib/currency/other-prices";
 import type { LinkedSpec } from "@/lib/integrations/linked-catalog";
 import { productPhotos } from "@/lib/products/photos";
 import { effectiveQuantity, productStockFact, stockFact } from "@/lib/products/stock";
@@ -48,11 +48,18 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   extras?: string;
   /**
    * The business's own prices in other currencies, grouped as variants by the price in that currency, e.g.
-   * "EUR: Formati [A4 - 24 | A4 - 54]: 25; Formati A3: 30; Kompozim: +6". The order
+   * "EUR: Formati [A4 - 24 | A4 - 54] (#3): 25; Formati A3: 30; Kompozim: +6". The order
    * is in one currency: in one of these only when the customer pays in it. Never converted: an item without a price
    * here cannot be ordered in that currency.
    */
   otherCurrencies?: string;
+  /**
+   * The price behind each slot in another currency ([[price@EUR:id]], [[price@EUR:id:name]]): the product's own
+   * (price, and price_max for a range of its variants), present only when every variant has one; and each variant's
+   * name and each otherCurrencies entry of several ("#3"). Entry names never repeat another currency's, so a slot
+   * read against the wrong currency is refused, not priced.
+   */
+  otherCurrencyPrices?: Record<string, CurrencyPrices>;
   /** Present only when the item is not simply available (reserved or rented); sold items are never read. */
   availability?: "reserved" | "rented";
   /** Only for counted stock: "në gjendje", "në gjendje vetëm për disa zgjedhje" or "ka mbaruar". Never a count. */
@@ -71,18 +78,45 @@ const groundedSelling = (selling: Selling | null): { selling?: GroundedSelling }
   ...(selling.secondary ? { secondary: selling.secondary } : {}), ...(selling.link && sellsBy(selling, "website") ? { link: selling.link } : {}) } } : {};
 type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null; external_spec?: unknown;
   image_url?: string | null; photos?: unknown; other_prices?: unknown };
-/** The product's prices in each other currency it has, in words: its own price or each variant's, then its extras'. */
+/**
+ * The product's prices in each other currency it has: in words (its own price or each variant's, then its extras'),
+ * and the amounts behind its price slots in that currency. Entries of several variants are named on from `taken`
+ * (the names already used in the product's own currency), so every entry name of the product is its own.
+ */
 function otherCurrencyDetails(row: { price_amount?: number | null; price_mode?: string | null; currency?: string | null; other_prices?: unknown; external_spec?: unknown },
-  variants: ProductVariant[], fields: BusinessField[]): string {
+  variants: ProductVariant[], fields: BusinessField[], taken: Set<string>): { text: string; prices: Record<string, CurrencyPrices> } {
+  const prices: Record<string, CurrencyPrices> = {};
+  let next = 1;
+  const entryName = () => {
+    while (taken.has(`#${next}`)) next++;
+    taken.add(`#${next}`);
+    return `#${next}`;
+  };
   const pricing = { currency: row.currency ?? null, basePrice: orderablePrice({ price_amount: row.price_amount ?? null, currency: row.currency ?? null, price_mode: row.price_mode }), otherPrices: row.other_prices };
   const addons = row.external_spec && typeof row.external_spec === "object" && Array.isArray((row.external_spec as { addons?: unknown }).addons)
     ? (row.external_spec as { addons: { name?: unknown; price?: unknown; prices?: unknown }[] }).addons : [];
-  return productCurrencies(pricing, variants).slice(1).map(code => {
+  const text = productCurrencies(pricing, variants).slice(1).map(code => {
     // Grouped as in variants, by the price in this currency: one that differs here is its own entry.
+    const priceIn = (v?: ProductVariant) => unitPriceIn(pricing, v, code);
+    const slots: CurrencyPrices = {};
+    const own = variants.length ? variantPrices(variants, fields, v => priceIn(v)) : {};
     const items = variants.length
-      ? variantGroups(variants.filter(v => unitPriceIn(pricing, v, code) !== null), v => String(unitPriceIn(pricing, v, code)))
-        .map(group => `${variantGroupName(group, fields)}: ${unitPriceIn(pricing, group[0], code)}`)
-      : [unitPriceIn(pricing, undefined, code)].flatMap(price => price === null ? [] : [String(price)]);
+      ? variantGroups(variants.filter(v => priceIn(v) !== null), v => String(priceIn(v))).map(group => {
+        const price = priceIn(group[0])!;
+        const slot = group.length > 1 ? entryName() : "";
+        if (slot) own[slot] = price;
+        return `${variantGroupName(group, fields)}${slot ? ` (${slot})` : ""}: ${price}`;
+      })
+      : [priceIn()].flatMap(price => price === null ? [] : [String(price)]);
+    // The product's own slot in this currency: its price, or its variants' range when every active one has a price here.
+    const active = variants.filter(v => v.is_active);
+    const amounts = variants.length ? active.map(v => priceIn(v)) : [priceIn()];
+    if (amounts.length && amounts.every(amount => amount !== null)) {
+      const low = Math.min(...amounts as number[]), high = Math.max(...amounts as number[]);
+      Object.assign(slots, { price: low }, high !== low ? { price_max: high } : {});
+    }
+    if (Object.keys(own).length) slots.variants = own;
+    if (Object.keys(slots).length) prices[code] = slots;
     const extras = addons.flatMap(a => {
       if (typeof a.name !== "string" || typeof a.price !== "number") return [];
       const price = addonPriceIn({ price: a.price, prices: a.prices }, pricing.currency, code);
@@ -90,6 +124,7 @@ function otherCurrencyDetails(row: { price_amount?: number | null; price_mode?: 
     });
     return items.length ? `${code}: ${[...items, ...extras].join("; ")}` : "";
   }).filter(Boolean).join(" | ");
+  return { text, prices };
 }
 /** A linked product's paid extras in words, with the variants each is offered for. */
 function extraDetails(spec: unknown, variants: ProductVariant[], currency: string): string {
@@ -149,8 +184,10 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   // then carries the variants' real range; each variant's own price stays in variants.
   const { price_max, ...price } = effectivePrice({ price_amount: listed.price_amount ?? null, currency: listed.currency ?? null, price_mode: listed.price_mode, price_max: listed.price_max }, own);
   const shown = own.length ? { ...listed, ...price, ...(price_max !== null || listed.price_max !== undefined ? { price_max } : {}) } : listed;
-  const otherCurrencies = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, choiceFields);
-  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(Object.keys(pricesByVariant).length ? { variantPrices: pricesByVariant } : {}), ...(choices ? { choices } : {}), ...(personalization.length ? { personalization } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
+  const other = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, choiceFields,
+    new Set(Object.keys(pricesByVariant)));
+  const otherCurrencies = other.text;
+  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(Object.keys(other.prices).length ? { otherCurrencyPrices: other.prices } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(Object.keys(pricesByVariant).length ? { variantPrices: pricesByVariant } : {}), ...(choices ? { choices } : {}), ...(personalization.length ? { personalization } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
     ...(selling.selling ? selling : (agent_orders === false ? { ordering: "information_only" as const } : {})), ...(photos ? { photos } : {}) };
 }
 /**

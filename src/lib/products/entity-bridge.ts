@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { foldText, type ConversationStatePayload } from "@/lib/workflows/state";
 import { matchingCatalogNames } from "./match-name";
 import { slotPriceText } from "./pricing";
+import type { CurrencyPrices } from "@/lib/currency/other-prices";
 import { validValue, type FieldType } from "@/lib/workflows/context";
 
 export type ReferenceProduct = { id: string; name: string; sku?: string | null; price_amount?: number | null; currency?: string | null; price_mode?: "fixed" | "from" | "range" | "request";
@@ -89,30 +90,48 @@ export function renderProductReferences(text: string, catalog: readonly Referenc
 
 /** The catalog price where the reply placed a [[price:id]] slot: the server writes every price, the model only
  * places it, and only where the customer needs it (a name slot alone is just the name). An unknown id, or a
- * malformed slot, never reaches the customer as an identifier. */
-export function renderPriceSlots(text: string, catalog: readonly (ReferenceProduct & { variantPrices?: Record<string, number> })[]) {
-  // A variant's price: [[price:id:name]] with the variant's name exactly as the product's variantPrices give it.
-  // A name that is not one of them is not guessed at (Zana Store, 2026-12-10: every format got the product's price).
+ * malformed slot, never reaches the customer as an identifier. [[price@EUR:id]] and [[price@EUR:id:name]] write the
+ * business's own price in that currency (otherCurrencyPrices); one it does not have is refused, never converted. */
+export function renderPriceSlots(text: string, catalog: readonly (ReferenceProduct & { variantPrices?: Record<string, number>; otherCurrencyPrices?: Record<string, CurrencyPrices> })[]) {
   const spaced = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
-  const variantPrice = (id: string, name: string) => {
+  /** The item and, for a currency other than its own, that currency's prices; undefined for the item's own. */
+  const priced = (id: string, code: string | undefined) => {
     const item = catalog.find(p => p.id === id);
-    const prices = item?.variantPrices ?? {};
+    const own = item?.currency?.trim().toUpperCase();
+    const asked = code?.trim().toUpperCase();
+    if (!item || !own) return null;
+    if (!asked || asked === own) return { item, currency: item.currency!.trim(), other: undefined };
+    return { item, currency: asked, other: item.otherCurrencyPrices?.[asked] ?? {} };
+  };
+  // A variant's price: [[price:id:name]] with the variant's name exactly as the product's variantPrices give it (or,
+  // in another currency, as that currency's variants give it). A name that is not one of them is not guessed at
+  // (Zana Store, 2026-12-10: every format got the product's price).
+  const variantPrice = (id: string, name: string, code?: string) => {
+    const found = priced(id, code);
+    const prices = (found?.other ? found.other.variants : found?.item.variantPrices) ?? {};
     const key = Object.keys(prices).find(candidate => spaced(candidate) === spaced(name));
-    if (!item || key === undefined || !item.currency?.trim()) return UNVERIFIED_SLOTS.price;
-    return `${prices[key]} ${item.currency.trim()}`;
+    if (!found || key === undefined) return UNVERIFIED_SLOTS.price;
+    return `${prices[key]} ${found.currency}`;
   };
   // Slots listed one after the other that all say the same amount say it once (Zana Store, 2026-12-13: "2, 4, 6 dhe
   // 8: 1200 ALL, 1200 ALL, 1200 ALL dhe 1200 ALL"). Only a comma or a short joining word stands between them.
-  const slot = "\\[\\[\\s*price\\s*:\\s*[^\\]\\[\\s:]+\\s*:\\s*[^\\]\\[]+?\\s*\\]\\]";
-  const prices = (part: string) => [...part.matchAll(/\[\[\s*price\s*:\s*([^\]\[\s:]+)\s*:\s*([^\]\[]+?)\s*\]\]/g)].map(match => variantPrice(match[1], match[2]));
+  const variantSlot = /\[\[\s*price\s*(?:@\s*([A-Za-z]{3})\s*)?:\s*([^\]\[\s:]+)\s*:\s*([^\]\[]+?)\s*\]\]/g;
+  const slot = "\\[\\[\\s*price\\s*(?:@\\s*[A-Za-z]{3}\\s*)?:\\s*[^\\]\\[\\s:]+\\s*:\\s*[^\\]\\[]+?\\s*\\]\\]";
+  const prices = (part: string) => [...part.matchAll(variantSlot)].map(match => variantPrice(match[2], match[3], match[1]));
   const once = text.replace(new RegExp(`${slot}(?:(?:,[ \\t]*|[ \\t]+)(?:\\p{L}{1,4}[ \\t]+)?${slot})+`, "gu"), run => {
     const amounts = prices(run);
     return amounts.every(amount => amount === amounts[0]) ? amounts[0] : run;
   });
-  const variantText = once.replace(/\[\[\s*price\s*:\s*([^\]\[\s:]+)\s*:\s*([^\]\[]+?)\s*\]\]/g, (_slot, id: string, name: string) => variantPrice(id, name));
-  return variantText.replace(/\[\[?\s*price\s*:\s*([^\]\[\s,;.!?()]+)\s*\]?\]?/g, (_slot, id: string) => {
-    const item = catalog.find(p => p.id === id);
-    if (!item) return UNVERIFIED_SLOTS.price;
+  const variantText = once.replace(variantSlot, (_slot, code: string | undefined, id: string, name: string) => variantPrice(id, name, code));
+  return variantText.replace(/\[\[?\s*price\s*(?:@\s*([A-Za-z]{3})\s*)?:\s*([^\]\[\s,;.!?()]+)\s*\]?\]?/g, (_slot, code: string | undefined, id: string) => {
+    const found = priced(id, code);
+    if (!found) return catalog.some(p => p.id === id) && !code ? "sipas kërkesës" : UNVERIFIED_SLOTS.price;
+    if (found.other) {
+      const { price, price_max } = found.other;
+      if (price === undefined) return UNVERIFIED_SLOTS.price;
+      return price_max !== undefined && price_max !== price ? `${price}–${price_max} ${found.currency}` : `${price} ${found.currency}`;
+    }
+    const item = found.item;
     return slotPriceText({ ...item, price_amount: item.price_amount ?? null, currency: item.currency ?? null }) ?? "sipas kërkesës";
   });
 }

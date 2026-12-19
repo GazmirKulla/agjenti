@@ -2,6 +2,8 @@
 
 Data: 13 dhjetor 2026. Statusi: **plan, pa implementim**. Pronari e la për më vonë; nis vetëm me kërkesën e tij.
 
+19 dhjetor: me kërkesën e pronarit u bë vetëm slot-i me monedhë për çmimin e vetë biznesit (hapi 3, pa kursin); shih `fazat-e-agjentit.md`.
+
 Faza: 1, Informacione (`fazat-e-agjentit.md`).
 
 ## Problemi

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exactBusinessAnswer, projectBusinessGrounding, readBusinessGrounding, readResult, type BusinessGrounding, type GroundedProduct } from "./business-grounding";
 import { rankKnowledge } from "@/lib/catalogs/source-ranking";
-import { renderPriceSlots } from "@/lib/products/entity-bridge";
+import { renderPriceSlots, UNVERIFIED_SLOTS } from "@/lib/products/entity-bridge";
 
 const products: GroundedProduct[] = [
   { id: "a", name: "Libri", price_amount: 20, currency: "EUR" },
@@ -170,10 +170,67 @@ it("groups the variants with one price, and in another currency apart where that
   const product = (await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"])).products.records[0];
   expect(product).toMatchObject({
     variants: "Formati [A4 - 24 | A4 - 54 | A4 - 96] (#1): 2200 ALL; Formati A3 - 48: 2700 ALL",
-    otherCurrencies: "EUR: Formati [A4 - 24 | A4 - 54]: 23; Formati A4 - 96: 24; Formati A3 - 48: 28",
+    otherCurrencies: "EUR: Formati [A4 - 24 | A4 - 54] (#2): 23; Formati A4 - 96: 24; Formati A3 - 48: 28",
     variantPrices: { "A4 - 24": 2200, "A4 - 54": 2200, "A4 - 96": 2200, "A3 - 48": 2700, "#1": 2200 },
+    otherCurrencyPrices: { EUR: { price: 23, price_max: 28, variants: { "A4 - 24": 23, "A4 - 54": 23, "A4 - 96": 24, "A3 - 48": 28, "#2": 23 } } },
   });
   expect(renderPriceSlots("A4, 24, 54 ose 96 copëza: [[price:p1:#1]]; 96: [[price:p1:A4 - 96]]", [product])).toBe("A4, 24, 54 ose 96 copëza: 2200 ALL; 96: 2200 ALL");
+});
+
+describe("a price slot in another currency", () => {
+  // Zana Store, 2026-12-19: asked in Serbian for the price list in euro, the agent said "here are the prices in euro"
+  // and gave lek: the slot wrote only the product's own currency, though every puzzle has its own euro price.
+  const variant = (format: string, price: number, eur?: number) => ({ product_id: "p1", options: { format }, sku: null, price_amount: price, ...(eur === undefined ? {} : { other_prices: { EUR: eur } }), is_active: true });
+  const productWith = async (variants: unknown[], product: Record<string, unknown> = {}) => {
+    const tables: Record<string, unknown> = {
+      products: { data: [{ id: "p1", name: "Puzzle", price_amount: 2200, price_mode: "from", currency: "ALL", item_kind: "product", ...product }], count: 1, error: null },
+      businesses: { data: { product_fields: [{ key: "format", label: "Formati", type: "select", variant: true }] }, error: null },
+      product_variants: { data: variants, error: null },
+    };
+    const from = (table: string) => {
+      const query: Record<string, unknown> = {};
+      Object.assign(query, { select: () => query, eq: () => query, neq: () => query, order: () => query, limit: async () => tables[table], maybeSingle: async () => tables[table] });
+      return query;
+    };
+    return (await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"])).products.records[0];
+  };
+  const zana = () => productWith([variant("32×22 - 24", 2200, 25), variant("32×22 - 54", 2200, 25), variant("40×30 - 48", 2700, 30), variant("40×30 - 108", 2700, 30)]);
+
+  it("writes the business's own price in that currency for an entry, a variant and the product", async () => {
+    const product = await zana();
+    expect(product.otherCurrencies).toBe("EUR: Formati [32×22 - 24 | 32×22 - 54] (#3): 25; Formati [40×30 - 48 | 40×30 - 108] (#4): 30");
+    expect(renderPriceSlots("• 32×22: [[price@EUR:p1:#3]]\n• 40×30: [[price@EUR:p1:#4]]", [product])).toBe("• 32×22: 25 EUR\n• 40×30: 30 EUR");
+    expect(renderPriceSlots("108: [[price@EUR:p1:40×30 - 108]]; nga [[price@EUR:p1]]", [product])).toBe("108: 30 EUR; nga 25–30 EUR");
+    expect(renderPriceSlots("[[price @ eur : p1 : #3]]", [product])).toBe("25 EUR");
+    // The slot without a currency is unchanged.
+    expect(renderPriceSlots("[[price:p1:#1]] / [[price:p1]]", [product])).toBe("2200 ALL / 2200–2700 ALL");
+    expect(renderPriceSlots("[[price@ALL:p1:#2]]", [product])).toBe("2700 ALL");
+  });
+
+  it("says equal amounts listed one after another once, in that currency too", async () => {
+    const product = await zana();
+    expect(renderPriceSlots("24 ose 54: [[price@EUR:p1:32×22 - 24]], [[price@EUR:p1:32×22 - 54]]", [product])).toBe("24 ose 54: 25 EUR");
+  });
+
+  it("refuses, never converts, a price the business has not set in that currency", async () => {
+    const product = await zana();
+    // An entry name from the product's own currency is not one of the euro entries: refused, not priced.
+    expect(renderPriceSlots("[[price@EUR:p1:#1]]", [product])).toBe(UNVERIFIED_SLOTS.price);
+    expect(renderPriceSlots("[[price@USD:p1]]", [product])).toBe(UNVERIFIED_SLOTS.price);
+    expect(renderPriceSlots("[[price@USD:p1:32×22 - 24]]", [product])).toBe(UNVERIFIED_SLOTS.price);
+    // One variant without a euro price: the others keep theirs, but the product has no euro price of its own.
+    const partial = await productWith([variant("32×22 - 24", 2200, 25), variant("40×30 - 48", 2700)]);
+    expect(partial.otherCurrencies).toBe("EUR: Formati 32×22 - 24: 25");
+    expect(renderPriceSlots("[[price@EUR:p1:32×22 - 24]]", [partial])).toBe("25 EUR");
+    expect(renderPriceSlots("[[price@EUR:p1:40×30 - 48]]", [partial])).toBe(UNVERIFIED_SLOTS.price);
+    expect(renderPriceSlots("[[price@EUR:p1]]", [partial])).toBe(UNVERIFIED_SLOTS.price);
+  });
+
+  it("gives a product without variants its own price in that currency", async () => {
+    const product = await productWith([], { price_amount: 3500, price_mode: "fixed", other_prices: { EUR: 38 } });
+    expect(product).toMatchObject({ otherCurrencies: "EUR: 38", otherCurrencyPrices: { EUR: { price: 38 } } });
+    expect(renderPriceSlots("[[price@EUR:p1]] ose [[price:p1]]", [product])).toBe("38 EUR ose 3500 ALL");
+  });
 });
 
 it("gives the agent the business's own fields and each variant with its price", async () => {
