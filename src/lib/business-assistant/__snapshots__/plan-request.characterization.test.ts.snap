@@ -27,7 +27,7 @@ exports[`a pending workflow is shown as the draft 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "042d655da0d2985d",
+      "hash": "a3729e51fbf0647e",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -86,7 +86,7 @@ exports[`a workflow change with unsaved editor changes 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "6af70b830165ca26",
+      "hash": "cb58867fadb01b82",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -116,7 +116,7 @@ exports[`a workflow change with unsaved editor changes 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "4f009fc45da508d4",
+      "hash": "45357a7d2a272e30",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -174,7 +174,7 @@ exports[`a workflow draft without its automation is repaired 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "04c088126f472954",
+      "hash": "51679b41e1246f39",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -204,7 +204,7 @@ exports[`a workflow draft without its automation is repaired 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "92f1df3c4d39f489",
+      "hash": "8814e3bbe1cd480a",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -268,7 +268,7 @@ exports[`an operation plan with authored content is reviewed and prepared 1`] = 
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -305,7 +305,7 @@ exports[`an operation with authored content is reviewed first 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -342,7 +342,7 @@ exports[`an unregistered operation is repaired 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -368,7 +368,7 @@ exports[`an unregistered operation is repaired 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "b860a97d654ef84f",
+      "hash": "fb8b23f4c03505ec",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -426,7 +426,7 @@ exports[`an update does not find its row 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -474,7 +474,7 @@ exports[`an update finds its row 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -510,7 +510,7 @@ exports[`configuration_apply invalid on every attempt 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -536,7 +536,7 @@ exports[`configuration_apply invalid on every attempt 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "e05edc1f77ce6fc0",
+      "hash": "3ef20b2590c7a9c5",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -567,7 +567,7 @@ exports[`configuration_apply invalid on every attempt 1`] = `
     },
     {
       "attemptsRemaining": 2,
-      "hash": "7ce5d56fc22b38f1",
+      "hash": "435db63a634d90b8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -598,7 +598,7 @@ exports[`configuration_apply invalid on every attempt 1`] = `
     },
     {
       "attemptsRemaining": 1,
-      "hash": "ff690145c337a1ab",
+      "hash": "730056213339637c",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -640,7 +640,7 @@ exports[`configuration_apply repaired once, then valid 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -666,7 +666,7 @@ exports[`configuration_apply repaired once, then valid 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "c0a4e1e99bcec710",
+      "hash": "be0de384eda3da99",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -697,7 +697,7 @@ exports[`configuration_apply repaired once, then valid 1`] = `
     },
     {
       "attemptsRemaining": 2,
-      "hash": "2b17cf22173cb8f0",
+      "hash": "3d87aa38c5dbbd0d",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -752,7 +752,7 @@ exports[`configuration_apply sets the request on a workflow step 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "92a23884a94f2ed8",
+      "hash": "fccf174d79c58142",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -789,7 +789,7 @@ exports[`configuration_apply the review asks a question 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -815,7 +815,7 @@ exports[`configuration_apply the review asks a question 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "c1afcc5d815a907f",
+      "hash": "0473d30a9bcd9932",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -870,7 +870,7 @@ exports[`configuration_apply with authored content asks for review 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -907,7 +907,7 @@ exports[`configuration_apply without steps 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -933,7 +933,7 @@ exports[`configuration_apply without steps 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "287a09b47425a19a",
+      "hash": "06c482af7817fe14",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -996,7 +996,7 @@ exports[`configuration_resume runs the renewed plan 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1033,7 +1033,7 @@ exports[`configuration_resume the review asks a question 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1083,7 +1083,7 @@ exports[`configuration_resume with authored content asks for review 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1120,7 +1120,7 @@ exports[`configuration_resume without a plan 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1146,7 +1146,7 @@ exports[`configuration_resume without a plan 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "17de26267c85ec5c",
+      "hash": "53e3612e3cdfd358",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1195,7 +1195,7 @@ exports[`five searches use every attempt 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1221,7 +1221,7 @@ exports[`five searches use every attempt 1`] = `
     },
     {
       "attemptsRemaining": 3,
-      "hash": "e78cb56a08eb05f1",
+      "hash": "cb04623dec10ade7",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1264,7 +1264,7 @@ exports[`five searches use every attempt 1`] = `
     },
     {
       "attemptsRemaining": 2,
-      "hash": "01bef5154560d2e2",
+      "hash": "5129d6465a43fc4c",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1308,7 +1308,7 @@ exports[`five searches use every attempt 1`] = `
     },
     {
       "attemptsRemaining": 1,
-      "hash": "d49e3383eb5e6244",
+      "hash": "399fa24fde5001b6",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1353,7 +1353,7 @@ exports[`five searches use every attempt 1`] = `
     },
     {
       "attemptsRemaining": 0,
-      "hash": "3aea35eee91b36cb",
+      "hash": "0cd481a79a6f4ec6",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1431,7 +1431,7 @@ exports[`one selected product is described for the model 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "7efaacdefc2e10d1",
+      "hash": "572c225a0d8361f0",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1469,7 +1469,7 @@ exports[`removing products without the products module 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "edba81d7938447dc",
+      "hash": "b1f47291dc49a4c9",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1500,7 +1500,7 @@ exports[`removing the listed products elsewhere 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "c5e7b54db8f8e5e1",
+      "hash": "b1fc63d4dfbba798",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1539,7 +1539,7 @@ exports[`removing the listed products on the catalog page 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "f829c6edd0f6b4b3",
+      "hash": "27e3c611ee990859",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1575,7 +1575,7 @@ exports[`several selected products lead the product rows 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "cd88e0a0ae32f6b6",
+      "hash": "3402ae37e185e862",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1610,7 +1610,7 @@ exports[`several selected products refuse a single-item change 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "cd88e0a0ae32f6b6",
+      "hash": "3402ae37e185e862",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1654,7 +1654,7 @@ exports[`the model's answer did not complete 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",
@@ -1690,7 +1690,7 @@ exports[`the model's answer is not JSON 1`] = `
   "sent": [
     {
       "attemptsRemaining": 4,
-      "hash": "8d1c8df868f8e0e4",
+      "hash": "b02a27266f1537d8",
       "keys": [
         "businessSettings",
         "capabilities",

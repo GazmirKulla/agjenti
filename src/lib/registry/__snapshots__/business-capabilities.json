@@ -411,6 +411,15 @@
       ],
       "description": "Open the order form (form order) or the booking form (form booking) of ONE customer conversation, filled from what that conversation says, for the owner to check and create it there: use it when the owner asks to create, make or register an order or a booking for a customer. conversationId is the conversation's id from a conversation search (or conversation_detail): find the customer's conversation first, never guess it. It saves nothing and creates nothing: the owner reviews the form and creates the order or booking with its own button, so never say an order or booking was created."
     },
+    "conversation.reply": {
+      "title": "Dërgo mesazh klientit",
+      "module": "inbox",
+      "fields": [
+        "conversationId",
+        "text"
+      ],
+      "description": "Send ONE message to a customer in their conversation, written by you from what the owner asks (\"tell X that…\", \"reply to X\", \"ask X for…\"), in the business's voice and the customer's language, ready to send as it is (no placeholders, no notes to the owner). conversationId is the conversation's id from a conversation search (or conversation_detail): find it first, never guess it; read conversation_detail when the reply depends on what the customer asked. The owner reads it on the confirmation card and sends it there: never say it was sent before that. It leaves like the owner's own message in the Inbox, so the customer agent pauses in that conversation; a conversation where the customer has not written within the channel's window (Instagram 7 days, WhatsApp 24 hours) cannot be messaged."
+    },
     "conversation.pause": {
       "title": "Ndalo agjentin në bisedë",
       "module": "inbox",
@@ -563,6 +572,7 @@
     "assistant.training.change",
     "assistant.conversation.resume",
     "assistant.conversation.form",
+    "assistant.conversation.reply",
     "assistant.conversation.pause",
     "assistant.order.reconcile",
     "assistant.order.delivery",
@@ -1826,6 +1836,25 @@
       "agent": "assistant",
       "module": "inbox",
       "label": "Hap formën e porosisë ose të takimit",
+      "entry": "requested",
+      "exits": {
+        "proposed": "neutral",
+        "answered": "neutral",
+        "clarified": "neutral",
+        "refused": "failure",
+        "failed": "failure",
+        "restricted": "neutral",
+        "executed": "success",
+        "execution_failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/tracking/assistant-events.ts"
+      ]
+    },
+    "assistant.conversation.reply": {
+      "agent": "assistant",
+      "module": "inbox",
+      "label": "Dërgo mesazh klientit",
       "entry": "requested",
       "exits": {
         "proposed": "neutral",

@@ -16,6 +16,7 @@ const reviewed: Record<string, string> = {
   "src/lib/ai/usage.ts": "after(promise) only: usage recording, safe after a disconnect",
   "src/lib/business-assistant/persistence.ts": "after(promise) only: the conversation title, already running; a refused registration is caught and the promise completes on its own",
   "src/lib/actions/operations/service.ts": "callbacks for knowledge.answer_request and conversations.learn; a plan turn executes operations only through configuration plans, which exclude both (checked below); the rest run on confirm, as JSON",
+  "src/lib/actions/operations/conversation-reply.ts": "conversation.reply sends only on confirm, as JSON; it is not a configuration operation, so a plan turn never runs it (checked below)",
   "src/lib/knowledge/commands.ts": "readSavedSource: only for a form carrying live_source_ticket (Knowledge UI); not used by the Assistant route",
   "src/lib/knowledge/request-actions.ts": "server action of the Knowledge UI (answer-question)",
   "src/lib/knowledge/source-refresh.ts": "sources.refresh operation (excluded from configuration plans) and its own routes",
@@ -43,7 +44,7 @@ describe("streaming lifecycle: after() callbacks a plan turn could register afte
   });
 
   it("configuration plans, the only writes a plan turn executes after begin, exclude the operations that schedule after() callbacks", () => {
-    for (const key of ["knowledge.answer_request", "conversations.learn", "sources.refresh"])
+    for (const key of ["knowledge.answer_request", "conversations.learn", "sources.refresh", "conversation.reply"])
       expect(configurationOperations as readonly string[]).not.toContain(key);
   });
 });

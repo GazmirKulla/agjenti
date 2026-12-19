@@ -20,6 +20,7 @@ import { decryptSecret } from "@/lib/crypto/tokens";
 import type { Ticket } from "@/lib/business-assistant/service";
 import { prepareCommunicationConfiguration } from "@/lib/agents/communication-configuration";
 import { prepareProductRemoval, executeProductRemoval, type RemovalRow } from "@/lib/products/removal";
+import { readReplyConversation, replyPreview, sendAssistantReply } from "./conversation-reply";
 import { OperationError } from "./error";
 import { applyDeliveryChange, DeliveryChangeError, prepareDeliveryChange, type PreparedDeliveryChange } from "@/lib/orders/delivery-change";
 import { attemptOutcome, CITY_REQUIRED, createShipment, prepareShipment, ShipmentError, shipmentReady, type PreparedShipment } from "@/lib/couriers/shipments";
@@ -123,6 +124,7 @@ async function readConversation(businessId: string, input: OperationInput): Prom
 
 /** How each operation reads what it acts on and checks its input against it. Operations not listed act on the business. */
 const readers: Partial<Record<OperationKey, Reader>> = {
+  "conversation.reply": (businessId, _userId, input) => readReplyConversation(businessId, input),
   "business.verify": async (_businessId, _userId, input) => {
     if (!Array.isArray(input.messages) || !input.messages.length || input.messages.length > 8 || input.messages.some(m => typeof m !== "string" || !m.trim() || m.length > 2000)) throw new OperationError("Prova kërkon 1–8 mesazhe të vlefshme.");
     return {};
@@ -344,6 +346,7 @@ export async function prepareOperation(businessId: string, userId: string, key: 
   let snapshot = current.snapshot ?? {};
   const preview = operationPreview(operation, input, snapshot, current.subject ?? actor.business.name);
   if (isSettingsOperation(operation)) snapshot = await settingsPreview(businessId, operation, input, preview);
+  if (operation === "conversation.reply") Object.assign(preview, replyPreview(current.subject ?? "", snapshot, input));
   if (operation === "order.delivery") {
     preview.fields = (snapshot.delivery as PreparedDeliveryChange).lines;
     preview.notice = "Tarifa dhe totali llogariten nga serveri sipas Dorëzimit dhe pagesës. Nëse porosia është te webi i biznesit, ndryshon vetëm kur webi e pranon.";
@@ -467,6 +470,8 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
   } else if (key === "conversation.resume") {
     const result = await resumeConversation(businessId, userId, String(input.id), Number(before.stateRevision));
     if ("error" in result) throw Error(result.error);
+  } else if (key === "conversation.reply") {
+    return sendAssistantReply(businessId, userId, prepared.requestId, input);
   } else if (key === "conversation.pause") {
     const result = await stopConversation(businessId, String(input.id), "pause", String(before.updated_at));
     if ("error" in result) throw Error(result.error);
