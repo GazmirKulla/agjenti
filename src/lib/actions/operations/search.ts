@@ -7,8 +7,9 @@ import { COUNTED_ORDER_STATUSES } from "@/lib/business-assistant/analytics/catal
 const sources = {
   plan: { table: "business_operation_plans", columns: "id,title,state,created_at,updated_at", name: "title", module: "settings", date: "updated_at" },
   order: { table: "orders", columns: "id,order_number,conversation_id,customer_id,status,total_amount,currency,created_at", name: "status", module: "orders", date: "created_at" },
-  customer: { table: "customers", columns: "id,display_name,phone,username,created_at", name: "display_name", module: "customers", date: "created_at" },
-  conversation: { table: "conversations", columns: "id,customer_id,participant_display_name,participant_username,status,channel,auto_reply,updated_at", name: "participant_display_name", module: "inbox", date: "updated_at" },
+  // A customer or a conversation is found by its name or by the account's username: many chats have only the username.
+  customer: { table: "customers", columns: "id,display_name,phone,username,created_at", name: "display_name", username: "username", module: "customers", date: "created_at" },
+  conversation: { table: "conversations", columns: "id,customer_id,participant_display_name,participant_username,status,channel,auto_reply,updated_at", name: "participant_display_name", username: "participant_username", module: "inbox", date: "updated_at" },
   training: { table: "agent_training_memories", columns: "id,kind,instruction,is_active,revision,updated_at", name: "instruction", module: "agents", date: "updated_at" },
   /** Questions customers asked that the agent's knowledge did not answer; status open waits for the owner. */
   question: { table: "knowledge_requests", columns: "id,question,status,scope,created_at,resolved_at", name: "question", module: "knowledge", date: "created_at" },
@@ -62,6 +63,18 @@ export function orderSummary(lines: OrderLine[], complete: boolean, status?: str
     // Said in words, not only by the flag: a partial count is never a business total.
     ...(complete ? {} : { partial: `Counted only the newest ${lines.length} matching orders, not all of them: these totals are not the business's totals.` }) };
 }
+/** A LIKE pattern for text anywhere in a column: %, _ and \ in it match only themselves. */
+const contains = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+/**
+ * The or() filter that finds text in the name or the username (PostgREST syntax, each value quoted so a comma or a
+ * parenthesis in it is never read as syntax). "@faqekuqe_" finds the username faqekuqe_: the @ is how it is written.
+ */
+export function nameOrUsernameFilter(name: string, username: string, text: string) {
+  const quoted = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
+  const plain = text.trim();
+  const handle = plain.replace(/^@+/, "") || plain;
+  return `${name}.ilike.${quoted(contains(plain))},${username}.ilike.${quoted(contains(handle))}`;
+}
 export function isOperationalSearch(kind: string): kind is keyof typeof sources | "channel" { return kind === "channel" || Object.hasOwn(sources, kind); }
 /** The workspace module an operational kind reads (null: the business's own channels, read for every module); undefined when it is not one. */
 export function operationalSearchModule(kind: string): string | null | undefined {
@@ -92,7 +105,9 @@ export async function searchOperations(businessId: string, userId: string, input
     let query = createServiceSupabase().from(source.table as string).select(columns, count ? { count } : undefined).eq("business_id", businessId);
     if (input.kind === "plan") query = query.eq("user_id", userId);
     if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(text)) query = query.eq("id", text);
-    else if (text.trim() && text !== "*") query = query.ilike(source.name, `%${text.trim().replace(/[\\%_]/g, "\\$&")}%`);
+    else if (text.trim() && text !== "*") query = "username" in source
+      ? query.or(nameOrUsernameFilter(source.name, source.username, text))
+      : query.ilike(source.name, contains(text.trim()));
     if (input.customer_id) query = query.eq("customer_id", input.customer_id);
     if (input.status) query = query.eq("status", input.status);
     return query;

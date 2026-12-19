@@ -21,3 +21,12 @@ it("counts the orders placed by currency, with the amount and the first and last
 it("says when it did not count every match", () => {
   expect(orderSummary([], false)).toMatchObject({ counted: 0, complete: false, firstAt: null, lastAt: null });
 });
+
+it("finds a conversation or customer by its name or its username, written with or without @", async () => {
+  const { nameOrUsernameFilter } = await import("./search");
+  expect(nameOrUsernameFilter("participant_display_name", "participant_username", " @faqekuqe_ "))
+    .toBe('participant_display_name.ilike."%@faqekuqe\\\\_%",participant_username.ilike."%faqekuqe\\\\_%"');
+  // A comma, a parenthesis or a quote stays text, never filter syntax.
+  expect(nameOrUsernameFilter("display_name", "username", 'Ana, "B" (x)'))
+    .toBe('display_name.ilike."%Ana, \\"B\\" (x)%",username.ilike."%Ana, \\"B\\" (x)%"');
+});

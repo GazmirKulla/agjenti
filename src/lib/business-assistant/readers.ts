@@ -26,6 +26,7 @@ import { collectDatasets } from "./reader-datasets";
 import { readCalculation, type CalculationArgs, type CalculationDescriptor } from "./calculation-reader";
 import { readCustomerDetail, readProductDetail, readReadiness, readWorkflow } from "./entity-readers";
 import { readFulfillmentFacts } from "./fulfillment-reader";
+import { readConversationDetail } from "./conversation-reader";
 import type { Dataset } from "@/lib/presentation/protocol";
 import { orderCountry } from "@/lib/orders/fulfillment-view";
 
@@ -360,6 +361,12 @@ const readinessReader: Reader<Record<string, never>> = {
   read: (scope) => readReadiness(entityScope(scope)),
 };
 
+/** One conversation's newest messages (conversation-reader.ts): what a customer asks, in their own words. */
+const conversationDetail: Reader<{ conversation_id: string }> = {
+  kind: "conversation_detail", module: READER_CONTRACTS.conversation_detail.module, authorize: "operation", args: READER_CONTRACTS.conversation_detail.args, about: READER_CONTRACTS.conversation_detail.about,
+  read: (scope, args) => readConversationDetail({ businessId: scope.businessId, slug: scope.slug }, args.conversation_id),
+};
+
 /** P0.4: the delivery and payment configuration with its ids and revision (fulfillment-reader.ts). */
 const fulfillment: Reader<Record<string, never>> = {
   kind: "fulfillment", module: READER_CONTRACTS.fulfillment.module, authorize: "operation", args: READER_CONTRACTS.fulfillment.args, about: READER_CONTRACTS.fulfillment.about,
@@ -374,7 +381,7 @@ const calculation: Reader<CalculationArgs> = {
     slug: scope.slug, catalogSource: scope.access.catalogSource }, args),
 };
 
-const readers = [followUps, discoveries, readings, outcomes, experience, lessons, orderDetail, analytics, calculation, productDetail, customerDetail, workflowReader, readinessReader, fulfillment] as Reader<unknown>[];
+const readers = [followUps, discoveries, readings, outcomes, experience, lessons, orderDetail, analytics, calculation, productDetail, customerDetail, conversationDetail, workflowReader, readinessReader, fulfillment] as Reader<unknown>[];
 const byKind = new Map(readers.map(r => [r.kind, r]));
 export const READER_KINDS = readers.map(r => r.kind);
 export { isReaderKind };
