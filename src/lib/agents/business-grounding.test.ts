@@ -200,10 +200,12 @@ describe("a price slot in another currency", () => {
     const product = await zana();
     expect(product.otherCurrencies).toBe("EUR: Formati [32×22 - 24 | 32×22 - 54] (#3): 25; Formati [40×30 - 48 | 40×30 - 108] (#4): 30");
     expect(renderPriceSlots("• 32×22: [[price@EUR:p1:#3]]\n• 40×30: [[price@EUR:p1:#4]]", [product])).toBe("• 32×22: 25 EUR\n• 40×30: 30 EUR");
-    expect(renderPriceSlots("108: [[price@EUR:p1:40×30 - 108]]; nga [[price@EUR:p1]]", [product])).toBe("108: 30 EUR; nga 25–30 EUR");
+    // The product's own slot, a range, only where the owner chose it (two prices are otherwise given each one).
+    const ranged = { ...product, priceDisplay: "range" as const };
+    expect(renderPriceSlots("108: [[price@EUR:p1:40×30 - 108]]; nga [[price@EUR:p1]]", [ranged])).toBe("108: 30 EUR; nga 25–30 EUR");
     expect(renderPriceSlots("[[price @ eur : p1 : #3]]", [product])).toBe("25 EUR");
     // The slot without a currency is unchanged.
-    expect(renderPriceSlots("[[price:p1:#1]] / [[price:p1]]", [product])).toBe("2200 ALL / 2200–2700 ALL");
+    expect(renderPriceSlots("[[price:p1:#1]] / [[price:p1]]", [ranged])).toBe("2200 ALL / 2200–2700 ALL");
     expect(renderPriceSlots("[[price@ALL:p1:#2]]", [product])).toBe("2700 ALL");
   });
 
@@ -370,3 +372,56 @@ it("says how each product and unbooked service is sold: its own way, else the bu
   expect(read.products.records.every(p => p.ordering === undefined)).toBe(true);
   expect(read.services.records.map(s => s.selling?.primary)).toEqual(["website", undefined]);
 });
+
+describe("the prices of a product whose variants differ in price", () => {
+  // Zana Store, 2026-12-19: a shared puzzle post and "sa kushton nje" got "Puzzle me Personazhe – 2200–2700 Lek" for
+  // two formats of 2200 and 2700: the product's own slot writes a range that hides what each format costs.
+  const variant = (format: string, price: number) => ({ product_id: "p1", options: { format }, sku: null, price_amount: price, is_active: true });
+  const productWith = async (variants: unknown[], product: Record<string, unknown> = {}) => {
+    const tables: Record<string, unknown> = {
+      products: { data: [{ id: "p1", name: "Puzzle", price_amount: 2200, price_mode: "from", currency: "ALL", item_kind: "product", ...product }], count: 1, error: null },
+      businesses: { data: { product_fields: [{ key: "format", label: "Formati", type: "select", variant: true }] }, error: null },
+      product_variants: { data: variants, error: null },
+    };
+    const from = (table: string) => {
+      const query: Record<string, unknown> = {};
+      Object.assign(query, { select: () => query, eq: () => query, neq: () => query, order: () => query, limit: async () => tables[table], maybeSingle: async () => tables[table] });
+      return query;
+    };
+    return (await readBusinessGrounding({ from } as unknown as SupabaseClient, "t", ["products"])).products.records[0];
+  };
+  const formats = (prices: number[]) => prices.flatMap((price, index) => [variant(`F${index} - a`, price), variant(`F${index} - b`, price)]);
+
+  it("gives each price up to three, whatever the owner chose, and refuses the product's range", async () => {
+    for (const chosen of [null, "range", "each"]) {
+      const product = await productWith(formats([2200, 2700]), { variant_price_display: chosen });
+      expect(product.priceDisplay).toBe("each");
+      expect(renderPriceSlots("Puzzle: [[price:p1]]", [product])).toBe(`Puzzle: ${UNVERIFIED_SLOTS.price}`);
+      expect(renderPriceSlots("32×22: [[price:p1:#1]]; 40×30: [[price:p1:#2]]", [product])).toBe("32×22: 2200 ALL; 40×30: 2700 ALL");
+    }
+    expect((await productWith(formats([1000, 2000, 3000]))).priceDisplay).toBe("each");
+  });
+
+  it("above three prices follows the owner's choice, a range by default", async () => {
+    const four = formats([1000, 2000, 3000, 4000]);
+    const automatic = await productWith(four);
+    expect(automatic.priceDisplay).toBe("range");
+    expect(renderPriceSlots("Nga [[price:p1]]; F3: [[price:p1:F3 - a]]", [automatic])).toBe("Nga 1000–4000 ALL; F3: 4000 ALL");
+    const each = await productWith(four, { variant_price_display: "each" });
+    expect(each.priceDisplay).toBe("each");
+    expect(renderPriceSlots("[[price:p1]]", [each])).toBe(UNVERIFIED_SLOTS.price);
+  });
+
+  it("leaves alone a product whose variants share one price, and one without variants", async () => {
+    const one = await productWith(formats([2200]));
+    expect(one.priceDisplay).toBeUndefined();
+    expect(renderPriceSlots("[[price:p1]]", [one])).not.toBe(UNVERIFIED_SLOTS.price);
+    expect((await productWith([])).priceDisplay).toBeUndefined();
+  });
+
+  it("counts only the variants on sale", async () => {
+    const product = await productWith([...formats([1000, 2000, 3000]), { ...variant("F9", 9000), is_active: false }]);
+    expect(product.priceDisplay).toBe("each");
+  });
+});
+

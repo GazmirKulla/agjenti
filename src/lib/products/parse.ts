@@ -41,6 +41,8 @@ export type ParsedProductFields = {
   fulfillmentMethodIds?: string[] | null;
   /** How the product is sold when it differs from the business; null follows it, undefined when the form does not carry it. */
   selling?: ProductSelling | null;
+  /** How the agent tells the variants' prices (each or range); null automatic, undefined when the form does not carry it. */
+  variantPriceDisplay?: "each" | "range" | null;
 };
 export type ParsedStock = { mode: StockMode; quantity: number | null; variants: { options: Record<string, string>; quantity: number | null }[] };
 
@@ -183,6 +185,8 @@ export function parseProductForm(
 
   const selling = form.has("selling_shown") ? parseSelling({ primary: form.get("selling_primary"), secondary: form.get("selling_secondary"), link: form.get("selling_link") }, "product") : null;
   if (selling && "error" in selling) return selling;
+  const shownDisplay = form.get("variant_price_display");
+  if (form.has("variant_price_display_shown") && shownDisplay && shownDisplay !== "each" && shownDisplay !== "range") return { error: "Zgjedhja e çmimeve të varianteve nuk është e vlefshme." };
 
   return {
     name,
@@ -204,6 +208,7 @@ export function parseProductForm(
     variants,
     stock: stock.stock,
     ...(selling ? { selling: selling.selling } : {}),
+    ...(form.has("variant_price_display_shown") ? { variantPriceDisplay: shownDisplay === "each" || shownDisplay === "range" ? shownDisplay : null } : {}),
     ...(form.has("fulfillment_shown") ? { fulfillmentMethodIds: form.get("fulfillment_scope") === "some" ? form.getAll("fulfillment_method").map(String) : null } : {}),
   };
 }

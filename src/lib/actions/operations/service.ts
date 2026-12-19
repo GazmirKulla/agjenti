@@ -33,7 +33,7 @@ import { operationActor } from "./access";
 import { fieldLabel, previewValue } from "./preview";
 import { operationCatalog, parseOperation, type OperationInput, type OperationKey } from "./catalog";
 import { changeProductLifecycle } from "@/lib/products/lifecycle";
-import { productCatalogColumns } from "@/lib/products/catalog";
+import { productCatalogColumns, type CatalogField } from "@/lib/products/catalog";
 import { createProduct, updateProduct, bulkConfigureProducts } from "@/lib/products/commands";
 import { updateCatalogField } from "@/lib/products/field-command";
 import { prepareManagedAgent, saveManagedAgent } from "@/lib/agents/manage";
@@ -108,7 +108,7 @@ async function readProduct(businessId: string, userId: string, input: OperationI
     if (Date.parse(batch.rows[0].updated_at) !== Date.parse(String(snapshot.updated_at))) throw new OperationError("Produkti ndryshoi gjatë përgatitjes. Rishqyrtoje.", "stale");
   }
   if (["product.edit", "product.field"].includes(operation) && snapshot.archived_at) throw Error("Rikthe fillimisht produktin e arkivuar.");
-  if (operation === "product.field" && !["is_active"].includes(String(input.field))) throw Error("Fushë e pavlefshme e produktit.");
+  if (operation === "product.field" && !["is_active", "variant_price_display"].includes(String(input.field))) throw Error("Fushë e pavlefshme e produktit.");
   return { snapshot, subject: String(snapshot.name) };
 }
 
@@ -277,6 +277,12 @@ async function prepareRemovalOperation(businessId: string, userId: string, opera
 /** The preview compares what is stored with what the operation sets, field by field, with the operation's warning. */
 function operationPreview(operation: OperationKey, input: OperationInput, snapshot: Record<string, unknown>, subject: string): Preview {
   const previewInput = operation === "product.field" ? { [String(input.field)]: input.value } : input;
+  // The variant price choice in the owner's words; null is automatic.
+  if (operation === "product.field" && input.field === "variant_price_display") {
+    const said = (value: unknown) => value === "each" ? "Çdo çmim" : value === "range" ? "Nga më i ulëti te më i larti" : "Automatik";
+    return { title: operationCatalog[operation].title, subject, fields: [{ label: fieldLabel("variant_price_display"), before: said(snapshot.variant_price_display), after: said(input.value) }],
+      notice: "Vlen vetëm për variantet me më shumë se 3 çmime; deri në 3, Agjenti i jep gjithmonë të gjitha." };
+  }
   const previous = operation === "calendar.settings" || operation === "agent.manage" ? (snapshot.before ?? {}) as Record<string, unknown> : operation === "business.autoreply" ? { enabled: snapshot.auto_reply } : snapshot;
   return { title: operationCatalog[operation].title, subject,
     fields: Object.entries(previewInput).filter(([field]) => !["id", "ids", "conversationId", "orderId", "revision"].includes(field)).map(([field, value]) => ({ label: fieldLabel(field), before: previewValue(previous[field]), after: previewValue(value) })),
@@ -427,7 +433,7 @@ async function executePreparedOperation(actor: CommandActor, prepared: PreparedO
     form.set("product_id", String(input.id)); form.set("updated_at", String(before.updated_at));
     checked(await updateProduct(actor, form));
   } else if (key === "product.field") {
-    checked(await updateCatalogField(actor, { id: String(input.id), field: input.field as "is_active", value: input.value as string | boolean | null, updatedAt: String(before.updated_at) }));
+    checked(await updateCatalogField(actor, { id: String(input.id), field: input.field as CatalogField, value: input.value as string | boolean | null, updatedAt: String(before.updated_at) }));
   } else if (key === "product.bulk") {
     const rows = before.rows as Record<string, unknown>[];
     // The shared writer consumes these revisions atomically, including for manual batches.

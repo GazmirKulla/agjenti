@@ -6,7 +6,7 @@ import { rankKnowledge } from "@/lib/catalogs/source-ranking";
 import { attributeDetails } from "@/lib/items/kinds";
 import { attributeFields, productAskFields, readBusinessFields, type BusinessField } from "@/lib/items/fields";
 import { effectiveSelling, readProductSelling, readSelling, sellsBy, type ProductSelling, type Selling, type SellingMode } from "@/lib/products/selling";
-import { choiceDetails, choiceLists, namedChoiceFields, variantGroupName, variantGroups, variantPresentation, variantPrices, type ProductVariant } from "@/lib/products/variants";
+import { choiceDetails, choiceLists, namedChoiceFields, variantGroupName, variantGroups, variantPresentation, variantPriceDisplay, variantPrices, type ProductVariant, type VariantPriceDisplay } from "@/lib/products/variants";
 import { effectivePrice } from "@/lib/products/effective-price";
 import { customerPriceText, orderablePrice } from "@/lib/products/pricing";
 import { addonPriceIn, productCurrencies, unitPriceIn, type CurrencyPrices } from "@/lib/currency/other-prices";
@@ -60,6 +60,10 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
    * read against the wrong currency is refused, not priced.
    */
   otherCurrencyPrices?: Record<string, CurrencyPrices>;
+  /** Present only when its variants differ in price: "each" gives every price with what it is for (the product's own
+   * slot, a range, is then refused), "range" the product's slot from the lowest to the highest and a variant's price
+   * when the customer asks for one. Up to three prices it is always "each"; above, the owner chooses (default range). */
+  priceDisplay?: VariantPriceDisplay;
   /** Present only when the item is not simply available (reserved or rented); sold items are never read. */
   availability?: "reserved" | "rented";
   /** Only for counted stock: "në gjendje", "në gjendje vetëm për disa zgjedhje" or "ka mbaruar". Never a count. */
@@ -71,13 +75,13 @@ export type GroundedProduct = ReferenceProduct & { description?: string | null;
   /** The product's photos in order, by their titles, e.g. "1. Kopertina: Bllokues automatik; 2. Rezistent ndaj ujit – IP67". */
   photos?: string };
 const baseProductColumns = "id,name,sku,description,price_amount,price_mode,price_max,price_unit,currency,item_kind,attributes,availability";
-const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec,image_url,photos,other_prices`;
+const productColumns = `${baseProductColumns},source,stock_mode,stock_quantity,agent_orders,external_spec,image_url,photos,other_prices,variant_price_display`;
 type Extras = { fields: BusinessField[]; variants: Map<string, ProductVariant[]>; selling: Selling | null; sellings: Map<string, ProductSelling> };
 const noExtras: Extras = { fields: [], variants: new Map(), selling: null, sellings: new Map() };
 const groundedSelling = (selling: Selling | null): { selling?: GroundedSelling } => selling ? { selling: { primary: selling.primary,
   ...(selling.secondary ? { secondary: selling.secondary } : {}), ...(selling.link && sellsBy(selling, "website") ? { link: selling.link } : {}) } } : {};
 type StockColumns = { source?: string | null; stock_mode?: string | null; stock_quantity?: number | null; agent_orders?: boolean | null; external_spec?: unknown;
-  image_url?: string | null; photos?: unknown; other_prices?: unknown };
+  image_url?: string | null; photos?: unknown; other_prices?: unknown; variant_price_display?: string | null };
 /**
  * The product's prices in each other currency it has: in words (its own price or each variant's, then its extras'),
  * and the amounts behind its price slots in that currency. Entries of several variants are named on from `taken`
@@ -158,7 +162,7 @@ const withServiceSelling = (row: GroundedService, extras: Extras): GroundedServi
 /** Turns the stored kind fields, the business's own fields and the variants into words the agent can match a request against. */
 function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: string; attributes?: unknown; availability?: string }, extras: Extras = noExtras): GroundedProduct {
   // The raw count never reaches the agent: only "në gjendje" or "ka mbaruar".
-  const { item_kind, attributes, availability, source, stock_mode, stock_quantity, agent_orders, external_spec, image_url, photos: gallery, ...rest } = row;
+  const { item_kind, attributes, availability, source, stock_mode, stock_quantity, agent_orders, external_spec, image_url, photos: gallery, variant_price_display, ...rest } = row;
   // The agent knows which photos exist by their titles; it never sees a link (the server sends them).
   const pictures = productPhotos({ photos: gallery, image_url });
   const photos = pictures.length ? pictures.map((photo, index) => `${index + 1}. ${index === 0 ? "Kopertina" : "Foto"}${photo.title ? `: ${photo.title}` : ""}`).join("; ") : "";
@@ -173,6 +177,7 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const variants = presented?.details ?? "";
   // The names the reply uses in a price slot ([[price:id:name]]): each variant's, and each entry's of several; the server writes the price.
   const pricesByVariant = presented?.prices ?? {};
+  const priceDisplay = variantPriceDisplay(variant_price_display, new Set(Object.values(pricesByVariant)).size);
   const choices = own.length ? "" : choiceDetails(choiceLists(attributes), extras.fields);
   const stock = productStockFact(counted, own);
   const paidExtras = source === "linked" ? extraDetails(external_spec, own, row.currency ?? "ALL") : "";
@@ -187,7 +192,7 @@ function withItemDetails(row: GroundedProduct & StockColumns & { item_kind?: str
   const other = otherCurrencyDetails({ ...row, other_prices, external_spec }, own, choiceFields,
     new Set(Object.keys(pricesByVariant)));
   const otherCurrencies = other.text;
-  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(Object.keys(other.prices).length ? { otherCurrencyPrices: other.prices } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(Object.keys(pricesByVariant).length ? { variantPrices: pricesByVariant } : {}), ...(choices ? { choices } : {}), ...(personalization.length ? { personalization } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
+  return { ...shown, ...(otherCurrencies ? { otherCurrencies } : {}), ...(Object.keys(other.prices).length ? { otherCurrencyPrices: other.prices } : {}), ...(details ? { details } : {}), ...(variants ? { variants } : {}), ...(Object.keys(pricesByVariant).length ? { variantPrices: pricesByVariant } : {}), ...(priceDisplay ? { priceDisplay } : {}), ...(choices ? { choices } : {}), ...(personalization.length ? { personalization } : {}), ...(paidExtras ? { extras: paidExtras } : {}), ...(availability === "reserved" || availability === "rented" ? { availability } : {}), ...(stock ? { stock } : {}),
     ...(selling.selling ? selling : (agent_orders === false ? { ordering: "information_only" as const } : {})), ...(photos ? { photos } : {}) };
 }
 /**

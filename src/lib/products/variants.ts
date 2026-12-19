@@ -221,3 +221,21 @@ export function variantLabel(options: Record<string, string>, fields: BusinessFi
   const byKey = new Map(fields.map(f => [f.key, f]));
   return Object.entries(options).map(([key, value]) => `${byKey.get(key)?.label ?? key}: ${withUnit(byKey.get(key), value)}`).join(" · ");
 }
+
+/** How the customer agent tells a product's variant prices: the owner's choice (products.variant_price_display). */
+export type VariantPriceDisplay = "each" | "range";
+export const VARIANT_PRICE_DISPLAYS: readonly VariantPriceDisplay[] = ["each", "range"];
+/** Up to this many different prices the agent always gives each one (owner's decision, 19 Dec): a few lines read
+ * easily, and a range hides what each costs (Zana Store: "2200–2700 Lek" for two formats). The owner's choice only
+ * applies above it, and the product form shows it only then. */
+export const EACH_PRICE_UP_TO = 3;
+/** How many different prices the product's active variants are sold at (a variant without its own takes `base`). */
+export function distinctVariantPrices(variants: readonly { price_amount: number | null; is_active?: boolean | null }[], base: number | null) {
+  return new Set(variants.filter(v => v.is_active !== false).map(v => v.price_amount ?? base).filter((price): price is number => price !== null && Number.isFinite(price))).size;
+}
+/** The way that applies to a product whose variants have `distinctPrices` different prices; null when they share one. */
+export function variantPriceDisplay(chosen: unknown, distinctPrices: number): VariantPriceDisplay | null {
+  if (distinctPrices < 2) return null;
+  if (distinctPrices <= EACH_PRICE_UP_TO) return "each";
+  return chosen === "each" ? "each" : "range";
+}

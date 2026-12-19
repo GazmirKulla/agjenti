@@ -14,15 +14,18 @@ const stamp = "2026-10-08T09:00:00.000Z";
 let product: ProductRow & { business_id: string };
 let queries: { table: string; eq: Record<string, unknown>; changes?: Record<string, unknown> }[];
 let staleDuringWrite: boolean, writeFails: boolean;
+let variants: { price_amount: number | null; is_active: boolean }[];
 beforeEach(() => {
   vi.clearAllMocks();
   businessWorkflow.mockResolvedValue(null); queries = [];
-  staleDuringWrite = writeFails = false;
+  staleDuringWrite = writeFails = false; variants = [];
   product = { id, business_id: "business", name: "Puzzle", description: null, sku: null, image_url: null, source: "manual", external_id: null, price_amount: 25, currency: "EUR", is_active: false, updated_at: stamp };
   m.user.mockResolvedValue({ id: "user" }); m.access.mockResolvedValue({ business: { id: "business" } });
   m.from.mockImplementation((table: string) => {
     const query: typeof queries[number] = { table, eq: {} }; queries.push(query);
-    const q = { select: () => q, eq: (key: string, value: unknown) => { query.eq[key] = value; return q; }, update: (changes: Record<string, unknown>) => { query.changes = changes; m.update(changes); return q; }, maybeSingle: async () => {
+    // The product's variants are read as a list (the variant price choice).
+    if (table === "product_variants") return { select: () => ({ eq: () => ({ eq: async () => ({ data: variants, error: null }) }) }) };
+    const q = { select: () => q, is: () => q, eq: (key: string, value: unknown) => { query.eq[key] = value; return q; }, update: (changes: Record<string, unknown>) => { query.changes = changes; m.update(changes); return q; }, maybeSingle: async () => {
       if (query.eq.id !== product.id || query.eq.business_id !== product.business_id) return { data: null, error: null };
       if (query.changes) {
         if (writeFails) return { data: null, error: { code: "failure" } };
@@ -113,3 +116,38 @@ describe("the pencil on the product page: name and description alone", () => {
     expect(product.name).toBe("Puzzle");
   });
 });
+
+describe("how the agent tells the variants' prices", () => {
+  const choose = (value: unknown, updatedAt = stamp) => updateCatalogField("test", { id, field: "variant_price_display", value, updatedAt } as Parameters<typeof updateCatalogField>[1]);
+  const priced = (...prices: number[]) => { variants = prices.map(price => ({ price_amount: price, is_active: true })); };
+
+  it("saves each, range or automatic for a product with more than three prices, with tenant and revision guards", async () => {
+    priced(1000, 2000, 3000, 4000, 4000);
+    const saved = await choose("each");
+    expect(saved.error).toBeUndefined();
+    expect(product.variant_price_display).toBe("each");
+    const write = queries.find(query => query.changes);
+    expect(write?.eq).toMatchObject({ business_id: "business", id, updated_at: stamp });
+    expect((await choose(null, String(product.updated_at))).error).toBeUndefined();
+    expect(product.variant_price_display).toBeNull();
+  });
+
+  it("refuses the choice up to three prices: the agent gives each one there", async () => {
+    priced(2200, 2200, 2700, 2700, 3000);
+    expect((await choose("range")).error).toMatch(/deri në 3 çmime/);
+    // A variant not on sale does not count.
+    variants.push({ price_amount: 9000, is_active: false });
+    expect((await choose("range")).error).toMatch(/deri në 3 çmime/);
+    expect(m.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown value, a stale revision and another business's product", async () => {
+    priced(1, 2, 3, 4);
+    expect((await choose("cheapest")).error).toBeTruthy();
+    expect((await choose("each", "2026-10-08T08:00:00.000Z")).error).toMatch(/ndryshoi/);
+    product.business_id = "victim";
+    expect((await choose("each")).error).toMatch(/biznes/);
+    expect(m.update).not.toHaveBeenCalled();
+  });
+});
+

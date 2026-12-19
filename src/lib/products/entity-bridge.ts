@@ -91,8 +91,11 @@ export function renderProductReferences(text: string, catalog: readonly Referenc
 /** The catalog price where the reply placed a [[price:id]] slot: the server writes every price, the model only
  * places it, and only where the customer needs it (a name slot alone is just the name). An unknown id, or a
  * malformed slot, never reaches the customer as an identifier. [[price@EUR:id]] and [[price@EUR:id:name]] write the
- * business's own price in that currency (otherCurrencyPrices); one it does not have is refused, never converted. */
-export function renderPriceSlots(text: string, catalog: readonly (ReferenceProduct & { variantPrices?: Record<string, number>; otherCurrencyPrices?: Record<string, CurrencyPrices> })[]) {
+ * business's own price in that currency (otherCurrencyPrices); one it does not have is refused, never converted.
+ * A product whose variants' prices are given each one (priceDisplay "each") has no price of its own: its slot, a
+ * range, is refused and the reply is written again with each variant's (Zana Store, 2026-12-19: "2200–2700 Lek"
+ * for two formats of 2200 and 2700). */
+export function renderPriceSlots(text: string, catalog: readonly (ReferenceProduct & { variantPrices?: Record<string, number>; otherCurrencyPrices?: Record<string, CurrencyPrices>; priceDisplay?: "each" | "range" })[]) {
   const spaced = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
   /** The item and, for a currency other than its own, that currency's prices; undefined for the item's own. */
   const priced = (id: string, code: string | undefined) => {
@@ -126,6 +129,7 @@ export function renderPriceSlots(text: string, catalog: readonly (ReferenceProdu
   return variantText.replace(/\[\[?\s*price\s*(?:@\s*([A-Za-z]{3})\s*)?:\s*([^\]\[\s,;.!?()]+)\s*\]?\]?/g, (_slot, code: string | undefined, id: string) => {
     const found = priced(id, code);
     if (!found) return catalog.some(p => p.id === id) && !code ? "sipas kërkesës" : UNVERIFIED_SLOTS.price;
+    if (found.item.priceDisplay === "each") return UNVERIFIED_SLOTS.price;
     if (found.other) {
       const { price, price_max } = found.other;
       if (price === undefined) return UNVERIFIED_SLOTS.price;

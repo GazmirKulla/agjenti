@@ -78,6 +78,7 @@ function rowFromParsed(
     is_active: parsed.isActive,
     ...(parsed.agentOrders === null ? {} : { agent_orders: parsed.agentOrders }),
     ...(parsed.selling === undefined ? {} : { selling: parsed.selling }),
+    ...(parsed.variantPriceDisplay === undefined ? {} : { variant_price_display: parsed.variantPriceDisplay }),
     ...(parsed.fulfillmentMethodIds === undefined ? {} : { fulfillment_method_ids: parsed.fulfillmentMethodIds }),
     ...(parsed.itemKind ? { item_kind: parsed.itemKind, attributes: parsed.attributes, availability: parsed.availability } : {}),
     updated_at: new Date().toISOString(),

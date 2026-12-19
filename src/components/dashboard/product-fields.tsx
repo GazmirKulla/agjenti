@@ -11,6 +11,7 @@ import { shownFieldKeys, type FieldUsage } from "@/lib/items/field-visibility";
 import type { ProductVariant } from "@/lib/products/variants";
 import { VariantEditor } from "@/components/products/variant-editor";
 import { PricingSection } from "@/components/products/pricing-section";
+import { VariantPriceDisplay } from "@/components/products/variant-price-display";
 import { StockSection } from "@/components/products/stock-section";
 import { ProductSellingChoice } from "@/components/products/selling-choice";
 import { effectiveSelling, sellingText, sellsBy, type ProductSelling, type Selling } from "@/lib/products/selling";
@@ -40,6 +41,7 @@ type ProductFieldValues = {
   stock_mode?: import("@/lib/products/stock").StockMode;
   stock_quantity?: number | null;
   other_prices?: unknown;
+  variant_price_display?: "each" | "range" | null;
   visual_draft?: { id: string; name: string; status: string } | null;
   visual_workflow?: { flowId: string; name: string } | null;
 };
@@ -301,6 +303,8 @@ export function ProductFields({
         </p>
       </fieldset>}
       <PricingSection product={product} mode={mode} onMode={setMode} />
+      {product?.variants?.length ? <VariantPriceDisplay variants={product.variants} value={product.variant_price_display}
+        basePrice={product.price_mode && product.price_mode !== "fixed" ? null : product.price_amount ?? null} /> : null}
 
       {itemDefinition && (
         <StockSection unique={stockUnique} onUnique={setStockUnique} quantity={stockQuantity} onQuantity={setStockQuantity}

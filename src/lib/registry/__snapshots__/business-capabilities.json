@@ -307,7 +307,7 @@
         "field",
         "value"
       ],
-      "description": "Same operation as the catalog quick edit. field: is_active (public or draft). Orders come from the product itself; no workflow is linked to a product."
+      "description": "Same operation as the catalog quick edit. field: is_active (public or draft), or variant_price_display: how the customer agent tells the prices of a product whose variants have more than three different prices, value each (every price with what it is for), range (from the lowest to the highest; a variant's own price when the customer asks for it) or null (automatic, which is range); up to three prices the agent always gives each one and the change is refused. Works for a product from the business's website too. Orders come from the product itself; no workflow is linked to a product."
     },
     "product.bulk": {
       "title": "Përditëso produktet e zgjedhura",

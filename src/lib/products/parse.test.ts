@@ -129,3 +129,14 @@ describe("parseProductForm: prices in other currencies", () => {
     expect(priced([["EUR", "30"]], { price_mode: "from" })).toMatchObject({ otherPrices: {} });
   });
 });
+
+describe("the variant price choice in the form", () => {
+  const base = { name: "Dërrasa", price: "1000", currency: "ALL" };
+  it("keeps what is stored when the form does not show it, and reads each, range or automatic when it does", () => {
+    expect(parseProductForm(form(base))).not.toHaveProperty("variantPriceDisplay");
+    expect(parseProductForm(form({ ...base, variant_price_display_shown: "1", variant_price_display: "each" }))).toMatchObject({ variantPriceDisplay: "each" });
+    expect(parseProductForm(form({ ...base, variant_price_display_shown: "1", variant_price_display: "range" }))).toMatchObject({ variantPriceDisplay: "range" });
+    expect(parseProductForm(form({ ...base, variant_price_display_shown: "1", variant_price_display: "" }))).toMatchObject({ variantPriceDisplay: null });
+    expect(parseProductForm(form({ ...base, variant_price_display_shown: "1", variant_price_display: "cheapest" }))).toMatchObject({ error: expect.any(String) });
+  });
+});

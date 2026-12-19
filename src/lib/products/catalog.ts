@@ -2,7 +2,7 @@ import { productCurrencyName } from "./currencies";
 import type { BusinessWorkflow } from "@/lib/workflows/visual/business-workflow";
 import { effectivePrice, otherEffectivePrices } from "./effective-price";
 import { priceMode, type PriceMode } from "./pricing";
-export type CatalogField = "is_active";
+export type CatalogField = "is_active" | "variant_price_display";
 export type ProductRow = {
   id: string;
   name: string;
@@ -31,6 +31,8 @@ export type ProductRow = {
   variants?: import("./variants").ProductVariant[];
   /** The product's own way of selling or link; null follows the business (see selling.ts). */
   selling?: import("./selling").ProductSelling | null;
+  /** How the agent tells its variants' prices when they are more than three: each or range; null automatic (see variants.ts). */
+  variant_price_display?: "each" | "range" | null;
   /** A linked product's own choices, only as they are named (see namedChoiceFields). */
   external_spec?: { options: { key: string; label: string }[] } | null;
   /** Counted stock (see lib/products/stock): off, tracked or unique, and the product's own count. */
@@ -47,7 +49,7 @@ export type ProductRow = {
 /** The longest name and description a product keeps (the same as an import). */
 export const PRODUCT_NAME_MAX = 180;
 export const PRODUCT_DESCRIPTION_MAX = 4000;
-export const productCatalogColumns = "id,name,description,sku,image_url,photos,source,external_id,price_amount,price_mode,price_max,price_unit,currency,is_active,item_kind,attributes,availability,archived_at,created_at,updated_at";
+export const productCatalogColumns = "id,name,description,sku,image_url,photos,source,external_id,price_amount,price_mode,price_max,price_unit,currency,is_active,item_kind,attributes,availability,archived_at,created_at,updated_at,variant_price_display";
 export type Option = { id: string; name: string; description?: string | null; businessWorkflow?: BusinessWorkflow };
 /** Comes from the business website's catalog (linked there), not added here. */
 export function fromWebsite(p: Pick<ProductRow, "source" | "external_id">) {
