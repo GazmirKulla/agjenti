@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ReplyUnavailable } from "@/lib/orchestration/reading-failure";
 
 const create = vi.fn();
 const turn = vi.fn();
@@ -139,7 +140,7 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ action: { kind: "order", reason: "Do barriera.", evidence: "dua tre barriera" } }) });
     create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ action: { kind: "booking", reason: "Takim.", evidence: "doja te blija dy barriera" } }) });
     for (let i = 0; i < 2; i++) expect(await suggestReply(db, "b", "c")).toMatchObject({ suggestion: { action: null } });
-    // The provider fails, the answer is incomplete or is not JSON: the suggestion fails and is recorded.
+    // The provider fails, the answer is incomplete or is not JSON: the suggestion fails and is recorded with its own code.
     create.mockRejectedValueOnce(new Error("socket hang up"));
     await expect(suggestReply(db, "b", "c")).rejects.toThrow();
     create.mockResolvedValueOnce({ status: "incomplete", output_text: "" });
@@ -151,7 +152,7 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     await expect(suggestReply(db, "b", "c")).rejects.toThrow("suggestion_unavailable");
     expect(create).toHaveBeenCalledTimes(5);
     expect(recorded.map(r => [r.point, r.reason])).toEqual([["nothing_open", undefined], ["nothing_open", undefined],
-      ["failed", "model_failed"], ["failed", "suggestion_incomplete"], ["failed", "model_failed"], ["failed", "suggestion_unavailable"]]);
+      ["failed", "model_provider"], ["failed", "suggestion_incomplete"], ["failed", "model_invalid"], ["failed", "suggestion_unavailable"]]);
   });
 
   it("still gives the suggestion when it cannot be kept", async () => {
@@ -186,7 +187,11 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     await expect(suggestReply(db, "b", "c")).rejects.toThrow("suggestion_reply_fallback");
     turn.mockRejectedValue(new Error("timeout"));
     await expect(suggestReply(db, "b", "c")).rejects.toThrow("timeout");
+    // The engine's own failure keeps its code: once every failure was model_failed and its cause could not be found.
+    turn.mockRejectedValue(new ReplyUnavailable("reply_provider"));
+    await expect(suggestReply(db, "b", "c")).rejects.toThrow();
     expect(kept).toEqual([]);
-    expect(recorded).toMatchObject([{ point: "failed", reason: "suggestion_reply_fallback" }, { point: "failed", reason: "model_failed" }]);
+    expect(recorded).toMatchObject([{ point: "failed", reason: "suggestion_reply_fallback" }, { point: "failed", reason: "unexpected" },
+      { point: "failed", reason: "reply_provider" }]);
   });
 });

@@ -4,6 +4,7 @@ import { withAiWorkload } from "@/lib/tracking/ai-workload";
 import { isTransportId, transportAccess } from "@/lib/conversations/transport-access";
 import { latestValidSuggestion, suggestReply } from "@/lib/conversations/reply-suggestion";
 import { withModelBudget } from "@/lib/ai/budget";
+import { failureCode } from "@/lib/tracking/failure";
 import {
   AUTO_SUGGESTION_BUDGET, autoSuggestionEnabled, autoSuggestionState, claimAutoSuggestion, recordAutoExit, type AutoRefusal,
 } from "@/lib/conversations/auto-suggestion";
@@ -112,8 +113,7 @@ async function handleAuto(db: Parameters<typeof suggestReply>[0], businessId: st
     await recordAutoExit(businessId, conversationId, basedOn, "generated", Date.now() - started);
     return NextResponse.json(result.suggestion, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    await recordAutoExit(businessId, conversationId, basedOn, "failed", Date.now() - started,
-      error instanceof Error && /^suggestion_[a-z_]+$/.test(error.message) ? error.message : "model_failed");
+    await recordAutoExit(businessId, conversationId, basedOn, "failed", Date.now() - started, failureCode(error));
     console.error("[reply-suggestion:auto]", error instanceof Error ? error.message.slice(0, 200) : "failed");
     return NextResponse.json({ error: "Sugjerimi nuk u përgatit. Shkruaj vetë ose provo përsëri." }, { status: 503 });
   }

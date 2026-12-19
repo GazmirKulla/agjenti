@@ -19,6 +19,11 @@ export function failureCode(error: unknown): string {
     if (typeof status === "number" && status >= 400 && status < 600) return `provider_${status}`;
     // Our own internal errors are plain Errors thrown with a code as their message ("checkpoint_failed", "lease_expired").
     if (error.constructor === Error && /^[a-z]+(_[a-z0-9]+)+$/.test(error.message) && error.message.length <= 60) return error.message;
+    // The engine's errors carry their code in `code` (ReplyUnavailable "reply_provider", IsolationViolation
+    // "isolation_violation", CapabilityEnforcementError "module_disabled"); a system error's code (ECONNRESET) or a
+    // database's (23505) is not of this form and stays unexpected.
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string" && /^[a-z]+(_[a-z0-9]+)+$/.test(code) && code.length <= 60) return code;
   }
   return "unexpected";
 }

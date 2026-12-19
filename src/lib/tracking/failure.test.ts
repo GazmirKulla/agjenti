@@ -3,6 +3,8 @@ import { OperationError } from "@/lib/actions/operations/error";
 import { AssistantError } from "@/lib/business-assistant/model";
 import { PersistenceError } from "@/lib/business-assistant/persistence";
 import { failureCode } from "./failure";
+import { ReplyUnavailable } from "@/lib/orchestration/reading-failure";
+import { IsolationViolation } from "@/lib/runtime/execution-context";
 import { withAssistantRequest } from "./assistant-request";
 
 const recorded = vi.hoisted(() => [] as { point: string; reason?: string; ref?: string }[][]);
@@ -17,6 +19,11 @@ describe("failure codes", () => {
     expect(failureCode(new PersistenceError("x", 409))).toBe("stale");
     expect(failureCode(new PersistenceError("x", 418))).toBe("check_failed");
     expect(failureCode(new TypeError("x is not a function"))).toBe("unexpected");
+    // The engine's errors name their code in `code`; a system or database code is not one of ours.
+    expect(failureCode(new ReplyUnavailable("invalid_catalog_slot"))).toBe("invalid_catalog_slot");
+    expect(failureCode(new IsolationViolation("orders.status" as never))).toBe("isolation_violation");
+    expect(failureCode(Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }))).toBe("unexpected");
+    expect(failureCode(Object.assign(new Error("duplicate"), { code: "23505" }))).toBe("unexpected");
     expect(failureCode("boom")).toBe("unexpected");
   });
 

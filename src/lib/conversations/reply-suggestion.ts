@@ -9,6 +9,7 @@ import { processGroundingContext } from "@/lib/orchestration/grounding-context";
 import { isolatedCopy, readStoredConversationState } from "@/lib/orchestration/stored-state";
 import { emptyState } from "@/lib/workflows/state";
 import { recordCapabilityEvents } from "@/lib/tracking/events";
+import { failureCode, logUnexpected } from "@/lib/tracking/failure";
 import { createServiceSupabase } from "@/lib/supabase/service";
 import { chatBold } from "@/lib/instagram/bold-text";
 import { loadConversationContext, type ConversationContext } from "./context";
@@ -270,7 +271,10 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
     await record(suggestion.reply || suggestion.action ? "suggested" : suggestion.unanswered ? "unanswered" : "nothing_open", suggestion.action?.kind);
     return { suggestion };
   } catch (error) {
-    await record("failed", error instanceof Error && /^suggestion_[a-z_]+$/.test(error.message) ? error.message : "model_failed");
+    // The failure's own code (failureCode): every failure was once recorded as model_failed, also one before any model
+    // call, and the cause of 10 of 48 failed suggestions (15–18 Dec) could not be found afterwards.
+    await record("failed", failureCode(error));
+    logUnexpected("reply_suggestion", "customer.reply_suggestion", conversationId, error);
     throw error;
   }
 }
