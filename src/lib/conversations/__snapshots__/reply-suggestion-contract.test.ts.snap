@@ -5,6 +5,9 @@ exports[`suggested action contract (Zod) > gives the model the schema it was pro
  "type": "object",
  "additionalProperties": false,
  "properties": {
+  "request": {
+   "type": "string"
+  },
   "action": {
    "anyOf": [
     {
@@ -39,6 +42,7 @@ exports[`suggested action contract (Zod) > gives the model the schema it was pro
   }
  },
  "required": [
+  "request",
   "action"
  ]
 }"

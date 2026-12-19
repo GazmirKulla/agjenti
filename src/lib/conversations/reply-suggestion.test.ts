@@ -113,7 +113,7 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     context = conversationContext("paused");
     rows = [message("1", "customer", "doja te blija dy barriera"), message("2", "staff", "Patjetër."), message("3", "customer", "sa zgjat bateria")];
     turn.mockResolvedValue(agentTurn("Rreth 2–3 muaj."));
-    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: { kind: "order", reason: "Klienti do dy barriera.", evidence: "doja te blija dy barriera" } }) });
+    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ request: "Klienti do barriera.", action: { kind: "order", reason: "Klienti do dy barriera.", evidence: "doja te blija dy barriera" } }) });
     const result = await suggestReply(db, "b", "c");
     expect(turn.mock.calls[0][0].message).toBe("sa zgjat bateria");
     expect(JSON.parse(create.mock.calls[0][0].input).conversation).toBe("klienti: doja te blija dy barriera\nbiznesi: Patjetër.\nklienti: sa zgjat bateria");
@@ -126,7 +126,7 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
   it("asks the model exactly as before: model, prompt, contract, limits and client options (request snapshot)", async () => {
     context = conversationContext("paused");
     rows = [message("1", "customer", "doja te blija dy barriera"), message("2", "staff", "Patjetër.")];
-    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ action: null }) });
+    create.mockResolvedValue({ status: "completed", output_text: JSON.stringify({ request: "", action: null }) });
     await suggestReply(db, "b", "c");
     const client = clients.find(options => "maxRetries" in options)!;
     expect({ ...client, timeout: typeof client.timeout === "number" && client.timeout > 5_000 && client.timeout <= 50_000 }).toMatchSnapshot();
@@ -137,8 +137,8 @@ describe("suggestReply: the Agent's own turn, isolated", () => {
     context = conversationContext("paused");
     rows = [message("1", "customer", "doja te blija dy barriera"), message("2", "staff", "Patjetër.")];
     // A quote the customer never wrote, or a form this conversation does not offer: no action, still a suggestion.
-    create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ action: { kind: "order", reason: "Do barriera.", evidence: "dua tre barriera" } }) });
-    create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ action: { kind: "booking", reason: "Takim.", evidence: "doja te blija dy barriera" } }) });
+    create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ request: "Klienti do barriera.", action: { kind: "order", reason: "Do barriera.", evidence: "dua tre barriera" } }) });
+    create.mockResolvedValueOnce({ status: "completed", output_text: JSON.stringify({ request: "Klienti do barriera.", action: { kind: "booking", reason: "Takim.", evidence: "doja te blija dy barriera" } }) });
     for (let i = 0; i < 2; i++) expect(await suggestReply(db, "b", "c")).toMatchObject({ suggestion: { action: null } });
     // The provider fails, the answer is incomplete or is not JSON: the suggestion fails and is recorded with its own code.
     create.mockRejectedValueOnce(new Error("socket hang up"));

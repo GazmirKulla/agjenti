@@ -53,8 +53,12 @@ exports[`suggestReply: the Agent's own turn, isolated > asks the model exactly a
               },
             ],
           },
+          "request": {
+            "type": "string",
+          },
         },
         "required": [
+          "request",
           "action",
         ],
         "type": "object",

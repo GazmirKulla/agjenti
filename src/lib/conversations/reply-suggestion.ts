@@ -42,6 +42,8 @@ export type ReplySuggestion = {
   action: SuggestedAction | null;
   /** A question the business's sources do not answer: the owner answers it. */
   unanswered: { question: string; evidence: string } | null;
+  /** What the customer asks or wants now, in one short sentence for the owner; empty when the reading has none. */
+  request?: string;
   /** The newest message the suggestion read; a newer one makes it stale. */
   basedOn: string | null;
   /** The stored suggestion (reply_suggestions.id) the composer's use is measured against; null when it was not stored. */
@@ -81,12 +83,12 @@ function actionPart(input: ActionInput) {
     evidence: z.string().refine(v => v.length <= 400 && quotedByCustomer(v, input.customerMessages)),
   })]);
 }
-export const actionSchema = modelJsonSchema(z.object({ action: actionPart({ allowed: FORM_KINDS, customerMessages: [] }) }));
+export const actionSchema = modelJsonSchema(z.object({ request: z.string(), action: actionPart({ allowed: FORM_KINDS, customerMessages: [] }) }));
 /**
  * What the model is asked for and the port parses: the same shape, without this conversation's checks. Those stay in
  * checkAction, so an action that fails them is dropped (no action) rather than failing the whole suggestion.
  */
-const actionShape = z.object({ action: z.union([z.null(), z.object({
+const actionShape = z.object({ request: z.string(), action: z.union([z.null(), z.object({
   kind: z.enum(FORM_KINDS as [FormKind, ...FormKind[]]), reason: z.string(), evidence: z.string() })]) });
 
 /** The allowed, quoted action, or null. */
@@ -95,6 +97,15 @@ export function checkAction(raw: unknown, input: ActionInput): SuggestedAction |
   const action = actionPart(input).safeParse(value.action);
   return action.success && action.data ? { kind: action.data.kind, reason: action.data.reason.trim(), evidence: action.data.evidence.trim() } : null;
 }
+
+/** What the customer asks now, for the owner: one short sentence, or "" when the reading has none. */
+export function checkRequest(raw: unknown): string {
+  const value = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>).request : "";
+  const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  return text.length <= 300 ? text : "";
+}
+
+type ActionReadingInput = Parameters<typeof composeSuggestedAction>[0];
 
 /** The next action, read from the whole conversation. No model call when this conversation offers no form. */
 export async function composeSuggestedAction(input: {
@@ -120,6 +131,24 @@ export async function composeSuggestedAction(input: {
     throw new Error("model_" + reading.reason);
   }
   return checkAction(reading.value, { allowed: input.allowed, customerMessages: input.customerMessages });
+}
+
+/** The same reading for the owner's suggestion: the next action (only one this conversation offers) and what the customer asks now. */
+export async function composeSuggestedReading(input: ActionReadingInput): Promise<{ action: SuggestedAction | null; request: string }> {
+  const remaining = input.deadline - Date.now();
+  if (remaining < 5_000) throw new Error("suggestion_unavailable");
+  const reading = await structured({
+    role: "customer", name: "owner_suggested_action", schema: actionShape, timeoutMs: remaining, maxOutputTokens: 800,
+    businessId: input.businessId, instructions: prompt("agjenti-i-klienteve/veprimi-i-sugjeruar"),
+    input: JSON.stringify({ conversation: input.lines.join("\n"), availableActions: input.allowed,
+      business: input.business, thisConversation: input.thisConversation }),
+  });
+  if (!reading.ok) {
+    if (reading.reason === "unconfigured") throw new Error("suggestion_unavailable");
+    if (reading.reason === "incomplete") throw new Error("suggestion_incomplete");
+    throw new Error("model_" + reading.reason);
+  }
+  return { action: checkAction(reading.value, { allowed: input.allowed, customerMessages: input.customerMessages }), request: checkRequest(reading.value) };
 }
 
 type MessageRow = InboxHistoryMessage & { id: string; created_at: string; customer_deleted_at: string | null; media?: unknown; reply_to?: unknown };
@@ -246,14 +275,15 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
     const lines = rows.map((m) => `${SPEAKERS[m.source as keyof typeof SPEAKERS]}: ${String(m.body).slice(0, 1000)}`);
     const allowed = availableActions(context);
     const action = async () => {
-      if (!allowed.length) return null;
+      // No form to open: no reading, as before (the composer then shows the customer's latest words).
+      if (!allowed.length) return { action: null, request: "" };
       const recent = customerMessages.slice(-3).join("\n");
       const [grounding, journey] = await Promise.all([
         readBusinessGrounding(db, businessId, await runtimeModules(businessId)),
         loadBusinessProcess(businessId).catch(() => ({ process: null })),
       ]);
       const sources = await processGroundingContext(grounding, recent, Math.min(deadline - 25_000, Date.now() + 10_000));
-      return composeSuggestedAction({
+      return composeSuggestedReading({
         lines, customerMessages, allowed, deadline, businessId,
         business: { products: sources.products, services: sources.services, businessProcess: businessProcessContext(journey.process) },
         thisConversation: {
@@ -266,7 +296,7 @@ export async function suggestReply(db: SupabaseClient, businessId: string, conve
       });
     };
     const [draft, next] = await Promise.all([agentDraft(db, businessId, conversationId, context.conversation.channel, all, deadline), action()]);
-    const suggestion: ReplySuggestion = { ...draft, action: next, basedOn: all.at(-1)?.id ?? null };
+    const suggestion: ReplySuggestion = { ...draft, action: next.action, ...(next.request ? { request: next.request } : {}), basedOn: all.at(-1)?.id ?? null };
     suggestion.id = await storeSuggestion(businessId, conversationId, suggestion);
     await record(suggestion.reply || suggestion.action ? "suggested" : suggestion.unanswered ? "unanswered" : "nothing_open", suggestion.action?.kind);
     return { suggestion };
