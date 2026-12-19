@@ -402,6 +402,15 @@
       ],
       "description": "Resume the customer agent in the selected conversation after readiness and pending delivery checks."
     },
+    "conversation.form": {
+      "title": "Hap formën e porosisë ose të takimit",
+      "module": "inbox",
+      "fields": [
+        "conversationId",
+        "form"
+      ],
+      "description": "Open the order form (form order) or the booking form (form booking) of ONE customer conversation, filled from what that conversation says, for the owner to check and create it there: use it when the owner asks to create, make or register an order or a booking for a customer. conversationId is the conversation's id from a conversation search (or conversation_detail): find the customer's conversation first, never guess it. It saves nothing and creates nothing: the owner reviews the form and creates the order or booking with its own button, so never say an order or booking was created."
+    },
     "conversation.pause": {
       "title": "Ndalo agjentin në bisedë",
       "module": "inbox",
@@ -553,6 +562,7 @@
     "assistant.training.save",
     "assistant.training.change",
     "assistant.conversation.resume",
+    "assistant.conversation.form",
     "assistant.conversation.pause",
     "assistant.order.reconcile",
     "assistant.order.delivery",
@@ -1797,6 +1807,25 @@
       "agent": "assistant",
       "module": "inbox",
       "label": "Rifillo agjentin në bisedë",
+      "entry": "requested",
+      "exits": {
+        "proposed": "neutral",
+        "answered": "neutral",
+        "clarified": "neutral",
+        "refused": "failure",
+        "failed": "failure",
+        "restricted": "neutral",
+        "executed": "success",
+        "execution_failed": "failure"
+      },
+      "emittedBy": [
+        "src/lib/tracking/assistant-events.ts"
+      ]
+    },
+    "assistant.conversation.form": {
+      "agent": "assistant",
+      "module": "inbox",
+      "label": "Hap formën e porosisë ose të takimit",
       "entry": "requested",
       "exits": {
         "proposed": "neutral",

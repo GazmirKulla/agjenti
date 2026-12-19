@@ -45,6 +45,8 @@ import { parseUIContext, type AssistantUIContext } from "./context";
 import { catalogEntry, describeProducts, loadProductSetup, productSchema, readVariantOptions, scanCatalog, unknownProductSetup, withEffectivePrice, type ProductSetup } from "./product-fields";
 import { parseProductQuery, queryFields, runProductQuery } from "./product-query";
 import { searchBlocks } from "./search-blocks";
+import { openConversationForm } from "./conversation-form";
+import { appOrigin } from "@/lib/auth/app-origin";
 import { MAX_BLOCKS, PREFERRED_BLOCKS, narrativeFits, narrativeProseLength, storableBlocks, type DataBlock, type MessageBlock } from "./blocks";
 import { formatOwnerReply, replySummary, shownSummary } from "./format-reply";
 import { allowed, dispositionCounts, eligibility, emitUnit, isReadDataReader, unitsOf, withReadData, type ReadResult, type ReadUnit } from "./read-data";
@@ -552,6 +554,7 @@ function repairProposal(planning: Planning, diagnostic: string, rejected: unknow
   planning.repairs.proposal++;
   planning.context.proposalRepair = { diagnostic, rejected, instruction: diagnostic === "repeated_search"
     ? "This exact search already ran for this request; its result is in data.searchResult or data.earlierSearchResults. Answer the request from it now with action clarify and the answer in message, or run a different search only if that result cannot answer it."
+    : diagnostic === "conversation_form_target" ? "conversation.form needs input {conversationId, form}: conversationId is the id of THIS business's conversation from a conversation search result (search kind conversation, query the customer's name or @username), form is order or booking. Search for the conversation if you have not, then propose it again; when no conversation matches, answer with action clarify asking the owner for the customer's name or @username."
     : diagnostic === "search_limit" ? "This request has used all its searches. Answer now from data.searchResult and data.earlierSearchResults with action clarify, saying plainly what they do not contain."
     : diagnostic.startsWith("unsupported_search: ")
     ? "The server cannot run this search as asked (see diagnostic). Run a search the diagnostic allows only if it can answer the request; otherwise answer now with action clarify from data you already have, saying plainly what cannot be computed. Never present an unfiltered result as filtered."
@@ -1220,6 +1223,22 @@ async function prepareChange(planning: Planning, proposal: Proposal, registeredO
       repairProposal(planning, "unregistered_operation", proposal);
       return RETRY;
     }
+  }
+  // An order or booking for a customer: their conversation's own form opens filled from it; nothing is prepared or saved.
+  if (proposal.action === "operation" && proposal.changes.find(c => c.field === "key")?.value === "conversation.form") {
+    let input: unknown = null;
+    try { input = JSON.parse(proposal.changes.find(c => c.field === "input")?.value ?? "null"); } catch { /* refused below */ }
+    const { access } = planning;
+    const opened = await openConversationForm({ businessId: access.businessId, slug: access.session?.slug ?? "", modules: access.modules,
+      origin: access.session ? appOrigin(access.session.request) : (process.env.NEXT_PUBLIC_APP_URL ?? "") }, input, proposal.message);
+    void trackQuietly([{ businessId: access.businessId, capability: "assistant.conversation_form", point: opened.refused ? "refused" : "offered", mode: "live",
+      ...(opened.refused ? { reason: opened.refused } : {}) }]);
+    // A conversation the planner did not find or name: it searches again instead of the owner reading a refusal.
+    if (opened.refused === "input" || opened.refused === "conversation" || opened.refused === "form" || opened.refused === "not_found") {
+      repairProposal(planning, "conversation_form_target", proposal);
+      return RETRY;
+    }
+    return { message: opened.message, ...(opened.blocks?.length ? { blocks: opened.blocks } : {}) };
   }
   // Phase 4b: several inputs missing for an allowed operation; the owner fills a form instead of answering one question at a time.
   if (proposal.action === "operation" && proposal.changes.find(c => c.field === "form")?.value === "true") {

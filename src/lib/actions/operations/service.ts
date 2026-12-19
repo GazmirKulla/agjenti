@@ -334,6 +334,8 @@ function restorePreview(snapshot: Record<string, unknown>, preview: Preview) {
 export async function prepareOperation(businessId: string, userId: string, key: unknown, raw: unknown, accessToken?: string): Promise<PreparedOperation> {
   const actor = await operationActor(businessId, userId, accessToken);
   const { key: operation, input } = parseOperation(key, raw);
+  // Opening a conversation's form saves nothing: the Assistant answers it with a link (conversation-form.ts), never a ticket.
+  if (operation === "conversation.form") throw new OperationError("Forma hapet te biseda dhe krijohet prej saj.", "invalid_input");
   if (operation.startsWith("product.") && operation !== "product.field" && actor.business.catalog_source === "external")
     throw new OperationError("Ky katalog menaxhohet nga burimi i jashtëm.", "check_failed", { restriction: "external_catalog" });
   if (operation === "workflow.configure") return prepareWorkflowOperation(businessId, userId, operation, input, actor, accessToken);
