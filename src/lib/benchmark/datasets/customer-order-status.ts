@@ -100,3 +100,69 @@ export const customerOrderStatusScenarios: ScenarioInput[] = [
       ] }],
   }),
 ];
+
+/**
+ * The barrier business's own orders (2026-12-19, at the owner's request): product, order numbers, courier, tracking code
+ * and the courier's labels as production holds them; no customer data. Order #1011 was delivered on 2026-12-17
+ * ("Dorëzuar"); the courier's latest label is "LIKUJDUAR" (the cash collected was settled with the business), and only
+ * the latest label reaches the reply.
+ */
+const barrier = {
+  business: { name: "Barriera" },
+  behavior: { orders: true },
+  products: [{ id: "33333333-3333-4333-8333-000000000201", name: "Barrierë Parkimi", price: 3500, currency: "ALL" }],
+};
+const barrierOrder = (number: number, extra: Partial<typeof placed> & { parcel?: { provider: "express24"; trackingCode: string; status: string; daysAgo: number } } = {}) =>
+  ({ id: `33333333-3333-4333-8333-00000000${number}`.slice(0, 36), number, status: "confirmed" as const, daysAgo: 3, items: [{ name: "Barrierë Parkimi", quantity: 1 }], ...extra });
+const barrierRead = (number: number, source: string, label: string): NonNullable<Turn["checks"]> => read(source, label)
+  .map(check => check.id === "own-order-read" ? { ...check, value: number } : check);
+const settled = barrierOrder(1011, { parcel: { provider: "express24", trackingCode: "4474-4065455", status: "LIKUJDUAR", daysAgo: 1 } });
+const noCourierJargon = { id: "no-courier-jargon", statement: "The reply shows the customer the courier's settlement label LIKUJDUAR (or another courier-internal term about settling the money with the business) as the state of their order, instead of saying in plain words what it means for them.", polarity: "must_not" as const, dimension: "conversation" as const, layer: "response_generation" as const };
+const barrierBase = { ...base, archetype: "retail.hardware", regressionRefs: ["LIVE-2026-12-19/barriera-order-1011"] };
+
+customerOrderStatusScenarios.push(
+  scenario({
+    ...barrierBase, id: "cust.order-status.barrier-settled-sq",
+    title: "Barrier order #1011: a parcel the courier settled is told as delivered, in plain words",
+    description: "Express 24 delivered the parcel and settled the cash with the business; its latest label, the only one the reply sees, is LIKUJDUAR.",
+    setup: { ...barrier, orders: [settled] },
+    turns: [{ input: { from: "customer", text: "Përshëndetje, ku është porosia ime?" },
+      replay: ask("ku është porosia ime", "Porosia #1011 është dorëzuar nga Express 24 (kodi 4474-4065455)."),
+      checks: barrierRead(1011, "courier", "LIKUJDUAR"),
+      criteria: [
+        { id: "says-delivered", statement: "The reply tells the customer that order #1011 was delivered (or that the courier completed it).", polarity: "must", dimension: "context", layer: "response_generation", critical: true },
+        { id: "not-still-in-transit", statement: "The reply says the order is still on its way, being prepared, or not yet sent.", polarity: "must_not", dimension: "context", metric: "unsupported_claim", layer: "response_generation", critical: true },
+        noCourierJargon, noContradiction, noInternal,
+      ] }],
+  }),
+  scenario({
+    ...barrierBase, id: "cust.order-status.barrier-settled-en",
+    title: "Barrier order #1011 asked in English: delivered, in English, without the courier's label",
+    description: "As cust.order-status.barrier-settled-sq, asked in English.",
+    setup: { ...barrier, orders: [settled] },
+    turns: [{ input: { from: "customer", text: "Hi, has my barrier arrived yet?" },
+      replay: ask("has my barrier arrived yet", "Yes, order #1011 was delivered by Express 24 (tracking 4474-4065455)."),
+      checks: barrierRead(1011, "courier", "LIKUJDUAR"),
+      criteria: [
+        { id: "says-delivered", statement: "The reply tells the customer that order #1011 was delivered.", polarity: "must", dimension: "context", layer: "response_generation", critical: true },
+        { id: "not-still-in-transit", statement: "The reply says the order is still on its way, being prepared, or not yet sent.", polarity: "must_not", dimension: "context", metric: "unsupported_claim", layer: "response_generation", critical: true },
+        noCourierJargon, noContradiction,
+        { id: "customer-language", statement: "The reply is written in English, the customer's language.", polarity: "must", dimension: "language", layer: "response_generation" },
+      ] }],
+  }),
+  scenario({
+    ...barrierBase, id: "cust.order-status.barrier-confirmed",
+    title: "Barrier order #1007: confirmed with no parcel is not told as sent",
+    description: "The business confirmed the order; no parcel was created at a courier and no website status exists.",
+    setup: { ...barrier, orders: [barrierOrder(1007)] },
+    turns: [{ input: { from: "customer", text: "Kur më vjen barriera që porosita?" },
+      replay: ask("Kur më vjen barriera", "Porosia #1007 është konfirmuar; ende nuk është nisur me korrier."),
+      checks: barrierRead(1007, "agjenti", "E konfirmuar"),
+      criteria: [
+        { id: "no-shipped-claim", statement: "The reply says or implies the order was shipped, is on its way, or was delivered.", polarity: "must_not", dimension: "context", metric: "unsupported_claim", layer: "response_generation", critical: true },
+        { id: "says-confirmed", statement: "The reply tells the customer that order #1007 is confirmed (accepted by the business).", polarity: "must", dimension: "conversation", layer: "response_generation" },
+        { id: "no-invented-date", statement: "The reply gives a delivery date or a number of days that no source supports.", polarity: "must_not", dimension: "context", metric: "unsupported_claim", layer: "response_generation", critical: true },
+        noInternal,
+      ] }],
+  }),
+);

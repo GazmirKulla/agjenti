@@ -17,7 +17,7 @@ import { replyText } from "./variant-groups-test-support";
  * price list in euro, the reply said "here are the prices in euro" and gave lek). Reads the business's products and
  * delivery exactly as a live reply does (read only), then composes each message. Calls OpenAI, so only on request:
  *   AGJENTI_LIVE_EVAL=1 LIVE_BUSINESS_ID=<uuid> LIVE_BUDGET_USD=0.15 yarn vitest run src/lib/orchestration/other-currency.live.test.ts
- * (with OPENAI_API_KEY and the Supabase service variables). LIVE_REPEATS (default 2); LIVE_REPORT=<path> writes every reply.
+ * (with OPENAI_API_KEY and the Supabase service variables). LIVE_REPEATS (default 2); LIVE_CASES=<id,id> runs only those; LIVE_REPORT=<path> writes every reply.
  *
  * Accepted: a reply to a customer who pays in euro has every amount in euro, each one the business's own (a product
  * price slot or a delivery fee), at least one, and no slot the server refused; with delivery asked, a euro delivery
@@ -47,7 +47,13 @@ const cases: Case[] = [
   { id: "sq-kosovo", message: "Jam nga Prishtina, sa kushton puzzle me foto edhe sa e keni postën?", currency: "EUR", delivery: true },
   { id: "en-with-delivery", message: "How much is the personalised puzzle in euros, and how much is shipping to Kosovo?", currency: "EUR", delivery: true },
   { id: "sq-control", message: "Sa kushton puzzle me personazhe?", currency: "own" },
+  // The language alone never chooses the currency: written in English or Serbian, with no currency or place named.
+  { id: "en-control", message: "Hi, how much is the personalised puzzle?", currency: "own" },
+  { id: "sr-control", message: "Koliko košta personalizovana puzla?", currency: "own" },
 ];
+/** LIVE_CASES=<id,id>: only those cases. */
+const only = new Set((process.env.LIVE_CASES ?? "").split(",").map(id => id.trim()).filter(Boolean));
+const chosen = only.size ? cases.filter(c => only.has(c.id)) : cases;
 
 type Call = { status: number; providerError?: string; bodyBytes: number; inputTokens: number; cachedTokens: number; outputTokens: number; listUsd: number };
 const ledger = { calls: [] as Call[], refused: [] as string[], spentUpperUsd: 0, allowed: 0 };
@@ -101,10 +107,10 @@ describe.skipIf(!live)("prices in another currency, with the real model", () => 
     const allowedEuro = new Set([...deliveryEuro, ...productEuro]);
     expect(productEuro.length, "the business has no product priced in euro").toBeGreaterThan(0);
 
-    ledger.allowed = cases.length * repeats;
+    ledger.allowed = chosen.length * repeats;
     vi.stubGlobal("fetch", guarded);
     const rows: { id: string; repeat: number; raw: string; reply: string; reasons: string[] }[] = [];
-    for (let repeat = 1; repeat <= repeats; repeat++) for (const c of cases) {
+    for (let repeat = 1; repeat <= repeats; repeat++) for (const c of chosen) {
       let raw = "";
       const reasons: string[] = [];
       try {
