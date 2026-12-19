@@ -17,7 +17,9 @@ type PrefillData = { fields: Partial<Record<string, PrefillField>>; productName:
   /** The discount the business offered the customer in the conversation, with its words (order form). */
   discount?: { kind: DiscountKind; value: number; evidence: string } | null;
   /** Every item of the order the conversation names (order form); the first is also in fields.product_id and fields.quantity. */
-  items?: PrefillItem[] };
+  items?: PrefillItem[];
+  /** The currency the order is paid in, from the conversation or the delivery country (order form). */
+  currency?: PrefillField | null };
 type PrefillItem = { productId: PrefillField; quantity: PrefillField | null; productName: string | null };
 const discountKinds: Record<DiscountKind, string> = { per_item: "Për copë", order: "Për porosinë", percent: "Përqindje (%)" };
 
@@ -767,6 +769,13 @@ export function ManualOrderForm(props: {
     setLines((current) => current.map((line) => (line.key === key ? update(line) : line))), []);
   // The order's currency: offered when every chosen product has its own price in more than one (no conversion).
   const [currencyChoice, setCurrencyChoice] = useState("");
+  // The currency read from the conversation (or the delivery country's) until the owner picks one.
+  const [currencyTouched, setCurrencyTouched] = useState(false);
+  useEffect(() => {
+    const found = prefill.data?.currency;
+    if (found && !currencyTouched) setCurrencyChoice(found.value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- applies once per reading
+  }, [prefill.data]);
   const chosenProducts = lines.flatMap((line) => (line.product ? [line.product] : []));
   const offeredCurrencies = chosenProducts.length ? currenciesOf(chosenProducts[0]).filter((code) => chosenProducts.every((p) => currenciesOf(p).includes(code))) : [];
   const orderCurrency = offeredCurrencies.length > 1 && offeredCurrencies.includes(currencyChoice) ? currencyChoice : "";
@@ -885,9 +894,11 @@ export function ManualOrderForm(props: {
         {offeredCurrencies.length > 1 && (
           <label className="smart-field">
             <span className="smart-field-label">{t("Monedha")}</span>
-            <select className="field" value={orderCurrency || offeredCurrencies[0]} onChange={(e) => setCurrencyChoice(e.target.value)}>
+            <select className="field" value={orderCurrency || offeredCurrencies[0]} onChange={(e) => { setCurrencyTouched(true); setCurrencyChoice(e.target.value); }}>
               {offeredCurrencies.map((code) => <option key={code} value={code}>{productCurrencyLabel(code)}</option>)}
             </select>
+            {prefill.data?.currency && !currencyTouched && orderCurrency === prefill.data.currency.value
+              ? <p className="smart-form-hint">{t("Nga biseda:")} <q>{prefill.data.currency.evidence}</q></p> : null}
           </label>
         )}
         {total != null && lines.some((line) => line.product) && (off != null && !tooMuch || fee != null

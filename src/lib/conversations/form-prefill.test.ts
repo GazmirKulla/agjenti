@@ -5,7 +5,7 @@ vi.mock("@/lib/ai/model-roles", async importOriginal => ({ ...await importOrigin
 vi.mock("@/lib/orchestration/version-store", () => ({ compileProcessVersion: () => [], loadCurrentLinearVersions: async () => [] }));
 vi.mock("./context", () => ({ fieldPresentation: () => ({ label: null, missing: null }), loadConversationContext: async () => null }));
 
-const { catalogDetails, checkDiscount, checkItems, checkValue, collectedValues, mergePrefill, MAX_PREFILL_ITEMS } = await import("./form-prefill");
+const { catalogDetails, checkCurrency, checkDiscount, checkItems, checkValue, collectedValues, mergePrefill, MAX_PREFILL_ITEMS } = await import("./form-prefill");
 const { resolveContact } = await import("@/lib/customers/contact");
 
 const product = "11111111-1111-4111-8111-111111111111";
@@ -153,5 +153,27 @@ describe("catalogDetails", () => {
       description: "Puzzle druri me personazhin", choices: [{ label: "Tema", values: ["Sportists", "Frozen"] }] });
     expect(catalogDetails(null, null)).toEqual({});
     expect(catalogDetails("", { options: "x" })).toEqual({});
+  });
+});
+
+describe("checkCurrency", () => {
+  const lekAndEuro = { currency: "ALL", currencies: ["EUR"] };
+  const conversation = "klienti: Puzzle për djalin, qata tparen 25e, me spiderman\nklienti: Ferizaj";
+  const kosovo = { value: "XK", source: "biseda" as const, evidence: "Ferizaj" };
+  it("keeps the currency the conversation shows, with its words", () => {
+    expect(checkCurrency({ value: "eur", evidence: "25e" }, { conversation, products: [lekAndEuro] })).toEqual({ value: "EUR", source: "biseda", evidence: "25e" });
+  });
+  it("takes the delivery country's currency when the conversation does not show one (Kosovo pays in euro)", () => {
+    expect(checkCurrency({ value: "", evidence: "" }, { conversation, products: [lekAndEuro], country: kosovo })).toEqual({ value: "EUR", source: "biseda", evidence: "Ferizaj" });
+  });
+  it("drops words that are not in the conversation, and a currency a product has no price in", () => {
+    expect(checkCurrency({ value: "EUR", evidence: "30 euro" }, { conversation, products: [lekAndEuro] })).toBeNull();
+    expect(checkCurrency({ value: "CHF", evidence: "25e" }, { conversation, products: [lekAndEuro], country: kosovo })).toEqual({ value: "EUR", source: "biseda", evidence: "Ferizaj" });
+    expect(checkCurrency({ value: "EUR", evidence: "25e" }, { conversation, products: [lekAndEuro, { currency: "ALL", currencies: [] }] })).toBeNull();
+  });
+  it("gives nothing when there is only one currency to order in, or an unknown product", () => {
+    expect(checkCurrency({ value: "EUR", evidence: "25e" }, { conversation, products: [{ currency: "ALL", currencies: [] }], country: kosovo })).toBeNull();
+    expect(checkCurrency({ value: "EUR", evidence: "25e" }, { conversation, products: [lekAndEuro, null] })).toBeNull();
+    expect(checkCurrency(null, { conversation, products: [lekAndEuro], country: { value: "AL", source: "biseda", evidence: "Tiranë" } })).toEqual({ value: "ALL", source: "biseda", evidence: "Tiranë" });
   });
 });

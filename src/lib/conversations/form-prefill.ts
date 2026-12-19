@@ -8,6 +8,8 @@ import { zonedParts } from "@/lib/calendar/model";
 import { loadOrderProducts, type OrderProduct } from "@/lib/products/order-products";
 import { loadConversationContext, type ConversationContext } from "./context";
 import { COUNTRY_CODES } from "@/lib/places/countries";
+import { countryCurrency } from "@/lib/currency/countries";
+import { readOtherPrices } from "@/lib/currency/other-prices";
 import { checkSelections, hasChoices, selectionInput, selectionSchema, type PrefillSelection } from "./order-selection-prefill";
 
 /**
@@ -41,6 +43,9 @@ export type Prefill = {
   items?: PrefillItem[];
   /** The discount someone of the business offered the customer and the customer took, with its words (order form only). */
   discount?: PrefillDiscount | null;
+  /** The currency the order is paid in, when its products can be ordered in more than one (order form only): the one the
+   * prices were given or asked in, else the delivery country's. Absent when nothing in the conversation says it. */
+  currency?: PrefillValue | null;
 };
 export type PrefillItem = {
   productId: PrefillValue;
@@ -168,6 +173,8 @@ export const prefillContract = z.object({
   items: z.array(z.object({ product_id: z.string(), quantity: z.string(), evidence: z.string() })),
   // The offer, by meaning: what kind of discount, how much, for which catalog product ("" for the whole order) and the words it was made in.
   discount: z.object({ kind: z.enum(["none", "per_item", "order", "percent"]), value: z.number(), product_id: z.string(), evidence: z.string() }),
+  // The currency the customer pays in, as an ISO 4217 code, and the words that show it ("" when the conversation does not).
+  currency: z.object({ value: z.string(), evidence: z.string() }),
 });
 const schema = modelJsonSchema(prefillContract);
 
@@ -186,6 +193,28 @@ export function checkDiscount(raw: unknown, input: { conversation: string; produ
   if (words.length < 2 || !folded(input.conversation).includes(folded(words))) return null;
   if (typeof productId === "string" && productId && !input.productIds.includes(productId)) return null;
   return { kind, value: Math.round(value * 100) / 100, evidence: words };
+}
+
+/**
+ * The order's currency, only when its products can be ordered in more than one (otherwise there is nothing to choose)
+ * and every product has a price in it, never converted: the one the model read in the conversation, else the
+ * currency of the delivery country (Kosovo → euro). The words are the conversation's, or the country's.
+ */
+export function checkCurrency(raw: unknown, input: { conversation: string; products: (Pick<OrderProduct, "currency" | "currencies"> | null)[];
+  country?: PrefillValue | null }): PrefillValue | null {
+  const products = input.products.filter((p): p is Pick<OrderProduct, "currency" | "currencies"> => Boolean(p));
+  if (!products.length || products.length !== input.products.length) return null;
+  const codes = (p: Pick<OrderProduct, "currency" | "currencies">) => [...(p.currency ? [p.currency] : []), ...(p.currencies ?? [])];
+  const offered = codes(products[0]).filter((code) => products.every((p) => codes(p).includes(code)));
+  if (offered.length < 2) return null;
+  const read = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const code = typeof read.value === "string" ? read.value.trim().toUpperCase() : "";
+  const words = typeof read.evidence === "string" ? read.evidence.trim().slice(0, 120) : "";
+  if (offered.includes(code) && words.length >= 1 && folded(input.conversation).includes(folded(words)))
+    return { value: code, source: "biseda", evidence: words };
+  const byCountry = countryCurrency(input.country?.value);
+  if (byCountry && offered.includes(byCountry)) return { value: byCountry, source: input.country!.source, evidence: input.country!.evidence || input.country!.value };
+  return null;
 }
 
 const DESCRIPTION_MAX = 400, CHOICES_MAX = 6, VALUES_MAX = 80;
@@ -216,9 +245,9 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
     db.from("messages").select("source,body,created_at").eq("business_id", businessId).eq("conversation_id", conversationId)
       .not("body", "is", null).in("source", ["customer", "staff", "agent"]).order("created_at", { ascending: false }).limit(40),
     kind === "order"
-      ? db.from("products").select("id,name,price_amount,currency,description,external_spec").eq("business_id", businessId).eq("is_active", true)
+      ? db.from("products").select("id,name,price_amount,currency,other_prices,description,external_spec").eq("business_id", businessId).eq("is_active", true)
           .is("archived_at", null).not("price_amount", "is", null).order("name").limit(200)
-      : Promise.resolve({ data: [] as { id: string; name: string; price_amount: number | null; currency: string | null; description: string | null; external_spec: unknown }[], error: null }),
+      : Promise.resolve({ data: [] as { id: string; name: string; price_amount: number | null; currency: string | null; other_prices: unknown; description: string | null; external_spec: unknown }[], error: null }),
     db.from("business_calendar_settings").select("timezone").eq("business_id", businessId).maybeSingle(),
   ]);
   if (!context) return null;
@@ -228,13 +257,14 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
   const now = zonedParts(new Date(), timezone);
   const today = now.date;
   const catalog = (products.data ?? []).map((p) => ({ id: p.id, name: p.name, price: p.price_amount, currency: p.currency,
-    description: p.description, spec: p.external_spec }));
+    otherPrices: readOtherPrices(p.other_prices, p.currency), description: p.description, spec: p.external_spec }));
   const services = kind === "booking" ? context.forms.booking.services : [];
   const lines = (messages.data ?? []).reverse().map((m) => `${SPEAKERS[m.source as keyof typeof SPEAKERS]}: ${String(m.body).slice(0, 500)}`);
   const collected = collectedValues(context, kind);
 
   const model: Partial<Record<PrefillKey, { value: string; evidence: string }>> = {};
   let offered: unknown = null;
+  let paidIn: unknown = null;
   let read: ItemRead[] = [];
   if (lines.length && process.env.OPENAI_API_KEY) {
     const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 40_000, maxRetries: 0 });
@@ -247,7 +277,8 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
         now: now.time,
         timezone,
         // Two products may share a name's words ("puzzle"): what each is for and what can be chosen for it tell them apart.
-        catalog: catalog.map((p) => ({ id: p.id, name: p.name, price: p.price, ...catalogDetails(p.description, p.spec) })),
+        catalog: catalog.map((p) => ({ id: p.id, name: p.name, price: p.price, currency: p.currency,
+          ...(Object.keys(p.otherPrices).length ? { other_prices: p.otherPrices } : {}), ...catalogDetails(p.description, p.spec) })),
         services,
         workflow_fields: workflowFields,
         collected: Object.fromEntries(Object.entries(collected).filter(([, value]) => value)),
@@ -263,6 +294,7 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
     }
     if (kind === "order") {
       offered = raw.discount;
+      paidIn = raw.currency;
       read = checkItems(raw.items, { products: catalog, services, today });
       // The first item is the form's product and quantity, as it always was for apps that read one item.
       if (read[0]) {
@@ -293,12 +325,14 @@ export async function prefillForm(db: SupabaseClient, businessId: string, conver
         })
     : [];
   const full: PrefillItem[] = items.map((item, i) => ({ ...item, ...picked[i] }));
+  const currency = checkCurrency(paidIn, { conversation: lines.join("\n"), products: full.map((item) => item.product), country: fields.country });
   return {
     ...base,
     productName: full[0]?.productName ?? null,
     ...(full[0] ? { product: full[0].product, selection: full[0].selection } : {}),
     items: full,
     discount,
+    currency,
   };
 }
 
